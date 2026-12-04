@@ -72,7 +72,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: install, typecheck, test, lint, build pass; a temporary `src/sim/probe.ts` with `Math.random()` fails the architecture test with file, line, rule (delete afterwards). Verify `[headless]` + `[browser]`.
 
 ### Step 2: Sim core types, RNG, hash, content, createGame
-- Status: `todo`. Depends on: 1.
+- Status: `done`. Progress 2026-12-05: types, rng, hash, createGame, content and tuning added; content and game tests, typecheck, test, lint, build pass. Depends on: 1.
 - Files: `src/sim/{types,constants,rng,hash,game}.ts`, `src/content/{items,species,recipes,planets,tuning,index}.ts`, `src/content/content.test.ts`, `src/sim/game.test.ts`.
 - Copy KL `rng.ts`, `hash.ts`, the `Defs` pattern. Items in tie order `coal, ore, spores, ingot, cloth, fuel, seal`. Recipes: smelt {ore:2}->ingot 80 ticks, render {coal:3}->fuel 100, stamp {ingot:1,cloth:1}->seal 60, weave {spores:3}->cloth 80, harvest 60. Planets 12x8, D10 deposits, slots Ember 8 / Mire 6, free traps 2 / 1, start stock Ember {coal:12, ore:6}, Mire empty and locked. All other GAME_DESIGN numbers go into `tuning.ts` now. `createGame(defs, seed)`: shield 100 x 1200, essence 0, ship unrepaired at Ember with D5 manifest.
 - Acceptance: content test (inputs/outputs exist, diets/baits exist, seal reachable from deposits, costs positive ints); game test (same seed same hash, different seeds differ, input never mutated).
