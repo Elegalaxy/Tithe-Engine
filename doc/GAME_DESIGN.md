@@ -1,0 +1,213 @@
+# Tithe Engine — Game Design
+
+Living design document. Source of truth for rules, numbers and first-playable scope. The portfolio brief is [docs/ideas/tithe-engine.md](../../docs/ideas/tithe-engine.md).
+
+Last updated: 2026-12-05
+
+Every rule is tagged:
+
+- **[CONFIRMED]** — decided by the user (brief section 4 on 2026-12-04, and the close-out proposal accepted on 2026-12-05)
+- **[PROVISIONAL]** — a default to build and test with; may change after playtesting. Numbers are provisional unless stated; **(T)** marks the ones most in need of harness tuning.
+- **[LATER]** — agreed direction, not in the first playable
+- **[OPEN]** — undecided; see section 16
+
+## 1. Concept
+
+Your homeworld, **Ember**, is dying. The **Assessors** shield it in exchange for tribute: finished goods no single world can make. You catch and feed wild creatures, rig them into belt lines, breed better ones, and launch a ship to a second planet, **Mire**, to build a second line. Goods travel between planets to make the tribute. **[CONFIRMED]**
+
+Old planets keep running; bloodlines and blueprints travel with you (soft prestige). **[CONFIRMED]** In the first playable creatures stay on their planet; bloodline travel arrives with prestige. **[LATER]**
+
+## 2. Pillars
+
+1. **Every production machine is a creature.** No plain production buildings; belts, splitters, mergers and the depot tiles in 8.3 only move or store things. **[CONFIRMED]**
+2. **From farm to factory.** Catch, feed, rig, breed, launch, tribute: each step adds one layer. **[CONFIRMED]**
+3. **Planets need each other.** Each planet has its own ores, species and diets; tribute needs goods from more than one world. **[CONFIRMED]**
+4. **Pressure without game over.** The shield drains slowly; shortfalls escalate in steps. **[CONFIRMED]**
+5. **Readable lines.** Visible stats, mutations only at breeding, bottlenecks visible on the grid. **[CONFIRMED]**
+
+## 3. Core loop
+
+1. Set bait traps and catch creatures (the bait decides the species).
+2. Pen them and feed them; fed harvesters drop material.
+3. Rig creatures into harnesses on the grid; belts carry material and feed.
+4. Breed for better traits; retire weak ones for essence.
+5. Repair and fuel the ship, run a cargo route to Mire.
+6. Pay tribute at the altar to keep the shield up and unlock the next tier. Return after time away to collected output and hungry creatures.
+
+## 4. Time and idle
+
+- Fixed-tick deterministic simulation with pause and speed controls. **[PROVISIONAL: 10 ticks/s at 1×]**
+- **Online, both planets are ticked fully.** Per-line rates are used only for offline catch-up. **[CONFIRMED 2026-12-05, replaces "background planets use rates"]**
+- Idle cap 8 hours. **[CONFIRMED]** Unlimited idle is **[LATER]**.
+- Offline catch-up, per planet: use a rolling 10-minute window of measured net stock flow (includes the ship, since a round trip is about 5 minutes). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
+- Shield offline: drains at 15% of the online rate plus the measured auto-offer rate. At 15%, 8 hours drains about 72 points, so a broken factory wakes just above the cut line. This must become a harness assertion. **[CONFIRMED]**
+
+## 5. Creatures
+
+### 5.1 Traits
+
+- Three traits: **speed**, **yield**, **appetite**, plus a **diet**. **[CONFIRMED]**
+- Trait values are integers 1 to 10, shown on the creature card. **[PROVISIONAL]**
+- **Appetite is lower-is-better** and the UI says so. Wild speed and yield roll 1 to 4; wild appetite rolls 4 to 7. **[CONFIRMED 2026-12-05]**
+- Cycle time = base ÷ (1 + 0.1 × (speed − 1)). Each cycle has a (yield × 5)% chance of +1 output. **[PROVISIONAL]**
+
+### 5.2 Hunger states
+
+| State | Output | Notes |
+| --- | --- | --- |
+| Well-fed | ×1.2 | Feed meter above 50% **[CONFIRMED: 100% plus a bonus]** |
+| Hungry | ×0.5 | Meter 1 to 50% **[CONFIRMED: about 50%]** |
+| Dormant | stopped | Meter 0%. Revived by feeding. No death. **[CONFIRMED]** |
+
+- The feed meter holds 4 diet items (25% each). Use per minute = species base × appetite ÷ 5. Bases: mole 1, grub 1, beetle 1.5, moth 1.5. **[PROVISIONAL (T)]**
+- Creatures eat continuously, even when blocked. Newly caught creatures arrive well-fed (100%). **[PROVISIONAL]**
+- **A dormant creature blocks its belt.** Its harness refuses recipe inputs, so they back up where the player sees them. It always accepts diet items, so feed can revive it. Every rigged creature has a one-shot "Top up from stock" button to break the mixed-belt deadlock. **[CONFIRMED 2026-12-05]**
+
+### 5.3 Harness tiers
+
+Harnesses are an upgrade track that turns a creature half-machine. **[CONFIRMED]**
+
+| Tier | Output | Input buffer | Extra | Cost |
+| --- | --- | --- | --- | --- |
+| 1 | ×1.0 | 2 batches | output from the front only | Ember: 6 ore + 4 coal. Mire: 4 ingot (shipped) |
+| 2 | ×1.5 | 4 batches | second output on one side (round-robin) | 8 ingot + 4 cloth + 5 essence |
+| 3 **[LATER]** | ×2.0 | 6 batches | feed tube: draws its diet from stock | tier-2 tribute good + essence |
+
+Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIRMED 2026-12-05]** All numbers **[PROVISIONAL]**.
+
+### 5.4 Population, pens and essence
+
+- Population is capped by pen slots: penned + rigged + eggs ≤ slots, counted per planet. A rigged creature keeps its slot. **[CONFIRMED]** Start 8 on Ember, 6 on Mire; +2 slots costs 10, 20, then 40 ingots. **[PROVISIONAL]**
+- **The pen is an off-grid list panel**, not grid tiles. **[PROVISIONAL]**
+- **Trough:** pulls the diet item from planet stock automatically, holds 10, feeds penned creatures only. Rigged creatures are fed by belt plus the manual Top-up. **[PROVISIONAL]**
+- Harvesters in the pen drop raw material at 50% efficiency (1 item every 20 s). Processors drop nothing in the pen. **[PROVISIONAL]**
+- Breeding and retiring work only on penned creatures. Unrigging is free. **[PROVISIONAL]**
+- Retiring gives essence = speed + yield + (11 − appetite), about 10 for a wild creature. **[CONFIRMED: essence exists; formula PROVISIONAL]**
+
+## 6. Catching
+
+- Bait traps first: the bait item decides the species. **[CONFIRMED]** 60 s per catch, 3 bait items. 2 free traps on Ember, 1 on Mire, more cost 5 ingots each. **[PROVISIONAL]**
+- An active throw for rare creatures is **[LATER]**.
+
+## 7. Breeding
+
+- Two creatures of the same species, 8 essence, 90 s incubation; the egg takes a pen slot. **[CONFIRMED: timed incubation; numbers PROVISIONAL (T)]**
+- Each trait comes 50/50 from one parent, then has a 20% chance of ±1 (equal odds), clamped to 1 to 10. Aim: a +1 in some trait every 3 to 4 breeds. **[CONFIRMED 2026-12-05; odds PROVISIONAL (T)]**
+- Mutations happen only at breeding. **[CONFIRMED]**
+- Diet does not mutate in the first playable; revisit when a planet has 2 or more feed items. **[LATER]**
+
+## 8. Grid and logistics
+
+### 8.1 Grid and belts
+
+- Top-down square grid with belts, splitter and merger. **[CONFIRMED]** 12 × 8 per planet to start. A belt tile holds at most 2 items. **[PROVISIONAL]**
+- Grid, belt, build UI, filter tile and save code are copied from Kitchen Line as new files. **[CONFIRMED]**
+
+### 8.2 Harness connections
+
+- A harness is a 1×1 tile with a facing. Inputs: any belt pointing into it from the back, left or right. Output: pushed into the tile in front. **[PROVISIONAL]**
+- Accepted items, in order: diet items fill the feed meter while below 100%; otherwise recipe inputs fill the input buffer below its cap; anything else is refused and blocks the belt. If an item is both diet and input (coal into a beetle on Render), the feed meter fills first.
+- Harvester harnesses go only on deposit tiles (coal seam, ore vein, spore bed) and accept only their diet.
+- Recommended layout, taught with ghost tiles: feed on a side belt, recipe inputs from the back. The filter tile handles mixed belts.
+
+### 8.3 Planet stock and depot tiles
+
+Each planet has a stock (warehouse) used by bait, build costs, troughs and ship cargo. Three logistics tiles connect the grid to it: **Intake** (belt sink into stock), **Dispenser** (puts one chosen stock item onto a belt) and **Altar** (Ember only, sink for tribute goods). **[CONFIRMED 2026-12-05]**
+
+## 9. Planets, species and production
+
+| Species | Planet | Role | Rigged work | Diet | Bait |
+| --- | --- | --- | --- | --- | --- |
+| Cinder mole | Ember | harvester | on a coal seam or ore vein: 1 coal or 1 ore per cycle | coal | coal |
+| Furnace beetle | Ember | processor | Smelt 2 ore → 1 ingot; Render 3 coal → 1 fuel; Stamp 1 ingot + 1 cloth → 1 seal | coal | ore |
+| Spore grub | Mire | harvester | on a spore bed: 1 spore | spores | coal (shipped from Ember) |
+| Spinner moth | Mire | processor | Weave 3 spores → 1 cloth | spores | spores |
+
+Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Species list and recipes **[CONFIRMED 2026-12-05]**.
+
+```
+Ember: coal seam --mole--> coal --beetle(render)--> fuel ---> ship
+       ore vein  --mole--> ore  --beetle(smelt)---> ingot --+
+Mire:  spore bed --grub--> spores --moth(weave)--> cloth --ship--> Ember
+Ember: ingot + cloth --beetle(stamp)--> SEAL --> Altar
+```
+
+Coal feeds every Ember creature and spores every Mire creature. Mire is fixed; scanning a choice of planets is **[LATER]**. Start kit: 12 coal, 6 ore, 0 essence; belts are free. **[PROVISIONAL]**
+
+## 10. Ship and transport
+
+- One ship, one repeating route; creatures cannot ride it. **[CONFIRMED]**
+- Repair before first launch: 40 ingots + 20 coal. Capacity 40 items, 120 s each way. Fuel 4 per round trip, burned when leaving Ember; the ship only refuels on Ember. **[PROVISIONAL (T)]**
+- Leaves when full or after 60 s at the dock. Manifest: per-direction item quotas, default "all cloth" Mire to Ember, plus the bait coal the other way. Loading and unloading go through planet stock. **[PROVISIONAL]**
+- Fleets and multiple routes are **[LATER]**.
+
+## 11. Tribute and shield
+
+- The shield protects Ember. Meter 0 to 100, starts at 100. Tribute fills it; it drains slowly. **[CONFIRMED]**
+- **No drain until the first landing on Mire** (grace period). Then 1 per minute online; the drain rises with tier (1 / 1.5 / 2). **[CONFIRMED 2026-12-05; numbers PROVISIONAL]**
+- Tribute is offered automatically when a good reaches the altar. Each good adds to the shield and to tier progress; extras while the shield is full still count. Lower-tier goods stay accepted at their own value. **[PROVISIONAL]**
+
+| Shield | Effect |
+| --- | --- |
+| Below 50% | Warnings |
+| Below 25% | The Assessors' cut: every 5 min, 10% (rounded down, min 1) of the largest stack in Ember's stock; ties by fixed item order; never creatures, belt items or seals; a toast names what was taken |
+| 0% | Lockdown: all output ×0.5 until the shield is back to 10 or more |
+
+No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-05]**; thresholds **[PROVISIONAL]**.
+
+| Tier | Good | Needed | Shield per good | Unlocks |
+| --- | --- | --- | --- | --- |
+| 1 | Seal (ingot + cloth) | 25 | +2 (T) | Harness tier 2, +2 pen slots per planet. **The first playable ends here** with a summary; upkeep continues. |
+| 2 **[LATER]** | Censer (seal + 2 fuel + spore resin) | 30 | +3 | Ship capacity 60, larger grid |
+| 3 **[LATER]** | Reliquary (censer + a planet-3 good) | 30 | +4 | Harness tier 3, planet scanning |
+| 4+ **[LATER]** | Megaproject segments (one good per planet) | — | — | Lore A ending |
+
+## 12. Pacing target (active play, 1×)
+
+| Time | Milestone |
+| --- | --- |
+| ~1 min | First catch |
+| ~5–8 min | First line running |
+| ~15 min | First breed |
+| ~30 min | First launch |
+| ~50 min | First seal |
+| ~65–75 min | Tier-1 tribute complete; shield still near 65 |
+
+Estimates from the design review, to be checked with the harness. **[PROVISIONAL]**
+
+## 13. Lore
+
+Version A now: the Assessors protect the homeworld for tribute; the final megaproject needs goods from every planet. **[CONFIRMED]** From tier 2, Assessor messages carry hint lines (data in `src/content`). The Lore C choice (the homeworld was once a creature farm; keep paying or rebel) is the ending after the megaproject. **[LATER]** Keep shield and tribute something a later flag can turn off. Title: **Tithe Engine**. **[CONFIRMED]**
+
+## 14. First-playable scope
+
+In: Ember and Mire, 4 species, bait traps, pen panel with trough, harnesses tier 1 and 2, essence and breeding, grid with belts/splitter/merger/filter, depot tiles, one ship and route, the seal tribute (tier 1), capped idle with offline catch-up, save and load, headless harness.
+
+Out: lore C, planets beyond Mire, fleets, unlimited idle, active catching, harness tier 3, diet mutation, creature travel, tribute tiers 2+.
+
+Cut order if scope slips: auto-only ship manifest; offline catch-up last; drop the Render recipe (coal as fuel); drop pen drops. Keep belts, harnesses, breeding and the altar.
+
+## 15. Implementation defaults (accepted 2026-12-05)
+
+Gaps the design left open, accepted with the first-playable plan. All **[PROVISIONAL]**.
+
+- **D1** Essence is a single global counter, not a stock item.
+- **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
+- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% and its buffers go to planet stock.
+- **D4** Traps live in the pen panel, not on the grid. Each has a bait setting and auto-repeats while bait is in stock and a pen slot is free.
+- **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40.
+- **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
+- **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving.
+- **D8** The Mire tab is visible but locked until the first landing.
+- **D9** A tab hidden for more than 60 s is treated as offline catch-up on return (content number).
+- **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Only harnesses can go on deposits.
+- **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant".
+- **D12** Parents are not locked during incubation; the egg's traits are rolled when breeding starts.
+
+## 16. Open questions
+
+- Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
+- Tribute tiers 2+: recipes and unlocks are sketches only.
+- Planet 3 and scanning rules.
+- When creatures and bloodlines may travel by ship.
+- Whether diet mutation returns once a planet has two feed items.
