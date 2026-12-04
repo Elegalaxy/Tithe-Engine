@@ -66,7 +66,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Do section 2 items; add D1-D12 to GAME_DESIGN as `[PROVISIONAL]`; commit and push. Verify `[user]`; `git ls-remote origin` shows `main`.
 
 ### Step 1: Scaffold and architecture test
-- Status: `todo`. Depends on: 0.
+- Status: `done`. Progress 2026-12-05: scaffold copied from KL, architecture test passes and fails correctly on a Math.random probe; typecheck, test, lint, build pass. Depends on: 0.
 - Files: `package.json`, lockfile, `index.html`, `vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `.gitignore`, `.gitattributes`, `src/main.tsx`, `src/ui/App.tsx`, `src/ui/debug.ts`, `src/ui/styles.css`, `src/harness/cli.ts` (stub), `tests/architecture.test.ts`.
 - Copy from KL verbatim (same dependency versions, `base: './'`, same scripts incl. `sim`); architecture test renamed to `tithe-engine`, add `fetch` and `node:*` sim bans if missing. App renders "Tithe Engine - dev build".
 - Acceptance: install, typecheck, test, lint, build pass; a temporary `src/sim/probe.ts` with `Math.random()` fails the architecture test with file, line, rule (delete afterwards). Verify `[headless]` + `[browser]`.
