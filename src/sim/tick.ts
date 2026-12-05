@@ -1,6 +1,6 @@
 // The tick loop (plan Step 4). `runTicks` clones the state once and steps the clone.
 // Each tick, in this order (plan section 5): (1) events are cleared; (2) for each planet
-// [ember, mire]: every creature of the planet drains feed (even blocked or idle), then buildings update in `updateOrder` order then trough refill and penned feeding, (traps and eggs: Steps 10, 11), pen drops, then buildings; (3) ship, shield and flow hooks (empty until their steps);
+// [ember, mire]: every creature of the planet drains feed (even blocked or idle), then buildings update in `updateOrder` order then trough refill and penned feeding, traps (traps.ts), eggs (Step 11), pen drops, then buildings; (3) ship, shield and flow hooks (empty until their steps);
 // (4) `state.tick` advances. Rules:
 //   - Belt: every tuning.logistics.beltStepTicks ticks on the global tick, slot 1 pushes to the
 //     front neighbour with tryInsert, then slot 0 moves to slot 1 if empty. An item moves at most
@@ -16,6 +16,7 @@ import { stepHarness } from './harness.ts'
 import { stepRouting } from './logistics.ts'
 import { stepPenDrops, stepTrough } from './pen.ts'
 import { updateOrder } from './order.ts'
+import { stepTraps } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
 
@@ -58,7 +59,8 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
   if (!planet.unlocked) return
   for (const c of state.creatures) if (c.planet === planet.id) drainFeed(c, defs)
   stepTrough(state, defs, planet)
-  // Trap and egg hooks arrive in Steps 10 and 11.
+  stepTraps(state, defs, planet)
+  // Egg hook arrives in Step 11.
   stepPenDrops(state, defs, planet)
   const moved = new Set<number>()
   for (const id of updateOrder(planet)) {

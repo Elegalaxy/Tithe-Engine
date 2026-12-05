@@ -122,9 +122,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 - done. `pen.ts` (populationOf, freeSlots, troughItem, stepTrough, stepPenDrops), `buySlots` and `retire` commands, tick hooks, events `slotsBought` and `retired`. Trough stays a per-planet number (one diet item per planet). Trough refills only while a penned creature lives on the planet.
 
 ### Step 10: Bait traps and catching
-- Status: `todo`. Depends on: 9.
+- Status: `done`. Depends on: 9.
 - `setTrapBait`; unarmed with bait set and stock >= 3 consumes 3 and arms; after 600 ticks, if a slot is free, `rollWild` on `catch` stream for the bait's species (Ember coal->mole, ore->beetle; Mire coal->grub, spores->moth), re-arm (D4); else status `penFull`. `buyTrap` 5 ingots. Milestone `firstCatch`, event `caught`.
 - Acceptance: coal bait at tick 0 catches a mole at tick 600 with 9 coal left; full pen holds the catch; same seed same traits.
+- Progress: 2026-12-05 - done. `src/sim/traps.ts` (stepTraps, trapStatus derived so Trap shape and golden hash are unchanged, baitSpecies, baitItems), `setTrapBait` and `buyTrap` commands, tick hook after the trough, tests in `traps.test.ts`. Re-arm happens on the tick after a catch; changing or clearing bait while armed disarms and refunds the consumed bait; a full pen holds the finished catch (status `penFull`). Typecheck, lint, build, test pass.
 
 ### Step 11: Breeding and eggs
 - Status: `todo`. Depends on: 10.
