@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
+import { cycleTicks } from '../sim/creatures.ts'
 import { buildLayoutState, formatRun, layoutNames, runMinutes } from './run.ts'
 
 describe('runMinutes', () => {
@@ -23,8 +24,9 @@ describe('runMinutes', () => {
   })
 
   it('every layout builds without rejected commands and conserves items', () => {
-    // coalLine has a harvester, so it creates items on purpose.
-    for (const name of layoutNames().filter((n) => n !== 'coalLine')) {
+    // These layouts have harvesters or processors, so they create and convert items on purpose.
+    const producing = ['coalLine', 'ingotLine', 'fuelLine']
+    for (const name of layoutNames().filter((n) => !producing.includes(n))) {
       const start = buildLayoutState(DEFS, name, 's')
       const total = (s: typeof start) =>
         Object.values(s.planets.ember.stock).reduce((n, v) => n + v, 0) +
@@ -43,6 +45,35 @@ describe('runMinutes', () => {
     expect(s.milestones.firstLine).toBeGreaterThan(0)
     expect(s.creatures[0].feed).toBeGreaterThan(0)
     expect(s.planets.ember.stock.ore).toBe(24)
+    // Whole-item feeding: the mole stays above the well-fed line (60000) and the belt coal is not wasted,
+    // so stock grows. Start 30 - 4 (harness) = 26; 1200 ticks at 55 / 1.2 per cycle = 26 coal harvested.
+    expect(s.creatures[0].feed).toBeGreaterThan(60000)
+    expect(s.planets.ember.stock.coal).toBeGreaterThan(26 + 26 - 8)
+  })
+
+  it('ingotLine: the mole feeds the smelt beetle; 31 ingots in 3000 ticks', () => {
+    const h = DEFS.harvestTicks
+    const mole = cycleTicks(h, 2, DEFS) // 55 base ticks at speed 2
+    const smelt = cycleTicks(DEFS.recipes.smelt.baseTicks, 2, DEFS) // 73
+    // Well-fed (x1.2): ore k completes at tick ceil(k x mole / 1.2); an ingot needs 2 ore plus one smelt.
+    const oreTick = (k: number) => Math.ceil((k * mole * 10) / 12)
+    const smeltTicks = Math.ceil((smelt * 10) / 12)
+    let upper = 0
+    while (oreTick(2 * (upper + 1)) + smeltTicks <= 3000) upper += 1
+    expect(upper).toBe(32)
+    const s = runMinutes(DEFS, { layout: 'ingotLine', seed: '1', minutes: 5 }).state
+    // The 32nd ingot is ready at tick 2995 but still on the belt to the intake at 3000.
+    expect(s.planets.ember.stock.ingot).toBe(31)
+    expect(s.milestones.firstLine).toBeGreaterThan(0)
+  })
+
+  it('fuelLine: a render beetle makes fuel at the cycle rate', () => {
+    const render = cycleTicks(DEFS.recipes.render.baseTicks, 2, DEFS) // 91
+    const perCycle = Math.ceil((render * 10) / 12) // 76 ticks well-fed
+    const s = runMinutes(DEFS, { layout: 'fuelLine', seed: '1', minutes: 5 }).state
+    const fuel = s.planets.ember.stock.fuel ?? 0
+    expect(fuel).toBeLessThanOrEqual(Math.floor(3000 / perCycle))
+    expect(fuel).toBeGreaterThanOrEqual(Math.floor(3000 / perCycle) - 2)
   })
 
   it('throws on an unknown layout', () => {

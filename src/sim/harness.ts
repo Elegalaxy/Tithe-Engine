@@ -7,18 +7,25 @@
 //     Output sits in `output` (cap tuning.harness.harvesterOutputCap; progress pauses when full,
 //     a bonus item may overshoot the cap by one so no item is lost) and is pushed out of the
 //     front each tick the front tile accepts.
-//   Processor species: recipes arrive in Step 8; until then they do nothing (status idle/dormant).
-//   Accepts (from back, left, right; never the front): only the species' diet item, and only
-//     while feed < max (+FEED_UNITS_PER_ITEM, clamped to max).
-//   Status: empty (no creature), dormant (feed 0), blocked (output full), ok, idle (nothing to do).
+//   Processor (species.role 'processor', plan Step 8): runs its recipe. The recipe is the harness `recipe`
+//     (beetle: smelt/render/stamp, set by `configure`); a species with exactly one recipe (moth: weave)
+//     always runs it and `rig` sets it. A cycle starts when every input holds a full batch and the output
+//     has room: it consumes the batch, then progress += workPct per tick toward cycleTicks(baseTicks,
+//     speed) x WORK_PER_CYCLE_TICK; on completion 1 output item (+1 on the yield roll, may overshoot the
+//     cap by one). If the next batch is ready at completion the leftover work carries over, else it is
+//     dropped. Dormant creatures do not progress. Output is pushed out of the front like a harvester's.
+//   Accepts (from back, left, right; never the front), in order: the species' diet item, only while a whole
+//     item fits (feed <= max - FEED_UNITS_PER_ITEM, GAME_DESIGN 8.2); then a recipe input below its cap
+//     (qty x tuning.harness.inputBatches[tier - 1]), refused while the creature is dormant so the belt stalls.
+//   Status: empty (no creature), noRecipe, dormant (feed 0), blocked (output full), ok, idle (nothing to do).
 // Output items carry `made: true` for the `firstLine` milestone (see depot.ts).
 
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
-import { WORK_PER_CYCLE_TICK, cycleTicks, workPct } from './creatures.ts'
+import { WORK_PER_CYCLE_TICK, cycleTicks, hungerState, workPct } from './creatures.ts'
 import { buildingAt, depositAt, neighbor } from './grid.ts'
 import { nextInt } from './rng.ts'
 import { opposite, tryInsert } from './transfer.ts'
-import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
+import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState, RecipeDef, SpeciesDef } from './types.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
 
@@ -27,15 +34,32 @@ function riggedCreature(state: GameState, b: Harness): Creature | undefined {
   return state.creatures.find((c) => c.id === b.creatureId)
 }
 
+/** The recipe a harness runs for its creature, or null (harvester, no recipe set, or one the species cannot run). */
+export function activeRecipe(defs: Defs, species: SpeciesDef, b: Harness): RecipeDef | null {
+  if (species.role !== 'processor') return null
+  const id = species.recipes.length === 1 ? species.recipes[0] : b.recipe
+  if (id === null || !species.recipes.includes(id)) return null
+  return defs.recipes[id] ?? null
+}
+
 export function acceptHarness(state: GameState, defs: Defs, b: Harness, item: Item, fromDir: Dir): boolean {
   if (fromDir === b.dir) return false
   const creature = riggedCreature(state, b)
   if (creature === undefined) return false
   const species = defs.species[creature.species]
-  if (species === undefined || item.type !== species.diet) return false
+  if (species === undefined) return false
   const max = defs.tuning.hunger.feedMaxUnits
-  if (creature.feed >= max) return false
-  creature.feed = Math.min(max, creature.feed + FEED_UNITS_PER_ITEM)
+  if (item.type === species.diet && creature.feed <= max - FEED_UNITS_PER_ITEM) {
+    creature.feed += FEED_UNITS_PER_ITEM
+    return true
+  }
+  const recipe = activeRecipe(defs, species, b)
+  if (recipe === null || hungerState(creature.feed, defs) === 'dormant') return false
+  const qty = recipe.inputs[item.type]
+  if (qty === undefined) return false
+  const have = b.input[item.type] ?? 0
+  if (have >= qty * defs.tuning.harness.inputBatches[b.tier - 1]) return false
+  b.input[item.type] = have + 1
   return true
 }
 
@@ -56,6 +80,58 @@ function makeItem(state: GameState, type: string): Item {
   return item
 }
 
+function hasBatch(b: Harness, recipe: RecipeDef): boolean {
+  return Object.entries(recipe.inputs).every(([item, qty]) => (b.input[item] ?? 0) >= qty)
+}
+
+function consumeBatch(b: Harness, recipe: RecipeDef): void {
+  for (const [item, qty] of Object.entries(recipe.inputs)) b.input[item] = (b.input[item] ?? 0) - qty
+}
+
+function stepProcessor(
+  state: GameState,
+  defs: Defs,
+  b: Harness,
+  creature: Creature,
+  species: SpeciesDef,
+  pct: number,
+): void {
+  const recipe = activeRecipe(defs, species, b)
+  if (recipe === null) {
+    b.status = 'noRecipe'
+    return
+  }
+  if (pct === 0) {
+    b.status = 'dormant'
+    return
+  }
+  const cap = defs.tuning.harness.harvesterOutputCap
+  // progress > 0 means a cycle is under way (its batch is already consumed).
+  if (b.progress === 0) {
+    if (!hasBatch(b, recipe)) {
+      b.status = 'idle'
+      return
+    }
+    if (b.output.length >= cap) {
+      b.status = 'blocked'
+      return
+    }
+    consumeBatch(b, recipe)
+  }
+  b.status = 'ok'
+  b.progress += pct
+  const target = cycleTicks(recipe.baseTicks, creature.speed, defs) * WORK_PER_CYCLE_TICK
+  if (b.progress < target) return
+  b.progress -= target
+  b.output.push(makeItem(state, recipe.output))
+  const bonusPct = creature.yield * defs.tuning.hunger.yieldBonusPctPerPoint
+  if (bonusPct > 0 && nextInt(state.rng.yield, 1, 100) <= bonusPct) b.output.push(makeItem(state, recipe.output))
+  if (b.progress > 0) {
+    if (hasBatch(b, recipe) && b.output.length < cap) consumeBatch(b, recipe)
+    else b.progress = 0
+  }
+}
+
 export function stepHarness(
   state: GameState,
   defs: Defs,
@@ -71,8 +147,12 @@ export function stepHarness(
   }
   const species = defs.species[creature.species]
   const pct = workPct(creature, b.tier, state.shield.lockdown, defs)
-  if (species === undefined || species.role !== 'harvester') {
-    b.status = pct === 0 ? 'dormant' : 'idle'
+  if (species === undefined) {
+    b.status = 'idle'
+    return
+  }
+  if (species.role === 'processor') {
+    stepProcessor(state, defs, b, creature, species, pct)
     return
   }
   const deposit = depositAt(planet, b.x, b.y)

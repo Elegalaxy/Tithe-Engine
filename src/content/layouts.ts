@@ -10,6 +10,11 @@
 // coalLine: coal-seam harness at (1,2) facing east with a rigged mole -> belts (2..5,2) -> intake (6,2).
 //   Feed: coal dispenser (0,0) facing south -> belt (0,1) south -> belt (0,2) east into the harness back.
 //   The mole eats coal from that belt whenever its meter is below max; the rest of the coal stalls.
+// ingotLine: mole on the ore vein harness (1,5) facing east, fed coal by dispenser (0,4) -> belt (0,5) east into
+//   its back. Ore: belts (2..4,5) east -> smelt beetle harness (5,5) (back input). Beetle feed: coal dispenser
+//   (5,3) facing south -> belt (5,4) south into the beetle's side. Output: belt (6,5) -> intake (7,5).
+// fuelLine: coal dispenser (3,4) -> belt (4,4) east -> render beetle harness (5,4) back (coal is both diet and
+//   input; the meter fills first) -> belt (6,4) -> intake (7,4).
 // LAYOUT_SETUP gives extra start stock so the lines keep running for minutes.
 
 import type { LayoutSetup } from '../sim/layout.ts'
@@ -67,6 +72,27 @@ export const LAYOUTS: Record<string, Command[]> = {
     put('belt', 0, 1, S),
     put('belt', 0, 2, E),
   ],
+  ingotLine: [
+    put('harness', 1, 5),
+    put('dispenser', 0, 4, S),
+    item(0, 4, 'coal'),
+    put('belt', 0, 5, E),
+    ...[2, 3, 4].map((x) => put('belt', x, 5)),
+    put('harness', 5, 5),
+    put('dispenser', 5, 3, S),
+    item(5, 3, 'coal'),
+    put('belt', 5, 4, S),
+    put('belt', 6, 5),
+    put('intake', 7, 5),
+  ],
+  fuelLine: [
+    put('harness', 5, 4),
+    put('dispenser', 3, 4),
+    item(3, 4, 'coal'),
+    put('belt', 4, 4),
+    put('belt', 6, 4),
+    put('intake', 7, 4),
+  ],
 }
 
 export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
@@ -75,5 +101,18 @@ export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
   coalLine: {
     stock: { ember: { coal: 30, ore: 30 } },
     creatures: [{ species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, rig: { x: 1, y: 2 } }],
+  },
+  ingotLine: {
+    stock: { ember: { coal: 60, ore: 30 } },
+    creatures: [
+      { species: 'mole', planet: 'ember', speed: 2, yield: 0, appetite: 5, rig: { x: 1, y: 5 } },
+      { species: 'beetle', planet: 'ember', speed: 2, yield: 0, appetite: 5, rig: { x: 5, y: 5 }, recipe: 'smelt' },
+    ],
+  },
+  fuelLine: {
+    stock: { ember: { coal: 200, ore: 30 } },
+    creatures: [
+      { species: 'beetle', planet: 'ember', speed: 2, yield: 0, appetite: 5, rig: { x: 5, y: 4 }, recipe: 'render' },
+    ],
   },
 }

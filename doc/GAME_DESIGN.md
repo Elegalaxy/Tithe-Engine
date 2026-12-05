@@ -106,7 +106,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ### 8.2 Harness connections
 
 - A harness is a 1×1 tile with a facing. Inputs: any belt pointing into it from the back, left or right. Output: pushed into the tile in front. **[PROVISIONAL]**
-- Accepted items, in order: diet items fill the feed meter while below 100%; otherwise recipe inputs fill the input buffer below its cap; anything else is refused and blocks the belt. If an item is both diet and input (coal into a beetle on Render), the feed meter fills first.
+- Accepted items, in order: a diet item is accepted only when a whole item fits (feed <= max - 1 item), so no belt feed is wasted **[PROVISIONAL]** (2026-12-05: avoids wasting belt feed; Step 7 finding); otherwise recipe inputs fill the input buffer below its cap (refused while the creature is dormant, so the belt stalls visibly); anything else is refused and blocks the belt. If an item is both diet and input (coal into a beetle on Render), the feed meter fills first.
 - Harvester harnesses go only on deposit tiles (coal seam, ore vein, spore bed) and accept only their diet.
 - Recommended layout, taught with ghost tiles: feed on a side belt, recipe inputs from the back. The filter tile handles mixed belts.
 

@@ -151,7 +151,7 @@ function rotate(state: GameState, cmd: Extract<Command, { type: 'rotate' }>): Ap
 }
 
 /** Validate configure fields against the building kind; returns a reason or null. */
-function configReason(b: Building, cmd: ConfigCommand, defs: Defs): string | null {
+function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: Defs): string | null {
   const isItem = (v: unknown): boolean => typeof v === 'string' && defs.items[v] !== undefined
   if (cmd.filterItem !== undefined) {
     if (b.kind !== 'filter') return 'wrong kind'
@@ -166,6 +166,13 @@ function configReason(b: Building, cmd: ConfigCommand, defs: Defs): string | nul
     if (cmd.recipe !== null && (typeof cmd.recipe !== 'string' || defs.recipes[cmd.recipe] === undefined)) {
       return 'invalid config'
     }
+    // With a creature rigged the recipe must be one its species can run. A species with exactly one
+    // recipe (moth: weave) runs it automatically; configuring that recipe is a no-op, anything else is rejected.
+    const creature = b.creatureId === null ? undefined : state.creatures.find((c) => c.id === b.creatureId)
+    const runnable = creature === undefined ? undefined : defs.species[creature.species]?.recipes
+    if (runnable !== undefined) {
+      if (cmd.recipe === null ? runnable.length === 1 : !runnable.includes(cmd.recipe)) return 'species cannot run that recipe'
+    }
   }
   if (cmd.side2 !== undefined) {
     if (b.kind !== 'harness') return 'wrong kind'
@@ -179,7 +186,7 @@ function configure(state: GameState, defs: Defs, cmd: ConfigCommand): ApplyOutco
   if (typeof found === 'string') return reject(state, cmd, found)
   const current = found.planet.buildings.find((x) => x.id === found.id)
   if (current === undefined) return reject(state, cmd, 'nothing there')
-  const why = configReason(current, cmd, defs)
+  const why = configReason(state, current, cmd, defs)
   if (why !== null) return reject(state, cmd, why)
   const next = structuredClone(state)
   const planet = next.planets[cmd.planet]
@@ -238,6 +245,9 @@ function rig(state: GameState, defs: Defs, cmd: RigCommand): ApplyOutcome {
   if (harness === undefined || harness.kind !== 'harness' || c === undefined) return reject(state, cmd, 'nothing there')
   harness.creatureId = c.id
   harness.progress = 0
+  // A single-recipe species (moth) runs its recipe automatically; a recipe the species cannot run is cleared.
+  if (species.recipes.length === 1) harness.recipe = species.recipes[0]
+  else if (harness.recipe !== null && !species.recipes.includes(harness.recipe)) harness.recipe = null
   c.rig = harness.id
   return { state: next, result: { ok: true } }
 }

@@ -6,7 +6,7 @@
 
 import { applyCommand } from './commands.ts'
 import { buildingAt } from './grid.ts'
-import type { Command, Defs, GameState, ItemId, PlanetId, SpeciesId } from './types.ts'
+import type { Command, Defs, GameState, ItemId, PlanetId, RecipeId, SpeciesId } from './types.ts'
 
 /** A creature spawned directly after the commands (no catch yet); `rig` puts it into the harness at that tile. */
 export type LayoutCreature = {
@@ -18,6 +18,8 @@ export type LayoutCreature = {
   /** Feed meter units; default full. */
   feed?: number
   rig?: { x: number; y: number }
+  /** Recipe for a rigged processor (beetle). Ignored without `rig`. */
+  recipe?: RecipeId
 }
 
 export type LayoutSetup = {
@@ -53,6 +55,7 @@ export function applyLayout(state: GameState, defs: Defs, commands: Command[], s
       }
       rigId = b.id
       b.creatureId = current.nextId
+      if (spec.recipe !== undefined) b.recipe = spec.recipe
     }
     current.creatures.push({
       id: current.nextId,

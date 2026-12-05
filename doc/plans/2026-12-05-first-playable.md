@@ -109,9 +109,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 done. `src/sim/harness.ts` (+ rig/unrig/topUp in `commands.ts`, `made` flag on Item, `creatures` in LayoutSetup, `coalLine` layout) and `harness.test.ts`; typecheck, test, lint, build pass.
 
 ### Step 8: Processors and recipes
-- Status: `todo`. Depends on: 7.
+- Status: `done`. Depends on: 7.
 - `configure {recipe}` on beetle (smelt/render/stamp); moth gets weave. No recipe = `noRecipe`. Input cap per input = qty x batches (tier 1 = 2). Accept order: diet first, then recipe input below cap, else refuse; a dormant creature refuses recipe inputs so the belt stalls. Layouts `ingotLine`, `fuelLine`.
 - Acceptance: coal into a below-max render beetle goes to the meter first; dormant beetle stalls its belt, feeding resumes it; `ingotLine` makes the asserted ingots in 3000 ticks. M1 done.
+- Progress: 2026-12-05 done. Processor logic in `src/sim/harness.ts` (+ configure/rig rules in `commands.ts`, `recipe` in LayoutCreature), layouts `ingotLine` and `fuelLine`; diet is now accepted only when a whole item fits (GAME_DESIGN 8.2). Typecheck, test, lint, build pass.
 
 ### Step 9: Pen, slots, trough, pen drops, retire, essence
 - Status: `todo`. Depends on: 8.
