@@ -2,11 +2,12 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure. Costs are paid from the planet's stock and
+// Handled now: place, remove, rotate, configure, rig, unrig, topUp. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
-import { buildingAt, canPlace, inBounds, isPlanetId, tileIndex } from './grid.ts'
+import { FEED_UNITS_PER_ITEM } from './constants.ts'
+import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
 import type {
   Building,
@@ -203,6 +204,83 @@ function configure(state: GameState, defs: Defs, cmd: ConfigCommand): ApplyOutco
   return { state: next, result: { ok: true } }
 }
 
+type RigCommand = Extract<Command, { type: 'rig' }>
+
+/** rig: a penned creature goes into an empty harness on its own planet (deposit rules by role). */
+function rig(state: GameState, defs: Defs, cmd: RigCommand): ApplyOutcome {
+  if (!Number.isInteger(cmd.creatureId) || !Number.isInteger(cmd.x) || !Number.isInteger(cmd.y)) {
+    return reject(state, cmd, 'invalid command')
+  }
+  const creature = state.creatures.find((c) => c.id === cmd.creatureId)
+  if (creature === undefined) return reject(state, cmd, 'no such creature')
+  if (creature.rig !== null) return reject(state, cmd, 'already rigged')
+  const species = defs.species[creature.species]
+  if (species === undefined) return reject(state, cmd, 'unknown species')
+  if (species.planet !== creature.planet) return reject(state, cmd, 'wrong planet')
+  const planet = state.planets[creature.planet]
+  if (!planet.unlocked) return reject(state, cmd, 'planet locked')
+  if (!inBounds(planet, cmd.x, cmd.y)) return reject(state, cmd, 'out of bounds')
+  const id = buildingAt(planet, cmd.x, cmd.y)
+  const target = id === null ? undefined : planet.buildings.find((b) => b.id === id)
+  if (target === undefined) return reject(state, cmd, 'nothing there')
+  if (target.kind !== 'harness') return reject(state, cmd, 'not a harness')
+  if (target.creatureId !== null) return reject(state, cmd, 'harness occupied')
+  const deposit = depositAt(planet, cmd.x, cmd.y)
+  if (species.role === 'processor') {
+    if (deposit !== null) return reject(state, cmd, 'processor cannot work a deposit')
+  } else {
+    if (deposit === null) return reject(state, cmd, 'harvester needs a deposit')
+    if (!species.penDrops.includes(deposit)) return reject(state, cmd, `${species.id} cannot work ${deposit}`)
+  }
+  const next = structuredClone(state)
+  const harness = next.planets[creature.planet].buildings.find((b) => b.id === id)
+  const c = next.creatures.find((o) => o.id === cmd.creatureId)
+  if (harness === undefined || harness.kind !== 'harness' || c === undefined) return reject(state, cmd, 'nothing there')
+  harness.creatureId = c.id
+  harness.progress = 0
+  c.rig = harness.id
+  return { state: next, result: { ok: true } }
+}
+
+/** unrig: free; buffers go to stock and the creature returns to the pen. */
+function unrig(state: GameState, cmd: Extract<Command, { type: 'unrig' }>): ApplyOutcome {
+  const creature = Number.isInteger(cmd.creatureId) ? state.creatures.find((c) => c.id === cmd.creatureId) : undefined
+  if (creature === undefined) return reject(state, cmd, 'no such creature')
+  if (creature.rig === null) return reject(state, cmd, 'not rigged')
+  const next = structuredClone(state)
+  const planet = next.planets[creature.planet]
+  const harness = planet.buildings.find((b) => b.id === creature.rig)
+  if (harness !== undefined && harness.kind === 'harness') {
+    for (const item of heldItems(harness)) addStock(planet, item, 1)
+    harness.input = {}
+    harness.output = []
+    harness.progress = 0
+    harness.creatureId = null
+  }
+  const c = next.creatures.find((o) => o.id === cmd.creatureId)
+  if (c !== undefined) c.rig = null
+  return { state: next, result: { ok: true } }
+}
+
+/** topUp: fill the feed meter from the planet's stock of the diet item (whole items, ceil of the gap). */
+function topUp(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'topUp' }>): ApplyOutcome {
+  const creature = Number.isInteger(cmd.creatureId) ? state.creatures.find((c) => c.id === cmd.creatureId) : undefined
+  if (creature === undefined) return reject(state, cmd, 'no such creature')
+  const diet = defs.species[creature.species]?.diet
+  if (diet === undefined) return reject(state, cmd, 'unknown species')
+  const max = defs.tuning.hunger.feedMaxUnits
+  if (creature.feed >= max) return reject(state, cmd, 'meter full')
+  const stock = state.planets[creature.planet].stock[diet] ?? 0
+  if (stock <= 0) return reject(state, cmd, `no ${diet} in stock`)
+  const take = Math.min(stock, Math.ceil((max - creature.feed) / FEED_UNITS_PER_ITEM))
+  const next = structuredClone(state)
+  const c = next.creatures.find((o) => o.id === cmd.creatureId)
+  if (c === undefined) return reject(state, cmd, 'no such creature')
+  next.planets[creature.planet].stock[diet] = stock - take
+  c.feed = Math.min(max, c.feed + take * FEED_UNITS_PER_ITEM)
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -214,6 +292,12 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return rotate(state, cmd)
     case 'configure':
       return configure(state, defs, cmd)
+    case 'rig':
+      return rig(state, defs, cmd)
+    case 'unrig':
+      return unrig(state, cmd)
+    case 'topUp':
+      return topUp(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }

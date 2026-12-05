@@ -1,17 +1,19 @@
 // The tick loop (plan Step 4). `runTicks` clones the state once and steps the clone.
 // Each tick, in this order (plan section 5): (1) events are cleared; (2) for each planet
-// [ember, mire]: buildings update in `updateOrder` order (later steps add creature, trap and
+// [ember, mire]: every creature of the planet drains feed (even blocked or idle), then buildings update in `updateOrder` order (later steps add creature, trap and
 // egg hooks before the buildings); (3) ship, shield and flow hooks (empty until their steps);
 // (4) `state.tick` advances. Rules:
 //   - Belt: every tuning.logistics.beltStepTicks ticks on the global tick, slot 1 pushes to the
 //     front neighbour with tryInsert, then slot 0 moves to slot 1 if empty. An item moves at most
 //     once per tick (the `moved` set). `stalled` is true when slot 1 was full and could not push.
 //   - Dispenser: see depot.ts. Intake and altar only accept (transfer.ts, depot.ts).
-//   - Splitter, merger, filter: see logistics.ts. Harness does nothing yet (Step 7).
+//   - Splitter, merger, filter: see logistics.ts. Harness: see harness.ts.
 // Updates depend on belt chains only, never on coordinates, so every facing behaves alike.
 
+import { drainFeed } from './creatures.ts'
 import { stepDispenser } from './depot.ts'
 import { buildingAt, neighbor } from './grid.ts'
+import { stepHarness } from './harness.ts'
 import { stepRouting } from './logistics.ts'
 import { updateOrder } from './order.ts'
 import { opposite, tryInsert } from './transfer.ts'
@@ -54,6 +56,7 @@ function stepBelt(state: GameState, defs: Defs, planet: PlanetState, b: BeltBuil
 
 function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
   if (!planet.unlocked) return
+  for (const c of state.creatures) if (c.planet === planet.id) drainFeed(c, defs)
   const moved = new Set<number>()
   for (const id of updateOrder(planet)) {
     const b = planet.buildings.find((o) => o.id === id)
@@ -69,6 +72,9 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
       case 'merger':
       case 'filter':
         stepRouting(state, defs, planet, b, moved)
+        break
+      case 'harness':
+        stepHarness(state, defs, planet, b, moved)
         break
       case 'intake':
       case 'altar':

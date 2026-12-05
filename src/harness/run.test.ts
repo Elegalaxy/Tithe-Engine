@@ -23,7 +23,8 @@ describe('runMinutes', () => {
   })
 
   it('every layout builds without rejected commands and conserves items', () => {
-    for (const name of layoutNames()) {
+    // coalLine has a harvester, so it creates items on purpose.
+    for (const name of layoutNames().filter((n) => n !== 'coalLine')) {
       const start = buildLayoutState(DEFS, name, 's')
       const total = (s: typeof start) =>
         Object.values(s.planets.ember.stock).reduce((n, v) => n + v, 0) +
@@ -35,6 +36,13 @@ describe('runMinutes', () => {
       const end = runMinutes(DEFS, { layout: name, seed: 's', minutes: 2 }).state
       expect(total(end)).toBe(total(start))
     }
+  })
+
+  it('coalLine: the rigged mole harvests and the firstLine milestone is set', () => {
+    const s = runMinutes(DEFS, { layout: 'coalLine', seed: '1', minutes: 2 }).state
+    expect(s.milestones.firstLine).toBeGreaterThan(0)
+    expect(s.creatures[0].feed).toBeGreaterThan(0)
+    expect(s.planets.ember.stock.ore).toBe(24)
   })
 
   it('throws on an unknown layout', () => {

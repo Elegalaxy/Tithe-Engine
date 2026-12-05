@@ -1,5 +1,6 @@
 // Depot tiles (plan Step 4, GAME_DESIGN 8.3): intake, dispenser and altar.
 //   Intake: accepts any item from its back, left or right into the planet's stock; emits `intake`.
+//     The first harness-made item (`made`) sets the `firstLine` milestone.
 //   Dispenser: counts its cooldown down; at 0, if an item is set, stock > 0 and the front tile
 //     accepts, it takes 1 from stock and pushes it (emits `dispensed`), then waits
 //     tuning.logistics.dispenserIntervalTicks. Otherwise it retries next tick (status `blocked`/`empty`).
@@ -23,6 +24,10 @@ export function acceptIntake(
   planet.stock[item.type] = (planet.stock[item.type] ?? 0) + 1
   b.status = 'ok'
   state.events.push({ type: 'intake', tick: state.tick, planet: planet.id, item: item.type })
+  if (item.made === true && state.milestones.firstLine === undefined) {
+    state.milestones.firstLine = state.tick
+    state.events.push({ type: 'milestone', tick: state.tick, id: 'firstLine' })
+  }
   return true
 }
 

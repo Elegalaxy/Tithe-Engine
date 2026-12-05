@@ -14,7 +14,8 @@ export type Dir = 0 | 1 | 2 | 3
 export type ItemId = string
 export type SpeciesId = string
 export type RecipeId = string
-export type Item = { id: number; type: ItemId }
+/** `made` marks an item produced by a harness (harvest or recipe); the `firstLine` milestone keys off it. */
+export type Item = { id: number; type: ItemId; made?: true }
 
 // ---------------------------------------------------------------- definitions
 

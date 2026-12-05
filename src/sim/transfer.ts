@@ -6,9 +6,10 @@
 //         Never from its front.
 //   intake, altar: see depot.ts (never from the front).
 //   splitter, merger, filter: see logistics.ts (acceptRouting).
-// Every other kind (dispenser, harness) refuses for now.
+//   harness: see harness.ts (acceptHarness). Dispenser refuses everything.
 
 import { acceptAltar, acceptIntake } from './depot.ts'
+import { acceptHarness } from './harness.ts'
 import { acceptRouting } from './logistics.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
 
@@ -39,6 +40,8 @@ export function tryInsert(
     case 'merger':
     case 'filter':
       return acceptRouting(state, planet, building, item, fromDir)
+    case 'harness':
+      return acceptHarness(state, defs, building, item, fromDir)
     default:
       return false
   }

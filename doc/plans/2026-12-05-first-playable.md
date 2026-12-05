@@ -102,10 +102,11 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 done. `src/sim/creatures.ts` (+ `PERCENT` in `constants.ts`) and tests added; typecheck, test, lint, build pass.
 
 ### Step 7: Harness rigging, harvesters, top-up
-- Status: `todo`. Depends on: 6.
+- Status: `done`. Depends on: 6.
 - Files: `src/sim/harness.ts`, `transfer.ts`, `commands.ts`, `tick.ts`, `harness.test.ts`, `layouts.ts`.
 - `rig` (creature penned, same planet, harness empty; harvester only on a deposit it works; processor never on deposit); `unrig` free, buffers to stock. Harvester cycle by `workPct`; output 1 of the deposit item, +1 on a (yield x 5)% roll on `yield` stream; output cap 2. Harness accepts from back/left/right: diet while feed < max (+30000), else refuse (harvester accepts only diet). `topUp` fills from stock; rejected with reason at 0 stock. Statuses `empty/dormant/blocked/ok`. Milestone `firstLine`. Layout `coalLine`.
 - Acceptance: `coalLine` output over 1200 ticks matches formula; dormant mole produces nothing; feed belt revives it; top-up with 0 stock rejected.
+- Progress: 2026-12-05 done. `src/sim/harness.ts` (+ rig/unrig/topUp in `commands.ts`, `made` flag on Item, `creatures` in LayoutSetup, `coalLine` layout) and `harness.test.ts`; typecheck, test, lint, build pass.
 
 ### Step 8: Processors and recipes
 - Status: `todo`. Depends on: 7.

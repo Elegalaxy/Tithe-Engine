@@ -7,6 +7,9 @@
 //   (8,3) south -> merger left side; right output belt (7,4) east -> merger back side.
 //   The merger at (8,4) faces east into an intake at (9,4). Every item ends in an intake, so
 //   stock is conserved (the line only moves items between buckets).
+// coalLine: coal-seam harness at (1,2) facing east with a rigged mole -> belts (2..5,2) -> intake (6,2).
+//   Feed: coal dispenser (0,0) facing south -> belt (0,1) south -> belt (0,2) east into the harness back.
+//   The mole eats coal from that belt whenever its meter is below max; the rest of the coal stalls.
 // LAYOUT_SETUP gives extra start stock so the lines keep running for minutes.
 
 import type { LayoutSetup } from '../sim/layout.ts'
@@ -55,9 +58,22 @@ export const LAYOUTS: Record<string, Command[]> = {
     put('merger', 8, 4),
     put('intake', 9, 4),
   ],
+  coalLine: [
+    put('harness', 1, 2),
+    ...[2, 3, 4, 5].map((x) => put('belt', x, 2)),
+    put('intake', 6, 2),
+    put('dispenser', 0, 0, S),
+    item(0, 0, 'coal'),
+    put('belt', 0, 1, S),
+    put('belt', 0, 2, E),
+  ],
 }
 
 export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
   beltDemo: { stock: { ember: { coal: 30 } } },
   routingDemo: { stock: { ember: { coal: 30, ore: 30 } } },
+  coalLine: {
+    stock: { ember: { coal: 30, ore: 30 } },
+    creatures: [{ species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, rig: { x: 1, y: 2 } }],
+  },
 }
