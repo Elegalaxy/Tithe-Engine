@@ -217,7 +217,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: medians in section 12 bands, offline assertion holds, all tests pass.
 
 ### Step 25: Deploy to GitHub Pages
-- Status: `blocked` on the user enabling Pages once (Settings > Pages > source GitHub Actions). Workflow `.github/workflows/deploy.yml` added 2026-12-06 (moved up by the user); first run and URL not yet verified. Depends on: 22 (any time after 17).
+- Status: `verified`. Pages enabled by the user 2026-12-06; the deploy workflow runs green on every push to main and https://elegalaxy.github.io/Tithe-Engine/ serves the build. Depends on: 22 (any time after 17).
 - `.github/workflows/deploy.yml` copied from KL (Node 22, `npm ci`, test, build, upload `dist`). User enables Pages (source: GitHub Actions) once. Verify `gh run list` green and Pages URL loads. M5 done.
 
 ## 8. Risks
