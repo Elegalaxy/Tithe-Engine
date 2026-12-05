@@ -53,8 +53,6 @@
   --belt-sheath: #1f4a47; --belt-edge: #4f9c90; --belt-rib: #2d6560;
   --creature-body: #050c0d; --creature-rim: #c9f59a;
 }
-/* 18b-1 compatibility aliases (18b-2 deletes them) */
-:root { --surface: var(--surface-0); --surface-raised: var(--surface-1); --money: var(--brass-hi); }
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; --dur-breathe: 0ms; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -129,7 +127,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2) var(--sp-4);
+  gap: var(--sp-2) var(--sp-3);
 }
 
 .wordmark {
@@ -335,6 +333,10 @@ body {
 
 .grid-wrap.is-lockdown {
   border-image: repeating-linear-gradient(45deg, var(--ledger-bg) 0 4px, var(--ledger-ink) 4px 8px) 4 / 4px;
+}
+
+.palette-probe {
+  display: none;
 }
 
 .grid-canvas {
@@ -940,15 +942,54 @@ kbd {
   letter-spacing: 0.1em;
 }
 
+/* One row from 1200 px: the stock strip takes the leftover width and the speed control never wraps. */
+@media (min-width: 1200px) {
+  .topbar {
+    flex-wrap: nowrap;
+  }
+
+  .stock {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    gap: var(--sp-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .stock-chip {
+    flex: none;
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .stock-qty {
+    min-width: 2ch;
+  }
+
+  .segmented {
+    flex: none;
+  }
+}
+
+/* ---- Below 1200: stock chips get their own full-width row (one line, no awkward wrapping) ---- */
+@media (max-width: 1199px) {
+  .stock {
+    order: 10;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .stock-chip {
+    flex: none;
+  }
+}
+
 /* ---- Tablet: 768-1023 ---- */
 @media (max-width: 1023px) {
   .side {
     width: 300px;
-  }
-
-  .stock {
-    order: 10;
-    flex-basis: 100%;
   }
 }
 

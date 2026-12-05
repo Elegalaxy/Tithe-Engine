@@ -10,7 +10,7 @@ import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
 import ShieldLedger from './ShieldLedger.tsx'
-import { applyDevShield, createStore, newGameState, useSnapshot } from './store.ts'
+import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState, useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
 import TopBar from './TopBar.tsx'
 import { createUiStore, useUi } from './uiState.ts'
@@ -23,16 +23,21 @@ function isGrid(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.classList.contains('grid-canvas')
 }
 
-/** Dev loaders (never saved): `?layout=<name>` builds that layout on a fresh game; `?shield=<points>&lockdown=1` forces the ledger stage. */
+/** Dev loaders (never saved): `?layout=<name>` builds that layout on a fresh game; `?shield=<points>&lockdown=1` forces the ledger stage; `?planet=mire` unlocks Mire and opens its tab. */
 function layoutFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('layout')
 }
 
 export default function App() {
   const [store] = useState(() =>
-    createStore(DEFS, applyDevShield(newGameState(DEFS, layoutFromUrl()), window.location.search)),
+    createStore(DEFS, applyDevPlanet(applyDevShield(newGameState(DEFS, layoutFromUrl()), window.location.search), window.location.search)),
   )
-  const [uiStore] = useState(() => createUiStore())
+  const [uiStore] = useState(() => {
+    const s = createUiStore()
+    const dev = devPlanetFromUrl(window.location.search)
+    if (dev !== null) s.setPlanet(dev)
+    return s
+  })
   const snap = useSnapshot(store)
   const ui = useUi(uiStore)
   // A locked planet is never shown (e.g. after a state swap).

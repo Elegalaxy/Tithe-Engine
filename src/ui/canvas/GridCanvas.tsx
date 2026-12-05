@@ -12,11 +12,14 @@ import type { Ctx } from '../actions.ts'
 import { debugLog } from '../debug.ts'
 import type { GameStore } from '../store.ts'
 import type { UiStore } from '../uiState.ts'
-import { drawOverlay, drawScene, fitTile, readPalette } from './draw.ts'
+import { drawOverlay, drawScene, fitTile, readPalettes } from './draw.ts'
 import { computeOverlay, tileAt } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
+import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
-import type { PlanetId } from '../../sim/types.ts'
+import type { Creature, PlanetId } from '../../sim/types.ts'
+
+const TICK_MS = 100
 
 export default function GridCanvas({ store, ui, className }: { store: GameStore; ui: UiStore; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -31,9 +34,21 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       console.error('[canvas] 2D context unavailable')
       return
     }
-    const palette = readPalette()
+    const palettes = readPalettes(wrap)
+    const layers = new LayerCache()
+    // Reduced motion freezes ribs, glow breathing, creature and droplet animation and the
+    // selection pulse; item movement keeps running because it shows game state.
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = mq.matches
+    const onMotionPref = (): void => {
+      reduced = mq.matches
+    }
+    mq.addEventListener('change', onMotionPref)
+    let clock = 0
+    let flowClock = 0
     // One motion map per planet, so switching tabs never eases items across planets.
     const motions: Partial<Record<PlanetId, ItemMotion>> = {}
+    const creatures = new Map<number, Creature>()
     const box = { w: wrap.clientWidth, h: wrap.clientHeight }
     const ro = new ResizeObserver(() => {
       box.w = wrap.clientWidth
@@ -47,6 +62,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     const frame = (t: number): void => {
       const dt = last === null ? 0 : Math.min(t - last, 100)
       last = t
+      clock += dt
+      flowClock += dt * store.getSpeed()
       const state = store.getState()
       const wanted = ui.get().activePlanet
       const id: PlanetId = state.planets[wanted].unlocked ? wanted : 'ember'
@@ -65,9 +82,17 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const motion = (motions[id] ??= createItemMotion())
       const items = motion.update(planet, dt, store.getSpeed(), store.defs.tuning.logistics.beltStepTicks)
-      drawScene(ctx, planet, items, tile, palette)
+      const palette = palettes[id]
+      creatures.clear()
+      for (const c of state.creatures) if (c.planet === id && c.rig !== null) creatures.set(c.id, c)
+      drawScene(ctx, planet, creatures, items, tile, palette, clock, reduced, {
+        defs: store.defs,
+        layers,
+        flowMs: flowClock,
+        beltPeriodMs: store.defs.tuning.logistics.beltStepTicks * TICK_MS,
+      })
       const uiState = ui.get()
-      drawOverlay(ctx, planet, computeOverlay(state, store.defs, { ...uiState, activePlanet: id }), tile, palette)
+      drawOverlay(ctx, planet, computeOverlay(state, store.defs, { ...uiState, activePlanet: id }), tile, palette, clock, reduced)
       canvas.style.cursor = uiState.tool !== null ? 'crosshair' : uiState.cursor !== null && planet.tiles[uiState.cursor.y * width + uiState.cursor.x] !== null ? 'pointer' : 'default'
       raf = requestAnimationFrame(frame)
     }
@@ -75,6 +100,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      mq.removeEventListener('change', onMotionPref)
     }
   }, [store, ui])
 
@@ -128,6 +154,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
 
   return (
     <div className={className === undefined ? 'grid-wrap' : `grid-wrap ${className}`} ref={wrapRef}>
+      <span className="palette-probe" data-planet="ember" hidden />
+      <span className="palette-probe" data-planet="mire" hidden />
       <canvas
         ref={canvasRef}
         className="grid-canvas"
