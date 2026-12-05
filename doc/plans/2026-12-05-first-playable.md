@@ -165,22 +165,36 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Files: `BuildPalette`, `Inspector`, `canvas/input`, `undo`, `hotkeys`, `Toast`, `blockReason` + tests; adapted from KL (drop pantry/station code). Palette: belt, splitter, merger, filter, intake, dispenser, altar (Ember only), harness; costs as item counts, disabled entries name the reason; ghost with reject reason; drag-belt L-path as one undo entry; R rotates, X or right-click removes; inspector for filter/dispenser; keyboard cursor and focus ring.
 - Acceptance: undo of place and drag restores hash; hotkey tests. Verify `[browser]`: hand-build dispenser -> belts -> intake.
 
+### Step 18b-1: Art direction, tokens, layout, panels, icons, ledger strip
+- Status: `todo`. Depends on: 18. Spec: [../UI_DESIGN.md](../UI_DESIGN.md) (user chose "Living Machine" 2026-12-05).
+- Files: `src/ui/styles.css` (tokens + aliases, breakpoints 1023/767, component classes), `src/ui/art/shapes.ts`, `src/ui/Icon.tsx`, `src/ui/ledger.ts` + `ledger.test.ts`, `src/ui/ShieldLedger.tsx`, `src/ui/copy.ts`, `src/ui/App.tsx` (`data-planet`, ledger at top of `.side`, lockdown class), `TopBar`, `PlanetTabs`, `BuildPalette`, `Inspector`, `Toast` (swap emoji for `<Icon>`, status spans for `.chip`, toast voice/tone), `uiState.ts`, `palette.ts` (`KIND_ICON`), `format.ts` + test (`compact(n)`), `tests/contrast.test.ts` (moved forward from Step 22).
+- Acceptance: typecheck, test, lint, build pass incl. contrast test (every pair in UI_DESIGN section 1, both planets) and `ledger.test.ts` (grace before landing; standing/notice/levy/lockdown at 50/49, 25/24 and lockdown hysteresis); no emoji in `src/ui/*.tsx`; `[browser]` at 1024, 768, 375 px: no horizontal scroll, controls >= 44 px, planet switch changes the palette, ledger strip height constant across stages (dev `?shield=<points>&lockdown=1` param or fixture), no layout shift on toasts, no console errors. Limit the noisy "Placed X" toast.
+
+### Step 18b-2: Canvas drawing language
+- Status: `todo`. Depends on: 18b-1.
+- Files: `src/ui/canvas/draw.ts` (rewrite visuals; keep geometry logic and `default:` branches), `canvas/layers.ts` (static + structure offscreen caches, glow sprite), `canvas/visual.ts` + `visual.test.ts` (`feedSegments`, `hungerVisual`, `beltPhase`, `structureSignature`), `canvas/GridCanvas.tsx` (palette probes, creatures map, `t`, reduced-motion), `styles.css` (remove aliases).
+- Acceptance: `visual.test.ts` (segments 4/3/2/1/0 at 120000/90001/60000/1/0; dormant hollow; signature changes on rotate and rig, not on item movement); no emoji `fillText` left; `[browser]` with `?layout=coalLine|ingotLine|routingDemo`: ribs follow flow and freeze when paused or stalled, dormant mole hollow and curled, reduced motion freezes everything but items, Ember and Mire floors differ, frame time under 4 ms at 64 px tiles, no console errors at 1024 and 375 px.
+
 ### Step 19: Creature inspector, pen panel, traps, breeding UI
+- UI style: use UI_DESIGN (`.panel`, `.chip`, meter classes, species `<Icon>`s; Retire uses the two-step destructive confirm). The canvas hunger badge is done in 18b-2.
 - Status: `todo`. Depends on: 11 and 18.
 - Files: `PenPanel`, `CreatureCard`, `TrapRow`, `BreedPicker`, `Inspector`, `SidePanel`, `sideTabs`, `penView` + test, `canvas/draw.ts`. Creature card: species glyph, speed/yield/appetite as 1-10 pips with "Appetite (lower is better)", feed meter with state icon and word. Pen panel: slots `5/8`, buy slots, trough `7/10`, trap rows, creature list with Rig/Retire (confirm), Breed picker (cost 8, disabled reason), eggs with countdowns. Harness inspector: card, recipe select, buffer pips, Top up, Unrig. Canvas hunger badge on rigged creatures.
 - Verify `[browser]`: catch, rig a mole on a seam, coal reaches the intake.
 
 ### Step 20: Stock, ship, shield and tribute UI, toasts
+- UI style: ShieldBar extends `ShieldLedger` (cut countdown, drain/min); event toasts via `copy.ts` with `voice: 'ledger'` for shield/cut/lockdown/tier; Stock/Ship panels use KV rows, `compact()`, progress meter.
 - Status: `todo`. Depends on: 13 and 19.
 - Files: `StockPanel`, `ShipPanel`, `ShieldBar`, `TopBar`, `toasts`, `format`, `shipView` + tests. Stock table with right-aligned numbers and net per minute from flow; ship panel (location, timer bar, cargo `23/40`, fuel needed vs available, Repair with cost and disabled reason, manifest steppers); shield bar 0-100 with markers at 50, 25, 10, drain per minute, grace badge, lockdown badge, tribute `12/25`; toasts from events (caught, hatched, cut with item and qty, shield warnings, landed, tier 1 complete); Mire tab locked until landing (D8).
 - Verify `[browser]` with `?layout=emberStarter`.
 
 ### Step 21: Save/load UI, offline welcome back, settings
+- UI style: WelcomeBack is a game-voice `<dialog>`; corrupt-save notice uses the error state.
 - Status: `todo`. Depends on: 15, 16, 20.
 - Files: `persistence`, `session`, `SaveNotice`, `SettingsMenu`, `NewGameConfirm`, `WelcomeBack`, `offlineView` + tests, `main.tsx`. Autosave every 30 s, on command (debounced 1 s), on `visibilitychange` hidden / `pagehide`. On load elapsed = `Date.now() - savedAt` (ui layer only) -> `applyOffline`; WelcomeBack shows away time, gains/losses, shield before -> after, seals, hungry note. Hidden > 60 s same path (D9). Resumes paused. Corrupt save keeps `.corrupt` copy; `?layout=` sessions never save.
 - Verify `[browser]`: reload mid-trip resumes; faking `savedAt` 3 h back shows welcome panel with meters at 30%.
 
 ### Step 22: End summary, onboarding, polish, contrast
+- UI style: EndScreen is a ledger-voice `<dialog>`; the contrast test already exists (from 18b-1), so only add new pairs.
 - Status: `todo`. Depends on: 21.
 - Files: `EndScreen`, `GoalTracker`, `tutorial` + test, `canvas/draw.ts`, `tests/contrast.test.ts`, `styles.css`. End summary on `tier1Complete && !endSeen` (milestone times as KV rows, seals, shield, creatures, best traits; primary action "Keep building"). Onboarding checklist (coal bait, rig a mole, belt to intake, catch a beetle, smelt ingots, repair ship). Ghost tiles for recommended layout (GAME_DESIGN 8.2). Empty/overflow states. Contrast test passes; side panel stacks below 1024 px.
 - Verify `[browser]` at 1024, 768, 375 px. M4 done.

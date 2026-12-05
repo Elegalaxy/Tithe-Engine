@@ -4,19 +4,20 @@
 Claude Code, 2026-12-05
 
 ## Current Goal
-Design is closed out (user accepted the planner's 8 decisions, 2026-12-05). The first-playable plan is approved: `doc/plans/2026-12-05-first-playable.md` (25 steps, Step 0 done).
+Build the first playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-8, 17 and 18 are done. The user chose a new look, "Living Machine" (`doc/UI_DESIGN.md`), so Steps 18b-1 and 18b-2 come before Step 19.
 
 ## Recent Changes
-- `CLAUDE.md`: template placeholders filled (architecture summary, save key `tithe-engine.save.v1`, project-specific rules).
-- `doc/GAME_DESIGN.md`: rewritten with the accepted close-out: Ember homeworld, depot tiles, 4 species and recipes, tribute tier 1 (25 seals) ends the first playable, shield grace until first Mire landing, 15% offline drain, lower-is-better appetite, dormant creatures block belts, both planets ticked online. Numbers are `[PROVISIONAL]`; `(T)` ones need harness tuning.
-- `../docs/ideas/README.md` and `../docs/ideas/tithe-engine.md`: status `concept` -> `active`. `doc/tithe-engine.md` is a copy of the brief; keep the two identical or remove the copy.
-- No code, no `package.json`, no commits yet. Repo exists with `origin` not checked.
+- Code on `origin/main` (latest `56e1dbd`): scaffold, sim core (types, RNG, hash, grid, commands, tick, belts, depot tiles, splitter/merger/filter), creature helpers, harness rigging, harvesters and processors, harness CLI with layouts (`beltDemo`, `routingDemo`, `coalLine`, `ingotLine`, `fuelLine`), UI store/loop/canvas, build UI (palette, ghost, drag belts, undo, inspector, toasts, keyboard).
+- `doc/UI_DESIGN.md`: new art-direction spec (tokens with contrast numbers, layout, canvas language, components, copy). Plan has new Steps 18b-1 (tokens, layout, panels, icons, ledger strip, contrast test) and 18b-2 (canvas drawing); Steps 19-22 carry a "UI style" line.
+- Design rule change: a harness accepts a diet item only when a whole item fits (GAME_DESIGN 8.2).
+- Checks at 56e1dbd: typecheck, lint, build pass; 143 tests.
 
 ## Active Decisions / Constraints
-- Brief section 4 decisions are fixed (catch -> feed -> rig -> breed -> launch -> tribute; no death; no game over; one ship, one route; Ember + Mire).
-- Stack mirrors Kitchen Line. Copy its grid, belts, build UI and save code as new files; never import across projects.
-- Out of scope for the first playable: lore C, more planets, fleets, unlimited idle, active catching.
-- Open items are in GAME_DESIGN section 16 (mostly tuning).
+- GAME_DESIGN is closed out; open items are in section 16 (mostly tuning). D1-D12 are in section 15.
+- A rejected command returns the original state with the event in `result.event` (state hash unchanged).
+- Style: everything procedural, no image files, no new dependencies or font downloads. The Assessors' UI (shield, tribute, cut, lockdown, altar, end screen) uses the cold ledger style; the world uses the organic one.
+- Parallel tracks: the sim track (Steps 9-15) and UI track (18b, 19+) touch separate files; use separate worktrees under `../Tithe-Engine-worktrees/`.
+- Not yet browser-verified by hand: 375 px layout, filter select, Mire tab unlocked.
 
 ## Exact Next Step
-Start Step 1 of the plan in a fresh worktree (`../Tithe-Engine-worktrees/<name>`, from `origin/main`) via the implementer agent:  scaffold from Kitchen Line (Vite, TS, React, Vitest, oxlint, `tests/architecture.test.ts`), then the seeded sim core (rng, tick, grid, belts), then creatures and feed. Get the user's OK on the plan before implementing, in a worktree.
+Run Step 9 (pen, slots, trough, pen drops, retire, essence) on the sim track and Step 18b-1 on the UI track in parallel worktrees via the implementer, then 18b-2, then Step 10 and Step 19.

@@ -1,0 +1,209 @@
+# Tithe Engine: UI / Art Direction ("Living Machine")
+
+Chosen by the user on 2026-12-05. Replaces the Kitchen Line look copied in Step 17. Spec written by the planner agent; implemented in plan Steps 18b-1 and 18b-2, adopted by Steps 19-22. Contrast figures were computed with the WCAG 2.x formula (the contrast test in 18b-1 re-checks them).
+
+## 0. Principles
+
+1. **The world is warm and organic.** Bone text, chitin panels with uneven corner radii, brass hardware (rivets, collars, plates), belts drawn as tendons, glow means life.
+2. **The Assessors are cold and geometric.** Pale gold on near-black, hairline rules, all-small-caps, square corners, no easing, no glow. Everything they own (shield, tribute, the Cut, lockdown, the altar tile, the seal item, the end screen) uses the ledger style.
+3. **Meaning is never carried by colour alone.** Every state has a shape, pattern, icon or word too.
+4. **Everything is drawn in code.** No image files, no new dependencies, no font downloads. One set of SVG path strings serves HTML icons and the canvas (`Path2D`).
+
+## 1. Design tokens (replace the `:root` block in `src/ui/styles.css`)
+
+In 18b-1 keep the old token names as aliases (last block) so `draw.ts`'s `readPalette` keeps working; 18b-2 removes them.
+
+```css
+/* ---- Shared (planet-independent) ---- */
+:root {
+  color-scheme: dark;
+  --text: #efe6d8;  --text-muted: #b8ab98;  --text-faint: #a39582; /* faint: never on surface-3 */
+  --good: #7fd98f;  --bad: #ff6f86;  --warn: #f0c24f;  --info: #86c8f2;
+  --essence: #d6a2ff;  --focus: #ffd9a0;
+  --brass-hi: #e8c877;  --brass: #c9a24a;  --brass-lo: #8a6a2e;
+  --item-coal: #2b2422;  --item-coal-rim: #d9cbb3;
+  --item-ore: #dc8a52;   --item-spores: #c3e586;
+  --item-ingot: #d4bf8e; --item-cloth: #ece2cc;
+  --item-fuel: #f2a63c;  --item-seal: var(--ledger-ink);
+  --item-outline: #0a0706;
+  /* Assessors' ledger (never changes per planet) */
+  --ledger-bg: #0a0a0c;  --ledger-bg-2: #141416;
+  --ledger-ink: #e8d9a8; --ledger-ink-muted: #a89a70;
+  --ledger-rule: #6b5f3e; --ledger-alert: #ff8a7a;
+  --ledger-inv-muted: #4a4128;
+  --shield: var(--ledger-ink);
+  --planet-ember: #ff8f40; --planet-mire: #b5e655;
+  /* Fonts: system stacks only */
+  --font-body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-ledger: Bahnschrift, 'DIN Alternate', 'DIN Condensed', 'Avenir Next', Futura, 'Century Gothic', ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-xs: 0.75rem; --fs-sm: 0.8125rem; --fs-md: 0.875rem; --fs-base: 1rem;
+  --fs-lg: 1.25rem; --fs-xl: 1.5rem; --fs-2xl: 2rem;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --r-chitin: 14px 4px 14px 4px; --r-btn: 10px 3px 10px 3px; --r-sm: 6px; --r-ledger: 0;
+  --shadow-plate: inset 0 1px 0 rgb(255 240 220 / 0.05), 0 6px 18px rgb(0 0 0 / 0.45);
+  --shadow-press: inset 0 2px 4px rgb(0 0 0 / 0.5);
+  --dur-fast: 120ms; --dur-med: 220ms; --dur-slow: 480ms; --dur-breathe: 2400ms;
+  --ease-organic: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --ease-ledger: steps(1, end);
+}
+/* ---- Per-planet themes: set data-planet on .app ---- */
+:root, [data-planet='ember'] {
+  --surface-0: #120d0b; --surface-1: #1c1512; --surface-2: #2a201b; --surface-3: #372a23;
+  --border: #3a2b23; --border-strong: var(--brass-lo);
+  --accent: #ff8f40; --accent-ink: #1a0e06; --glow: #ff9a4d;
+  --floor-a: #17110e; --floor-b: #1b1411; --floor-line: #3a2a22; --floor-crack: #ff8f40;
+  --belt-sheath: #4a2e24; --belt-edge: #a8654a; --belt-rib: #6b4232;
+  --creature-body: #0d0807; --creature-rim: #ffb067;
+}
+[data-planet='mire'] {
+  --surface-0: #081214; --surface-1: #0e1d21; --surface-2: #162c31; --surface-3: #1f3a40;
+  --border: #1f3a40; --border-strong: #5f8a7e;
+  --accent: #b5e655; --accent-ink: #0b1404; --glow: #a8f070;
+  --floor-a: #0b1719; --floor-b: #0d1b1e; --floor-line: #1f3a40; --floor-crack: #b5e655;
+  --belt-sheath: #1f4a47; --belt-edge: #4f9c90; --belt-rib: #2d6560;
+  --creature-body: #050c0d; --creature-rim: #c9f59a;
+}
+/* 18b-1 compatibility aliases (18b-2 deletes them) */
+:root { --surface: var(--surface-0); --surface-raised: var(--surface-1); --money: var(--brass-hi); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; --dur-breathe: 0ms; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+```
+
+Use rules: `.num` (tabular-nums) on every number; `--text-faint` never on `--surface-3`; accent fills always carry `--accent-ink` text. Canvas reads `matchMedia('(prefers-reduced-motion: reduce)')` (and its `change` event): belt ribs, glow breathing, wing/segment animation, selection breathing and the dispenser droplet freeze; item movement still runs (it shows game state); hunger stays readable because it never depends on animation.
+
+### Contrast (computed; text needs 4.5, UI/large text 3.0)
+
+| Pair | Ember (s0 / s1 / s2) | Mire (s0 / s1 / s2) |
+| --- | --- | --- |
+| `--text` | 15.61 / 14.57 / 12.86 | 15.34 / 13.96 / 11.80 |
+| `--text-muted` | 8.56 / 7.99 / 7.05 | 8.42 / 7.66 / 6.48 |
+| `--text-faint` | 6.60 / 6.16 / 5.43 | 6.49 / 5.90 / 4.99 |
+| `--good` | 11.23 / 10.49 / 9.25 | 11.04 / 10.05 / 8.50 |
+| `--bad` | 7.23 / 6.75 / 5.96 | 7.11 / 6.47 / 5.47 |
+| `--warn` | 11.52 / 10.76 / 9.49 | 11.32 / 10.30 / 8.71 |
+| `--info` | 10.62 / 9.92 / 8.75 | 10.44 / 9.50 / 8.03 |
+| `--accent` on s1 | 7.94 | 11.85 |
+| `--border-strong` on s1 / s2 (3:1) | 3.59 / 3.17 | 4.46 / 3.77 |
+| `--accent-ink` on `--accent` | 8.34 | 12.92 |
+
+On `--surface-3`: faint text is 4.73 (Ember) / **4.13 (Mire, fails; hence the rule)**. Ledger: ink on bg 14.06 / on bg-2 13.07; ink-muted 7.08 / 6.59; alert 8.64; rule (UI) 3.14; inverted panel 14.06, `--ledger-inv-muted` on it 7.18. Canvas: `--belt-edge` vs floor 4.12 (Ember) / 5.64 (Mire); items vs belt sheath all >= 3:1; stall hatch `--bad` vs sheath 4.61 / 3.70.
+
+## 2. Layout
+
+`<main className="app" data-planet={active}>`; `.app` background `--surface-0` plus a faint accent vignette.
+
+```
+>=1024
++ top bar: [wordmark] [planet tabs] [clock] [stock chips ....] [speed seg] +
++-------------- grid (canvas) ---------------+---- side 340px ----+
+|                                             | LEDGER STRIP (sticky)|
+|                                             | Inspector (if any)   |
+|                                             | side tabs (S19):     |
+|                                             | Build|Pen|Ship|Stock |
++---------------------------------------------+----------------------+
+```
+
+- **Top bar** (one row at >= 1024): wordmark in `--font-display` 1.25rem with a brass rivet; planet tabs inline; clock; stock as compact chips (icon, `.num` quantity, item name as visually hidden text and `title`); speed control right.
+- **Side column** 340px, flex column, gap `--sp-3`. The ledger strip is `position: sticky; top: 0`, fixed height 120px so stage changes never shift layout.
+- **768-1023:** side column 300px; stock chips wrap to a second top-bar row.
+- **< 768:** one column. Top bar: wordmark and speed (full width at 375). Stock chips on a second scrollable row with a right fade mask. Ledger becomes a 56px sticky compact bar (stamp icon, stamp word, shield value, tribute count; tap expands). Then planet tabs (2 columns), canvas (`height: calc((100vw - 16px) * 8 / 12)`), then side panels stacked. Every control >= 44px tall. Breakpoints 1023 and 767 replace the old 600/800.
+
+### Ledger strip (`ShieldLedger.tsx`, ledger style)
+
+Row 1: small caps "THE ASSESSORS · ACCOUNT OF EMBER". Row 2: shield value (large, tabular) and meter. Row 3: stamp line (icon + words) and tribute `12 / 25 seals`. Stage derived by pure `src/ui/ledger.ts` from `state` and `defs.tuning.shield` (`warnAtPoints`, `cutBelowPoints`, `lockdownEndsAtPoints`) and `SHIELD_UNITS_PER_POINT`; no inline numbers.
+
+| Stage | Condition | Frame (pattern) | Stamp icon + words | Meter |
+| --- | --- | --- | --- | --- |
+| grace | `!flags.landedOnMire` | single hairline | hourglass, "GRACE - NO LEVY UNTIL MIRE IS REACHED" | plain |
+| standing | >= 50 | single hairline | hollow diamond, "IN GOOD STANDING" | plain |
+| notice | < 50 | double rule on top edge | half-filled diamond, "NOTICE OF ARREARS" | plain, 50-mark emphasised |
+| levy | < 25 | double rule all sides + corner brackets | blade, "LEVY IN FORCE" (+ "next levy m:ss" in Step 20) | fill below 25 hatched |
+| lockdown | `shield.lockdown` | inverted panel (ink field, bg-coloured ink), 45-degree hatched 4px border | barred grid, "LOCKDOWN - ALL OUTPUT HALVED UNTIL 10" | hatched, 10-mark emphasised |
+
+In lockdown the canvas frame (`.grid-wrap.is-lockdown`) gets the same hatched border. `--ledger-alert` text only from levy onward; icon, words and pattern carry meaning regardless.
+
+## 3. Canvas drawing language (18b-2)
+
+**Architecture.** Shared paths in `src/ui/art/shapes.ts` (24-unit box); canvas builds cached `Path2D`s and draws with `translate/scale(tile/24)`. No emoji anywhere (delete `EMOJI_FONT`, `glyph()`, `ITEM_GLYPH`, `BUILDING_GLYPH`). Per-planet palettes are read once from two hidden probes (`<span className="palette-probe" data-planet="ember" hidden/>`) into `palettes: Record<PlanetId, Palette>`. `drawScene(ctx, planet, creatures, items, tile, palette, t, reducedMotion)`. Pure helpers in `src/ui/canvas/visual.ts` (unit-tested): `feedSegments(feed, defs)` = `ceil(feed / FEED_UNITS_PER_ITEM)` clamped 0..4; `hungerVisual(state)`; `beltPhase(t, speed, stalled)`; `structureSignature`.
+
+**Layers / performance.** (1) Static offscreen per planet: floor + deposits, key `planet|tile|dpr`. (2) Structure offscreen per planet: belt tubes without ribs, harness plates, node bulbs, depot tiles; rebuilt only when a signature of `kind,x,y,dir,tier,creatureId,filterItem,item,side2` changes. (3) Per frame: ribs, stall overlays, creature glow and silhouettes, feed rings, badges, items, overlay. (4) Glow via a pre-rendered radial-gradient sprite per planet and tile size (`drawImage` with `globalAlpha`), never `shadowBlur`.
+
+**Floor and deposits.** Ember: basalt plates, deterministic lightness jitter (+-3%) from an x,y hash, about 1 in 3 tiles with a short crack, about 1 in 9 with a static ember fleck. Mire: wet loam, radial gradient per tile, 3-5 spore specks, about 1 in 7 faint ripple. Deposits get brass corner brackets plus a small item icon bottom-right (not colour-only): coal seam = three diagonal strata with an ember top edge; ore vein = 3px zigzag with a bone highlight; spore bed = 5-7 mushroom caps with a soft glow.
+
+**Belts (tendon/conduit).** Tube 0.56 tile wide, square-ended; gradient across the width (sheath at edges, 15% toward edge colour in the centre); 1.5px `--belt-edge` stroke carries the 3:1. Corners use radial gradients. 3 chevron ribs per tile in `--belt-rib` (direction visible when frozen); ribs move with the flow, freeze when paused, stalled or reduced motion. Brass clamp band where belts meet a port. **Stalled:** ribs freeze, tube pinches to 0.4 width at the front, 45-degree `--bad` hatch at 45% alpha, "knot" icon top-right.
+
+**Nodes ("ganglia").** Bulb r 0.30 with a brass collar ring (r 0.34, 2px) and tube stubs to each port. Splitter: Y crease, 1 in / 2 out. Merger: inverted-Y, 3 in / 1 out. Filter: 3-line iris valve, filtered item icon on its side port (dash if unset).
+
+**Depot tiles.** Intake ("maw"): dark circle, 6 brass teeth inward, brass ring, stubs back/left/right. Dispenser ("gland"): bulb with a forward nozzle; droplet travels the nozzle about every 1.2 s; chosen item icon in the bulb. Altar (Ember only): Assessor tech, deliberately alien: square frame with `--ledger-rule` double lines, pale-gold diamond inside, no curves, no glow.
+
+**Harness plate.** 0.84 tile rounded square (radius 0.10), brass gradient hi to lo, 4 rivets. Front nozzle tab (0.18 wide) replaces the arrow as the facing cue. Tier 2: inner rim line plus a second side nozzle when `side2` is set. Dark cradle ellipse (0.56 x 0.62); empty harness shows the cradle plus an "empty" icon.
+
+**Creatures.** Tile-unit coordinates, centred, facing -y, rotated by `dir`, scaled 0.8. Fill `--creature-body`, 1px `--creature-rim` on the top-left edges at 40% alpha; glow sprite behind.
+
+| Species | Primitives | Working animation |
+| --- | --- | --- |
+| Mole | body ellipse rx .26 ry .30 at (0,.04); head circle r .14 at (0,-.24); bone snout triangle to (0,-.42); two claw fans of 3 strokes at (+-.22,-.18) | claws alternate +-12 degrees |
+| Beetle | carapace ellipse rx .24 ry .30; seam (0,-.28) to (0,.30); head half-disc r .12; 2 mandible arcs; 6 legs; furnace vent r .06 at (0,.20) in `--glow` | vent pulses alpha .6 to 1 |
+| Grub | 4 circles r .15/.14/.12/.10 at y .20/.06/-.08/-.20; two bone dots on the head | segments bob sin(t+i) x .02 |
+| Moth | forewings 2 ellipses rx .26 ry .14 at (+-.17,-.05) rotated +-35; hindwings rx .16 ry .10 at (+-.12,.14); body rx .06 ry .24; feathered antennae; eye-spots in `--glow` | wings scaleX 1 to .85 |
+
+**Hunger states (readable without colour).**
+
+| State | Glow | Body | Animation | Feed ring | Badge |
+| --- | --- | --- | --- | --- | --- |
+| Well-fed | alpha .55, r .55 tile, breathes +-3% over 2.4 s | filled | full rate | 4 arcs, 3-4 filled | none |
+| Hungry | alpha .20, r .40, slow irregular dim | filled | half rate | 1-2 filled | empty-bowl icon, `--warn` ring |
+| Dormant | none | **hollow** (1.5px `--text-faint` stroke), curled (scale .85, rotate 20 degrees) | none | 0 filled, dashed | moon icon, `--warn` ring |
+
+Feed ring: 4 arc segments with 10-degree gaps, r 0.46 tile, 2.5px; filled in `--glow`, empty in `--floor-line` at 60%. Status badges (top-right circle, `--surface-0` fill, 2px status ring, icon): blocked = knot / `--bad`; dormant = moon / `--warn`; noRecipe = question / `--warn`; empty = empty-cradle / `--text-muted`; `ok` and `idle` draw none.
+
+**Items** (radius 0.18 tile, 1.5px `--item-outline`): coal = irregular pentagon lump with a rim arc; ore = hexagon with 2 facet lines; spores = cluster of 3 circles; ingot = trapezoid bar with a gradient; cloth = rounded square with 2 weave lines; fuel = teardrop; seal = diamond with inner hairline diamond in ledger ink; unknown = square with "?".
+
+**Overlays.** Hover: 1px `--text-muted` outline. Selection: four brass L-corner brackets (3px) plus a 1.5px `--focus` inner outline (breathing +-1px, static under reduced motion). Ghost placeable: alpha .6, solid `--good` outline, check icon. Ghost rejected: alpha .35, dashed `--bad` outline, cross icon. Label pill shaped like a bone tag with a leading check or cross. Keyboard cursor unchanged.
+
+## 4. Component styling rules
+
+- **Panels (chitin):** `.panel` = `--surface-1`, 1px `--border`, `--r-chitin`, `--shadow-plate`, padding `--sp-3 --sp-4`. `.panel-title`: `--font-body` `--fs-sm`, weight 650, sentence case (uppercase is the ledger's), `--text-muted`, `::before` two brass rivets.
+- **Buttons** (all >= 44px, `--r-btn`, transition `--dur-fast` / `--ease-organic`): primary `.btn-primary` (one per section; `--accent` bg, `--accent-ink` text; hover lifts + 3px accent halo; active translateY(1px)); secondary `.btn` (`--surface-2`, `--border-strong`; hover `--surface-3`; active `--shadow-press`); destructive `.btn-danger` (`--bad` text/icon; two-step inline confirm: first press relabels "Confirm retire?" for 4 s); pressed/tool `[aria-pressed=true]` = inset accent ring + 4px left accent bar; focus-visible `outline: 2px solid var(--focus); outline-offset: 2px`; disabled (`:disabled`, `[aria-disabled=true]`) = dashed border, muted text, `cursor: not-allowed`, always with the visible reason line (`.pal-reason` keeps reserved height, warning icon). Ledger buttons `.btn-ledger`: transparent, 1px `--ledger-ink` border, radius 0, `--font-ledger`, all-small-caps, letter-spacing .08em; hover inverts with no transition.
+- **Key-value rows** `.kv`/`.kv-row`: `dt` muted `--fs-sm`; `dd` `--text` weight 600 right-aligned `.num`; groups separated by space, not dividers.
+- **Status chip** `.chip`: 24px, pill, `--surface-2`, 1px status-colour border, icon + word ("Blocked", "Dormant", "Working"). Replaces colour-only `.status-*` spans.
+- **Creature card (Step 19):** 36px glow disc with species icon (dim/hollow by hunger, same rule as canvas), name in `--font-display`, `#id` faint, hunger chip; 3-column trait grid (Speed, Yield, Appetite with sub-label "lower is better"), each a `.num` value plus 10 pips; feed meter.
+- **Building inspector:** header (icon, name, status chip), KV rows, why-row (3px `--warn` bar + icon), config fields, action row (secondary Rotate, destructive Remove).
+- **Meters:** feed = 4 segments, 2px gaps, 10px tall, track `--surface-0` with `--border-strong`, fill `--glow` (hungry `--warn`; dormant dashed border + moon icon), label "3 / 4 - Well-fed" with icon, width eases `--dur-med`. Shield (ledger) = 6px, square ends, track `--ledger-bg-2`, 1px `--ledger-rule`, fill `--shield`, ticks at 50/25/10 labelled in small caps, hatched below the cut line, no transition. Progress (egg, trap, ship) = 4px rounded `--accent` fill with time left as `.num`.
+- **Tabs:** planet tabs show a 12px planet disc (`--planet-ember` flame / `--planet-mire` spore cluster; fixed colours since a tab shows its own planet), name, note. Selected = `--surface-1` + 3px `--accent` bottom bar + weight 650. Locked = dashed border, lock icon, "Ship has not landed". Side tabs (Step 19) same pattern at 44px.
+- **Toasts:** `Toast` gets `voice: 'game' | 'ledger'` and tone `'good'`; `showToast(text, tone, voice = 'game')`. Game voice: chitin plate, 3px left bar in tone colour, tone icon. Ledger voice: `--ledger-bg`, `--ledger-ink`, hairline double rules top and bottom, square corners, small-caps header "ASSESSORS' NOTICE", shown 6 s instead of 3.2 s. Fixed position (no layout shift), existing `aria-live`. Only one toast at a time; newest replaces. Limit the "Placed X" toast (noisy when laying belts).
+- **Modals** (Steps 21-22): native `<dialog>` + `showModal()`, backdrop `rgb(0 0 0 / .6)`, max-width 520px, full-width bottom sheet at 375 px. WelcomeBack = game style; EndScreen = ledger style (receipt with hairline rules, small caps, milestone KV rows, primary `.btn-ledger` "Keep building").
+- **States:** empty = muted icon + one sentence naming the next action; loading = skeleton at final height ("Restoring the line..."); error = panel with `--bad` bar, icon, plain sentence, one action; overflow = ellipsis + `title`, `compact(n)` for >= 10,000 ("12.3k") with `min-width` in `ch`, lists > 8 rows scroll inside the panel with a bottom fade mask.
+- **Icons** (`src/ui/art/shapes.ts` + `src/ui/Icon.tsx`, `<Icon name size title?>`, 24-unit viewBox, `currentColor`): items (coal, ore, spores, ingot, cloth, fuel, seal); buildings (belt, splitter, merger, filter, intake, dispenser, altar, harness); species (mole, beetle, grub, moth); status (ok, blocked/knot, dormant/moon, noRecipe/question, empty/empty-cradle, hungry/empty-bowl, wellFed/drop); actions (undo, redo, rotate, remove, pause, play, lock, close, plus, minus, topUp, rig, unrig, retire, breed, trap, egg); systems (ship, shield, essence, tribute, clock, warning, info); ledger (grace/hourglass, standing, notice, levy/blade, lockdown/barred grid); planets (planetEmber flame, planetMire spore cluster).
+
+## 5. Copy and tone
+
+- **Game voice** (panels, toasts about your line): warm, plain, terse, second person, verb first. Creatures are beings ("fed", "asleep (dormant)", "rigged"). No exclamation marks; numbers in structured parts, not buried in sentences.
+- **Assessors' voice** (ledger, the Cut, warnings, lockdown, end screen): formal, impersonal, passive, never "you" (they say "the holding Ember"), no contractions, no "please". Terms: account, arrears, levy, remitted, standing. Exact figures. Small-caps headers.
+
+Strings (build in `src/ui/copy.ts`; Step 20 wires them to events):
+1. Game, tier progress: "Seal offered. 12 of 25 toward the first tithe."
+2. Ledger, warning at 50: "NOTICE OF ARREARS. The shield over Ember stands at 50. Remittance is expected."
+3. Ledger, warning at 25: "FINAL NOTICE. At 25, a levy will be taken from the stores of Ember."
+4. Ledger, the Cut: "LEVY TAKEN. 7 ore removed from the stores of Ember. Next levy in 5:00."
+5. Ledger, lockdown on: "LOCKDOWN. Shield exhausted. All output of the holding is halved until the account reaches 10."
+6. Ledger, lockdown lifted: "LOCKDOWN LIFTED. Account at 10. Output restored."
+7. Ledger, tier complete: "FIRST TITHE RECEIVED IN FULL. 25 seals remitted. Harness tier 2 is permitted. Two pen slots granted per world."
+8. Game, landing: "The ship has reached Mire. Spore beds are open for harnesses."
+
+## 6. Rollout (see plan Steps 18b-1 and 18b-2)
+
+Steps 19-22 adopt it: **19** CreatureCard, PenPanel, BreedPicker and TrapRow use `.panel`, `.chip`, meter classes and species `<Icon>`s; Retire uses the two-step confirm. **20** ShieldBar extends `ShieldLedger` (cut countdown, drain per minute); event toasts use `copy.ts` with `voice: 'ledger'` for shield, cut, lockdown and tier events; StockPanel and ShipPanel use KV rows, `compact()` and the progress meter. **21** WelcomeBack is a game-voice `<dialog>`; corrupt-save notice uses the error state. **22** EndScreen is a ledger-voice `<dialog>`; the contrast test already exists, so Step 22 only adds new pairs.
+
+## 7. Risks and open points
+
+1. Mire accent is yellow-green (`#b5e655`) so it is not confused with `--good` (`#7fd98f`).
+2. Ember orange vs `--bad` pink-red stay apart only because `--bad` always comes with an icon or pattern; keep that strict.
+3. `--shield` is ledger gold rather than the plan's cold blue, to keep the Assessors monochrome.
+4. Bahnschrift exists only on Windows 10+; other systems fall back to DIN Alternate / Avenir Next; synthesized small caps are acceptable.
+5. The ledger strip uses real state (`shield`, `tribute`) and shows "grace" until Step 12 sets `landedOnMire`.
+6. Optional follow-ups: ember/spore particle drift, a ledger "snap" animation on stage change, a planet-following `theme-color`, runtime per-planet favicon.
