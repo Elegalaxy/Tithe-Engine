@@ -151,7 +151,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: about 1.5x output over 3000 ticks; round-robin 50/50; rejected before tier 1.
 
 ### Step 15: Flow tracking and offline catch-up (cut last if scope slips)
-- Status: `todo`. Depends on: 14.
+- Status: `done`. Progress 2026-12-06: `src/sim/offline.ts` (`stepFlow`, `applyOffline`/`catchUp`, `OfflineReport`) + tests; D7 built as tier-scaled permille; golden hash unchanged; typecheck, lint, build, 340 tests pass. Depends on: 14.
 - Every 600 ticks push `{tick, stock, offered}` per planet, keep 11 samples. `applyOffline(state, defs, elapsedTicks) -> { state, report }`: cap 8 h (288000 ticks); effective ticks = min(t, 72000) + floor(max(0, t - 72000) x 50/100); each stock += floor(windowDelta x effective / windowTicks), floored at 0; offered seals use the same formula; shield -= floor(t x drainPerTick x 15/100) on real capped ticks; if t > 72000 all feed meters set to 30%; <= 2 h meters unchanged (D6); no drain before landing; lockdown checked at the end; fewer than 2 samples = zero rate.
 - Hard assertions: (1) broken factory at tier 1, shield 100, 8 h offline ends at 28; (2) 4 h away gives exactly 3 h of flow; (3) stock never negative; (4) away > 2 h sets meters to 36000; (5) rng state unchanged; (6) the 8 h drain is about 72 points at every tier (tier-scaled offline factor, D7).
 

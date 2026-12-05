@@ -17,6 +17,7 @@ import { stepRouting } from './logistics.ts'
 import { stepPenDrops, stepTrough } from './pen.ts'
 import { updateOrder } from './order.ts'
 import { stepEggs } from './breeding.ts'
+import { stepFlow } from './offline.ts'
 import { stepShield } from './shield.ts'
 import { stepShip } from './ship.ts'
 import { stepTraps } from './traps.ts'
@@ -101,7 +102,7 @@ export function stepTick(state: GameState, defs: Defs): void {
   for (const id of PLANET_IDS) stepPlanet(state, defs, state.planets[id])
   stepShip(state, defs)
   stepShield(state, defs)
-  // The flow hook arrives in Step 15.
+  stepFlow(state, defs)
   state.tick += 1
 }
 

@@ -1,0 +1,223 @@
+// Flow sampling and offline catch-up tests (plan Step 15). Sim tests may not import content, so the Defs are inline.
+
+import { describe, expect, it } from 'vitest'
+import { SHIELD_UNITS_PER_POINT as U } from './constants.ts'
+import { createGame } from './game.ts'
+import { stateHash } from './hash.ts'
+import { applyOffline, catchUp, effectiveTicks } from './offline.ts'
+import { runTicks } from './tick.ts'
+import type { BuildingKind, Defs, GameState } from './types.ts'
+
+const FREE = { ember: {}, mire: {} }
+const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
+const HOUR = 36000
+
+const DEFS: Defs = {
+  buildings: Object.fromEntries(KINDS.map((kind) => [kind, { kind, name: kind, cost: FREE }])) as Defs['buildings'],
+  items: {
+    coal: { id: 'coal', name: 'Coal' },
+    ore: { id: 'ore', name: 'Ore' },
+    seal: { id: 'seal', name: 'Seal', tributeTier: 1 },
+  },
+  itemOrder: ['coal', 'ore', 'seal'],
+  species: {},
+  recipes: {},
+  harvestTicks: 60,
+  planets: {
+    ember: { id: 'ember', name: 'Ember', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: { coal: 5 }, startsUnlocked: true },
+    mire: { id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
+  },
+  tuning: {
+    logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
+    ship: { defaultManifest: { ember: {}, mire: {} } },
+    hunger: { feedMaxUnits: 120000 },
+    shield: {
+      enabled: true,
+      startPoints: 100,
+      drainUnitsPerTick: [2, 3, 4],
+      sealShieldPoints: 2,
+      warnAtPoints: [50, 25],
+      cutBelowPoints: 25,
+      cutIntervalTicks: 3000,
+      cutPercent: 10,
+      lockdownWorkPct: 50,
+      lockdownEndsAtPoints: 10,
+    },
+    tiers: [{ good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 }],
+    offline: {
+      capTicks: 8 * HOUR,
+      fullRateTicks: 2 * HOUR,
+      overflowPct: 50,
+      shieldDrainPermille: [150, 100, 75],
+      hungryAfterTicks: 2 * HOUR,
+      hungryMeterPct: 30,
+      flowWindowTicks: 6000,
+      flowSamples: 11,
+      hiddenCatchUpSeconds: 60,
+    },
+  } as unknown as Defs['tuning'],
+}
+
+function base(): GameState {
+  const s = createGame(DEFS, 'offline-seed')
+  s.flags.landedOnMire = true
+  s.planets.mire.unlocked = true
+  return s
+}
+
+/** Two samples 6000 ticks apart: coal +60, ore -30 on Ember. */
+function withFlow(s: GameState): GameState {
+  s.planets.ember.stock = { coal: 1000, ore: 1000 }
+  s.planets.ember.flow = [
+    { tick: 0, stock: { coal: 100, ore: 500 }, offered: 0 },
+    { tick: 6000, stock: { coal: 160, ore: 470 }, offered: 3 },
+  ]
+  return s
+}
+
+describe('flow samples', () => {
+  it('pushes a sample every interval per unlocked planet and keeps 11', () => {
+    const s = runTicks(base(), DEFS, 600 * 14)
+    expect(s.planets.ember.flow).toHaveLength(11)
+    expect(s.planets.mire.flow).toHaveLength(11)
+    expect(s.planets.ember.flow[10]?.tick).toBe(7800)
+    expect(s.planets.ember.flow[0]?.tick).toBe(1800)
+    const locked = runTicks(createGame(DEFS, 'x'), DEFS, 1200)
+    expect(locked.planets.mire.flow).toHaveLength(0)
+    expect(locked.planets.ember.flow).toHaveLength(1)
+  })
+})
+
+describe('applyOffline', () => {
+  it('applies the 100% then 50% rule: 4 h away is exactly 3 h of flow', () => {
+    expect(effectiveTicks(4 * HOUR, DEFS)).toBe(3 * HOUR)
+    expect(effectiveTicks(HOUR, DEFS)).toBe(HOUR)
+    const s = withFlow(base())
+    const { state, report } = applyOffline(s, DEFS, 4 * HOUR)
+    // 60 coal per 6000 ticks over 108000 effective ticks = 1080.
+    expect(state.planets.ember.stock.coal).toBe(1000 + 1080)
+    expect(report.effectiveTicks).toBe(3 * HOUR)
+    expect(report.stockDelta.ember.coal).toBe(1080)
+  })
+
+  it('never lets stock go negative', () => {
+    const s = withFlow(base())
+    s.planets.ember.stock.ore = 100
+    const { state } = applyOffline(s, DEFS, 8 * HOUR)
+    expect(state.planets.ember.stock.ore).toBe(0)
+    for (const p of Object.values(state.planets)) for (const q of Object.values(p.stock)) expect(q).toBeGreaterThanOrEqual(0)
+  })
+
+  it('caps at 8 h', () => {
+    const a = applyOffline(withFlow(base()), DEFS, 8 * HOUR)
+    const b = applyOffline(withFlow(base()), DEFS, 20 * HOUR)
+    expect(b.report.capped).toBe(true)
+    expect(b.state.planets.ember.stock).toEqual(a.state.planets.ember.stock)
+    expect(b.state.tick).toBe(8 * HOUR)
+  })
+
+  it('a broken factory at tier 1 with a full shield ends at 28 after 8 h', () => {
+    const { state, report } = applyOffline(base(), DEFS, 8 * HOUR)
+    expect(state.shield.units).toBe(28 * U)
+    expect(report.shieldDrained).toBe(72 * U)
+    expect(state.shield.lockdown).toBe(false)
+  })
+
+  it('drains about 72 points over 8 h at every tier (D7)', () => {
+    for (const tier of [1, 2, 3]) {
+      const s = base()
+      s.tribute.tier = tier
+      expect(applyOffline(s, DEFS, 8 * HOUR).report.shieldDrained).toBe(72 * U)
+    }
+  })
+
+  it('does not drain before landing', () => {
+    const s = createGame(DEFS, 'x')
+    expect(applyOffline(s, DEFS, 8 * HOUR).state.shield.units).toBe(100 * U)
+  })
+
+  it('sets meters to 36000 only after more than 2 h', () => {
+    const s = base()
+    s.creatures.push({ id: 1, species: 'x', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed: 99999, rig: null, dropProgress: 0, dropIndex: 0 } as never)
+    expect(applyOffline(s, DEFS, 2 * HOUR).state.creatures[0]?.feed).toBe(99999)
+    const long = applyOffline(s, DEFS, 2 * HOUR + 1)
+    expect(long.state.creatures[0]?.feed).toBe(36000)
+    expect(long.report.metersSetHungry).toBe(true)
+  })
+
+  it('leaves the rng untouched, does not mutate the input and is deterministic', () => {
+    const s = withFlow(base())
+    const before = stateHash(s)
+    const a = applyOffline(s, DEFS, 3 * HOUR)
+    expect(stateHash(s)).toBe(before)
+    expect(a.state.rng).toEqual(s.rng)
+    expect(stateHash(catchUp(s, DEFS, 3 * HOUR).state)).toBe(stateHash(a.state))
+  })
+
+  it('fewer than 2 samples means zero rate', () => {
+    const s = base()
+    s.planets.ember.stock = { coal: 7 }
+    s.planets.ember.flow = [{ tick: 0, stock: { coal: 0 }, offered: 0 }]
+    const { state } = applyOffline(s, DEFS, 4 * HOUR)
+    expect(state.planets.ember.stock.coal).toBe(7)
+  })
+
+  it('offered seals count toward tier 1, add shield and complete the tier', () => {
+    const s = withFlow(base())
+    s.shield.units = 50 * U
+    s.tribute.tier = 1
+    s.planets.ember.flow = [
+      { tick: 0, stock: {}, offered: 0 },
+      { tick: 6000, stock: {}, offered: 10 },
+    ]
+    const { state, report } = applyOffline(s, DEFS, HOUR) // 36000 / 6000 x 10 = 60 seals
+    expect(report.sealsOffered).toBe(60)
+    expect(state.tribute.offeredTotal).toBe(60)
+    expect(report.tier1Completed).toBe(true)
+    expect(state.flags.tier1Complete).toBe(true)
+    expect(state.tribute.tier).toBe(2)
+    // drain 36000 x 2 x 150 / 1000 = 10800 units; seals +60 x 2 points, clamped at 100.
+    expect(state.shield.units).toBe(100 * U)
+  })
+
+  it('starts lockdown when a broken factory drains an almost empty shield, and ends it when refilled', () => {
+    const s = base()
+    s.shield.units = 5 * U
+    const a = applyOffline(s, DEFS, 8 * HOUR)
+    expect(a.state.shield.units).toBe(0)
+    expect(a.state.shield.lockdown).toBe(true)
+    expect(a.report.lockdownStarted).toBe(true)
+    expect(a.report.events.some((e) => e.type === 'lockdown' && e.active)).toBe(true)
+    const b = base()
+    b.shield.units = 30 * U
+    b.shield.lockdown = true
+    b.planets.ember.flow = [
+      { tick: 0, stock: {}, offered: 0 },
+      { tick: 6000, stock: {}, offered: 6 },
+    ]
+    const r = applyOffline(b, DEFS, HOUR)
+    expect(r.report.lockdownEnded).toBe(true)
+    expect(r.state.shield.lockdown).toBe(false)
+  })
+
+  it('does not run the cut offline', () => {
+    const s = base()
+    s.shield.units = 10 * U
+    s.planets.ember.stock = { coal: 100 }
+    const { state, report } = applyOffline(s, DEFS, 8 * HOUR)
+    expect(state.planets.ember.stock.coal).toBe(100)
+    expect(report.cuts).toBe(0)
+  })
+
+  it('resets the flow samples and ignores zero or bad elapsed time', () => {
+    const s = withFlow(base())
+    const { state } = applyOffline(s, DEFS, HOUR)
+    expect(state.planets.ember.flow).toHaveLength(1)
+    expect(state.planets.ember.flow[0]?.tick).toBe(HOUR)
+    for (const bad of [0, -5, Number.NaN]) {
+      const r = applyOffline(s, DEFS, bad)
+      expect(r.state).toBe(s)
+      expect(r.report.appliedTicks).toBe(0)
+    }
+  })
+})

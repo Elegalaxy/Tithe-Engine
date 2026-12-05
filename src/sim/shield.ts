@@ -86,7 +86,8 @@ function stepDrain(state: GameState, defs: Defs): void {
   }
 }
 
-function checkTier1(state: GameState, defs: Defs): void {
+/** Completes tier 1 once enough seals were offered (also used by offline catch-up). */
+export function checkTier1(state: GameState, defs: Defs): void {
   const tier = defs.tuning.tiers?.[0]
   if (tier === undefined || state.flags.tier1Complete || state.tribute.offeredTotal < tier.needed) return
   state.flags.tier1Complete = true
