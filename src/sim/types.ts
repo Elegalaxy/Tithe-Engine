@@ -180,7 +180,17 @@ export type Tuning = {
   }
 }
 
+/** Placement data for one building kind (plan Step 3). `cost` is paid from the planet's stock. */
+export type BuildingDef = {
+  kind: BuildingKind
+  name: string
+  cost: Record<PlanetId, Record<ItemId, number>>
+  /** Only these planets accept it (altar: Ember). Omitted = any planet. */
+  planets?: PlanetId[]
+}
+
 export type Defs = {
+  buildings: Record<BuildingKind, BuildingDef>
   items: Record<ItemId, ItemDef>
   /** Tie order for the Assessors' cut and any fixed item iteration. */
   itemOrder: ItemId[]
@@ -341,4 +351,11 @@ export type Command =
   | { type: 'upgradeHarness'; planet: PlanetId; x: number; y: number }
   | { type: 'dismissEnd' }
 
-export type CommandResult = { ok: true } | { ok: false; reason: string }
+export type CommandResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason: string
+      /** The `commandRejected` event; kept out of state.events so a reject leaves stateHash unchanged. */
+      event: Extract<SimEvent, { type: 'commandRejected' }>
+    }

@@ -78,7 +78,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: content test (inputs/outputs exist, diets/baits exist, seal reachable from deposits, costs positive ints); game test (same seed same hash, different seeds differ, input never mutated).
 
 ### Step 3: Grid placement and logistics commands
-- Status: `todo`. Depends on: 2.
+- Status: `done`. Progress 2026-12-05: grid.ts, commands.ts (place/remove/rotate/configure), content/buildings.ts and grid.test.ts added; typecheck, test, lint, build pass. Depends on: 2.
 - Files: `src/sim/{grid,commands}.ts`, `src/sim/grid.test.ts`, `src/content/buildings.ts`. Copy KL `grid.ts` (1x1 only) and `commands.ts` structure.
 - `place/remove/rotate/configure` for belt, splitter, merger, filter, intake, dispenser, altar, harness per planet; costs from that planet's stock (harness Ember {ore:6, coal:4}, Mire {ingot:4}; rest free); removal refunds 100%. Rejects: out of bounds, occupied, cannot afford (names item), planet locked, altar only Ember, deposits harness-only.
 - Acceptance: rejects leave hash unchanged; place/remove round-trips stock; Mire harness with 0 ingots rejected.

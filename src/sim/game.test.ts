@@ -9,6 +9,7 @@ import type { Defs } from './types.ts'
 
 function makeDefs(): Defs {
   return {
+    buildings: {} as Defs['buildings'],
     items: {
       coal: { id: 'coal', name: 'Coal' },
       ore: { id: 'ore', name: 'Ore' },

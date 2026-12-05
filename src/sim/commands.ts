@@ -1,0 +1,220 @@
+// applyCommand(state, defs, cmd) -> { state, result } (plan sections 4 and Step 3).
+// Commands are untrusted and never throw. The input state is never mutated: a valid command
+// works on one structuredClone; a rejected command returns the ORIGINAL state object and a
+// `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
+// Handled now: place, remove, rotate, configure. Costs are paid from the planet's stock and
+// removal refunds 100% plus any items held inside the building. Other command types are
+// rejected as 'not implemented' until their plan step.
+
+import { buildingAt, canPlace, inBounds, isPlanetId, tileIndex } from './grid.ts'
+import type { PlaceCommand } from './grid.ts'
+import type {
+  Building,
+  Command,
+  CommandResult,
+  Defs,
+  Dir,
+  GameState,
+  ItemId,
+  PlanetState,
+} from './types.ts'
+
+export type ApplyOutcome = { state: GameState; result: CommandResult }
+type ConfigCommand = Extract<Command, { type: 'configure' }>
+
+function reject(state: GameState, cmd: unknown, reason: string): ApplyOutcome {
+  const command =
+    typeof cmd === 'object' && cmd !== null && typeof (cmd as { type?: unknown }).type === 'string'
+      ? (cmd as { type: string }).type
+      : 'unknown'
+  return {
+    state,
+    result: { ok: false, reason, event: { type: 'commandRejected', tick: state.tick, command, reason } },
+  }
+}
+
+function addStock(planet: PlanetState, item: ItemId, qty: number): void {
+  if (qty > 0) planet.stock[item] = (planet.stock[item] ?? 0) + qty
+}
+
+/** Every item a building holds, returned to stock when it is removed or reconfigured. */
+function heldItems(b: Building): ItemId[] {
+  switch (b.kind) {
+    case 'belt':
+      return b.slots.flatMap((s) => (s === null ? [] : [s.type]))
+    case 'splitter':
+    case 'merger':
+    case 'filter':
+      return b.buf === null ? [] : [b.buf.type]
+    case 'harness': {
+      const held = b.output.map((i) => i.type)
+      for (const [item, qty] of Object.entries(b.input)) for (let i = 0; i < qty; i += 1) held.push(item)
+      return held
+    }
+    default:
+      return []
+  }
+}
+
+function newBuilding(kind: PlaceCommand['kind'], id: number, x: number, y: number, dir: Dir, defs: Defs): Building {
+  const base = { id, x, y, dir, status: 'idle' as const }
+  switch (kind) {
+    case 'belt':
+      return {
+        ...base,
+        kind,
+        slots: new Array<null>(defs.tuning.logistics.beltCapacity).fill(null),
+        stalled: false,
+      }
+    case 'splitter':
+    case 'merger':
+      return { ...base, kind, buf: null, rr: 0 }
+    case 'filter':
+      return { ...base, kind, filterItem: null, buf: null }
+    case 'intake':
+    case 'altar':
+      return { ...base, kind }
+    case 'dispenser':
+      return { ...base, kind, item: null, cooldown: 0 }
+    case 'harness':
+      return {
+        ...base,
+        kind,
+        tier: 1,
+        creatureId: null,
+        recipe: null,
+        input: {},
+        output: [],
+        progress: 0,
+        rr: 0,
+        side2: false,
+      }
+  }
+}
+
+function place(state: GameState, defs: Defs, cmd: PlaceCommand): ApplyOutcome {
+  const why = canPlace(state, defs, cmd)
+  if (why !== null) return reject(state, cmd, why)
+  const next = structuredClone(state)
+  const planet = next.planets[cmd.planet]
+  for (const [item, qty] of Object.entries(defs.buildings[cmd.kind].cost[cmd.planet])) {
+    planet.stock[item] = (planet.stock[item] ?? 0) - qty
+  }
+  const b = newBuilding(cmd.kind, next.nextId, cmd.x, cmd.y, cmd.dir, defs)
+  next.nextId += 1
+  planet.buildings.push(b)
+  planet.tiles[tileIndex(planet, cmd.x, cmd.y)] = b.id
+  return { state: next, result: { ok: true } }
+}
+
+/** Locate the building at the command's tile, or return the reject reason. */
+function locate(
+  state: GameState,
+  cmd: { planet: unknown; x: unknown; y: unknown },
+): { planet: PlanetState; id: number } | string {
+  if (!isPlanetId(cmd.planet) || !Number.isInteger(cmd.x) || !Number.isInteger(cmd.y)) return 'invalid command'
+  const planet = state.planets[cmd.planet]
+  if (!planet.unlocked) return 'planet locked'
+  if (!inBounds(planet, cmd.x as number, cmd.y as number)) return 'out of bounds'
+  const id = buildingAt(planet, cmd.x as number, cmd.y as number)
+  if (id === null) return 'nothing there'
+  return { planet, id }
+}
+
+function remove(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'remove' }>): ApplyOutcome {
+  const found = locate(state, cmd)
+  if (typeof found === 'string') return reject(state, cmd, found)
+  const next = structuredClone(state)
+  const planet = next.planets[cmd.planet]
+  const idx = planet.buildings.findIndex((b) => b.id === found.id)
+  const b = planet.buildings[idx]
+  for (const [item, qty] of Object.entries(defs.buildings[b.kind].cost[cmd.planet])) addStock(planet, item, qty)
+  for (const item of heldItems(b)) addStock(planet, item, 1)
+  if (b.kind === 'harness' && b.creatureId !== null) {
+    const creature = next.creatures.find((c) => c.id === b.creatureId)
+    if (creature !== undefined) creature.rig = null
+  }
+  planet.buildings.splice(idx, 1)
+  planet.tiles[tileIndex(planet, b.x, b.y)] = null
+  return { state: next, result: { ok: true } }
+}
+
+function rotate(state: GameState, cmd: Extract<Command, { type: 'rotate' }>): ApplyOutcome {
+  const found = locate(state, cmd)
+  if (typeof found === 'string') return reject(state, cmd, found)
+  const next = structuredClone(state)
+  const b = next.planets[cmd.planet].buildings.find((x) => x.id === found.id)
+  if (b === undefined) return reject(state, cmd, 'nothing there')
+  b.dir = ((b.dir + 1) % 4) as Dir
+  return { state: next, result: { ok: true } }
+}
+
+/** Validate configure fields against the building kind; returns a reason or null. */
+function configReason(b: Building, cmd: ConfigCommand, defs: Defs): string | null {
+  const isItem = (v: unknown): boolean => typeof v === 'string' && defs.items[v] !== undefined
+  if (cmd.filterItem !== undefined) {
+    if (b.kind !== 'filter') return 'wrong kind'
+    if (cmd.filterItem !== null && !isItem(cmd.filterItem)) return 'invalid config'
+  }
+  if (cmd.item !== undefined) {
+    if (b.kind !== 'dispenser') return 'wrong kind'
+    if (cmd.item !== null && !isItem(cmd.item)) return 'invalid config'
+  }
+  if (cmd.recipe !== undefined) {
+    if (b.kind !== 'harness') return 'wrong kind'
+    if (cmd.recipe !== null && (typeof cmd.recipe !== 'string' || defs.recipes[cmd.recipe] === undefined)) {
+      return 'invalid config'
+    }
+  }
+  if (cmd.side2 !== undefined) {
+    if (b.kind !== 'harness') return 'wrong kind'
+    if (typeof cmd.side2 !== 'boolean') return 'invalid config'
+  }
+  return null
+}
+
+function configure(state: GameState, defs: Defs, cmd: ConfigCommand): ApplyOutcome {
+  const found = locate(state, cmd)
+  if (typeof found === 'string') return reject(state, cmd, found)
+  const current = found.planet.buildings.find((x) => x.id === found.id)
+  if (current === undefined) return reject(state, cmd, 'nothing there')
+  const why = configReason(current, cmd, defs)
+  if (why !== null) return reject(state, cmd, why)
+  const next = structuredClone(state)
+  const planet = next.planets[cmd.planet]
+  const b = planet.buildings.find((x) => x.id === found.id)
+  if (b === undefined) return reject(state, cmd, 'nothing there')
+  if (b.kind === 'filter' && cmd.filterItem !== undefined && cmd.filterItem !== b.filterItem) {
+    for (const item of heldItems(b)) addStock(planet, item, 1)
+    b.buf = null
+    b.filterItem = cmd.filterItem
+  }
+  if (b.kind === 'dispenser' && cmd.item !== undefined) b.item = cmd.item
+  if (b.kind === 'harness') {
+    if (cmd.recipe !== undefined && cmd.recipe !== b.recipe) {
+      for (const item of heldItems(b)) addStock(planet, item, 1)
+      b.input = {}
+      b.output = []
+      b.progress = 0
+      b.recipe = cmd.recipe
+    }
+    if (cmd.side2 !== undefined) b.side2 = cmd.side2
+  }
+  return { state: next, result: { ok: true } }
+}
+
+export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
+  if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
+  switch (cmd.type) {
+    case 'place':
+      return place(state, defs, cmd)
+    case 'remove':
+      return remove(state, defs, cmd)
+    case 'rotate':
+      return rotate(state, cmd)
+    case 'configure':
+      return configure(state, defs, cmd)
+    default:
+      return reject(state, cmd, 'not implemented')
+  }
+}
