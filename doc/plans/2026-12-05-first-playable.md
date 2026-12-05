@@ -128,9 +128,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 - done. `src/sim/traps.ts` (stepTraps, trapStatus derived so Trap shape and golden hash are unchanged, baitSpecies, baitItems), `setTrapBait` and `buyTrap` commands, tick hook after the trough, tests in `traps.test.ts`. Re-arm happens on the tick after a catch; changing or clearing bait while armed disarms and refunds the consumed bait; a full pen holds the finished catch (status `penFull`). Typecheck, lint, build, test pass.
 
 ### Step 11: Breeding and eggs
-- Status: `todo`. Depends on: 10.
+- Status: `done`. Depends on: 10.
 - `breed {a,b}`: same species, both penned, essence >= 8, free slot; pay 8. Each trait on `breed` stream: 50/50 parent, 20% chance of +-1, clamp 1-10. Egg hatches at +900 ticks into a penned creature with full feed; egg holds the slot. Milestone `firstBreed`; events `bred`, `hatched`.
 - Acceptance: over 10,000 seeded rolls mutation rate 20% +-1.5% per trait; clamps at 1 and 10; rejects for wrong species, rigged parent, no essence, no slot.
+- Progress: 2026-12-05 - done. `src/sim/breeding.ts` (breedTraits, stepEggs), `breed` command, egg hook after stepTraps in stepPlanet, tests in `breeding.test.ts`. Trait roll draws on the `breed` stream per trait in order speed, yield, appetite: parent pick, mutation roll, sign only when mutated. Egg `hatchTick = tick at breed + 900`; it hatches on the tick that brings the clock to it, and the egg id becomes the creature id (no new state fields, golden hash unchanged). Breed also rejects different planets and a == b. Typecheck, lint, build, test pass.
 
 ### Step 12: Ship, fuel, route
 - Status: `todo`. Depends on: 11.

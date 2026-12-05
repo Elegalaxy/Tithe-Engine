@@ -16,6 +16,7 @@ import { stepHarness } from './harness.ts'
 import { stepRouting } from './logistics.ts'
 import { stepPenDrops, stepTrough } from './pen.ts'
 import { updateOrder } from './order.ts'
+import { stepEggs } from './breeding.ts'
 import { stepTraps } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
@@ -60,7 +61,7 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
   for (const c of state.creatures) if (c.planet === planet.id) drainFeed(c, defs)
   stepTrough(state, defs, planet)
   stepTraps(state, defs, planet)
-  // Egg hook arrives in Step 11.
+  stepEggs(state, defs, planet)
   stepPenDrops(state, defs, planet)
   const moved = new Set<number>()
   for (const id of updateOrder(planet)) {

@@ -2,12 +2,14 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap. Costs are paid from the planet's stock and
+// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
+import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
+import { freeSlots } from './pen.ts'
 import { baitItems } from './traps.ts'
 import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
@@ -375,6 +377,36 @@ function buyTrap(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'bu
   return { state: next, result: { ok: true } }
 }
 
+/** breed: two penned creatures of one species on one planet make an egg (essence cost, one free slot). */
+function breed(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'breed' }>): ApplyOutcome {
+  if (!Number.isInteger(cmd.a) || !Number.isInteger(cmd.b)) return reject(state, cmd, 'invalid command')
+  if (cmd.a === cmd.b) return reject(state, cmd, 'needs two different creatures')
+  const a = state.creatures.find((c) => c.id === cmd.a)
+  const b = state.creatures.find((c) => c.id === cmd.b)
+  if (a === undefined || b === undefined) return reject(state, cmd, 'no such creature')
+  if (a.species !== b.species) return reject(state, cmd, 'different species')
+  if (a.planet !== b.planet) return reject(state, cmd, 'different planets')
+  if (a.rig !== null || b.rig !== null) return reject(state, cmd, 'creature is rigged')
+  const cfg = defs.tuning.breeding
+  if (state.essence < cfg.essenceCost) return reject(state, cmd, `need ${cfg.essenceCost} essence`)
+  if (freeSlots(state, a.planet) === 0) return reject(state, cmd, 'no free slot')
+  const next = structuredClone(state)
+  const pa = next.creatures.find((c) => c.id === cmd.a)
+  const pb = next.creatures.find((c) => c.id === cmd.b)
+  if (pa === undefined || pb === undefined) return reject(state, cmd, 'no such creature')
+  next.essence -= cfg.essenceCost
+  const traits = breedTraits(next.rng.breed, pa, pb, defs)
+  const id = next.nextId
+  next.nextId += 1
+  next.planets[a.planet].eggs.push({ id, species: a.species, traits, hatchTick: next.tick + cfg.incubationTicks })
+  next.events.push({ type: 'bred', tick: next.tick, planet: a.planet, eggId: id, species: a.species })
+  if (next.milestones.firstBreed === undefined) {
+    next.milestones.firstBreed = next.tick
+    next.events.push({ type: 'milestone', tick: next.tick, id: 'firstBreed' })
+  }
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -400,6 +432,8 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return setTrapBait(state, defs, cmd)
     case 'buyTrap':
       return buyTrap(state, defs, cmd)
+    case 'breed':
+      return breed(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }
