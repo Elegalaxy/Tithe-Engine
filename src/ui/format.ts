@@ -9,3 +9,10 @@ export function clockText(tick: number): string {
   const s = total % 60
   return `${m}:${String(s).padStart(2, '0')}`
 }
+
+export const DIR_ARROW = ['↑', '→', '↓', '←'] as const
+const DIR_NAME = ['north', 'east', 'south', 'west'] as const
+
+export function dirName(dir: number): string {
+  return DIR_NAME[dir] ?? '?'
+}

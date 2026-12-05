@@ -161,7 +161,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Verify `[browser]`: `?layout=routingDemo` shows moving items; pause freezes them.
 
 ### Step 18: Build UI
-- Status: `todo`. Depends on: 17 (parallel with sim track).
+- Status: `done`. Progress 2026-12-05: palette, ghost with reject reason, drag-belt (one undo entry), inspector, undo/redo (inverse commands, exact stateHash for place/drag), toasts, keyboard cursor and hotkeys added; hand-built dispenser -> belts -> intake verified in browser at 1024 and 375 px; typecheck, test, lint, build pass. Depends on: 17 (parallel with sim track).
 - Files: `BuildPalette`, `Inspector`, `canvas/input`, `undo`, `hotkeys`, `Toast`, `blockReason` + tests; adapted from KL (drop pantry/station code). Palette: belt, splitter, merger, filter, intake, dispenser, altar (Ember only), harness; costs as item counts, disabled entries name the reason; ghost with reject reason; drag-belt L-path as one undo entry; R rotates, X or right-click removes; inspector for filter/dispenser; keyboard cursor and focus ring.
 - Acceptance: undo of place and drag restores hash; hotkey tests. Verify `[browser]`: hand-build dispenser -> belts -> intake.
 

@@ -14,12 +14,16 @@ import { applyLayout } from '../sim/layout.ts'
 import { runTicks } from '../sim/tick.ts'
 import type { Command, CommandResult, Defs, GameState } from '../sim/types.ts'
 import { debugLog } from './debug.ts'
+import { applyGroup, EMPTY_HISTORY, inverseOf, isUndoable, labelFor, pushUndo, redoLast, undoLast } from './undo.ts'
+import type { History, StepOutcome } from './undo.ts'
 
 export type Speed = 0 | 1 | 2 | 4
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4]
 export const NOTIFY_INTERVAL_MS = 200 // 5 notifications a second
 
-export type Snapshot = { state: GameState; speed: Speed }
+/** What the Undo / Redo buttons need: the label of the next entry, or null when empty. */
+export type UndoView = { undoLabel: string | null; redoLabel: string | null }
+export type Snapshot = { state: GameState; speed: Speed; undo: UndoView }
 
 export type GameStore = {
   defs: Defs
@@ -28,7 +32,12 @@ export type GameStore = {
   /** Referentially stable between notifications (for useSyncExternalStore). */
   getSnapshot(): Snapshot
   subscribe(listener: () => void): () => void
+  /** One command. Build commands (place, remove, rotate, configure) become one undo entry. */
   dispatch(cmd: Command): CommandResult
+  /** Several commands as ONE action and ONE undo entry; all-or-nothing. */
+  dispatchGroup(cmds: Command[], label: string): CommandResult
+  undo(): StepOutcome
+  redo(): StepOutcome
   setSpeed(speed: Speed): void
   /** Pause, or resume at the last non-zero speed (1x if none). */
   togglePause(): void
@@ -73,10 +82,15 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
   let state = initial
   let speed: Speed = 1
   let resumeSpeed: Speed = 1
-  let snapshot: Snapshot = { state, speed }
+  let history: History = EMPTY_HISTORY
+  const undoView = (): UndoView => ({
+    undoLabel: history.undo[history.undo.length - 1]?.label ?? null,
+    redoLabel: history.redo[history.redo.length - 1]?.label ?? null,
+  })
+  let snapshot: Snapshot = { state, speed, undo: undoView() }
   const listeners = new Set<() => void>()
   const publish = (): void => {
-    snapshot = { state, speed }
+    snapshot = { state, speed, undo: undoView() }
     for (const l of [...listeners]) l()
   }
   const throttle = createThrottle(publish, NOTIFY_INTERVAL_MS, {
@@ -94,15 +108,51 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
       return () => listeners.delete(listener)
     },
     dispatch(cmd) {
+      const inverse = isUndoable(cmd) ? inverseOf(state, cmd) : null
+      const label = inverse === null ? '' : labelFor(state, defs, cmd)
+      const idBefore = state.nextId
       const { state: next, result } = applyCommand(state, defs, cmd)
       if (result.ok) {
         state = next
+        if (inverse !== null) {
+          history = pushUndo(history, { label, forward: [cmd], inverse, idBefore, idAfter: next.nextId })
+        }
         debugLog('[store]', `dispatch ${cmd.type} -> ok`)
         throttle.flush()
       } else {
         debugLog('[store]', `dispatch ${cmd.type} -> rejected ${result.reason}`)
       }
       return result
+    },
+    dispatchGroup(cmds, label) {
+      const idBefore = state.nextId
+      const out = applyGroup(state, defs, cmds)
+      if (!out.ok) {
+        debugLog('[store]', `group '${label}' rejected at ${out.index}: ${out.reason}`)
+        const event = { type: 'commandRejected' as const, tick: state.tick, command: 'group', reason: out.reason }
+        return { ok: false, reason: out.reason, event }
+      }
+      state = out.state
+      history = pushUndo(history, { label, forward: cmds, inverse: out.inverse, idBefore, idAfter: state.nextId })
+      debugLog('[store]', `group '${label}' ok (${cmds.length} commands)`)
+      throttle.flush()
+      return { ok: true }
+    },
+    undo() {
+      const out = undoLast(state, defs, history)
+      state = out.state
+      history = out.history
+      debugLog('[store]', `undo ${out.ok ? 'ok' : out.reason}`)
+      throttle.flush()
+      return out
+    },
+    redo() {
+      const out = redoLast(state, defs, history)
+      state = out.state
+      history = out.history
+      debugLog('[store]', `redo ${out.ok ? 'ok' : out.reason}`)
+      throttle.flush()
+      return out
     },
     setSpeed(next) {
       if (next === speed) return
@@ -116,6 +166,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
     },
     replaceState(next, nextSpeed) {
       state = next
+      history = EMPTY_HISTORY
       speed = nextSpeed
       if (nextSpeed !== 0) resumeSpeed = nextSpeed
       debugLog('[store]', `state replaced (tick ${next.tick}), speed ${nextSpeed}x`)

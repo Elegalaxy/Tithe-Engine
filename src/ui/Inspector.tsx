@@ -1,0 +1,163 @@
+// Inspector (plan Step 18): details of the selected building as key-value rows (kind, position,
+// facing, status as icon plus word, held items, why-row) plus config controls that send
+// `configure` commands, and Rotate / Remove buttons. Reads the throttled snapshot, so the
+// numbers refresh about 5 times a second. The harness part is a stub: creature details,
+// recipe select and top-up arrive in Step 19.
+
+import type { ReactNode } from 'react'
+import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
+import { removeAt, report, rotateBuilding } from './actions.ts'
+import type { Ctx } from './actions.ts'
+import { buildingWhy } from './blockReason.ts'
+import { ITEM_GLYPH } from './canvas/draw.ts'
+import { costText } from './canvas/input.ts'
+import { DIR_ARROW, dirName } from './format.ts'
+import type { Snapshot } from './store.ts'
+
+const STATUS: Record<BuildingStatus, { icon: string; text: string }> = {
+  ok: { icon: '✓', text: 'Working' },
+  idle: { icon: '·', text: 'Idle' },
+  blocked: { icon: '⛔', text: 'Blocked' },
+  dormant: { icon: '💤', text: 'Dormant' },
+  noRecipe: { icon: '❓', text: 'No recipe' },
+  empty: { icon: '∅', text: 'Empty' },
+}
+
+function heldItems(b: Building): ItemId[] {
+  switch (b.kind) {
+    case 'belt':
+      return b.slots.flatMap((s) => (s === null ? [] : [s.type]))
+    case 'splitter':
+    case 'merger':
+    case 'filter':
+      return b.buf === null ? [] : [b.buf.type]
+    case 'harness': {
+      const held = b.output.map((i) => i.type)
+      for (const [item, qty] of Object.entries(b.input)) for (let i = 0; i < qty; i += 1) held.push(item)
+      return held
+    }
+    default:
+      return []
+  }
+}
+
+function heldText(defs: Defs, items: ItemId[]): string {
+  if (items.length === 0) return 'Nothing'
+  const counts = new Map<string, number>()
+  for (const t of items) counts.set(t, (counts.get(t) ?? 0) + 1)
+  return [...counts]
+    .map(([t, n]) => `${ITEM_GLYPH[t] ?? '?'} ${defs.items[t]?.name ?? t}${n > 1 ? ` ×${n}` : ''}`)
+    .join(', ')
+}
+
+function Row({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <div className="kv-row">
+      <dt>{k}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+function ItemSelect({
+  label,
+  value,
+  noneLabel,
+  defs,
+  onChange,
+}: {
+  label: string
+  value: ItemId | null
+  noneLabel: string
+  defs: Defs
+  onChange: (item: ItemId | null) => void
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select
+        className="select"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+      >
+        <option value="">{noneLabel}</option>
+        {defs.itemOrder.map((id) => (
+          <option key={id} value={id}>
+            {defs.items[id]?.name ?? id}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx; snap: Snapshot; selectedId: number | null; planet: PlanetId }) {
+  const { defs } = ctx.store
+  const b = selectedId === null ? undefined : snap.state.planets[planet].buildings.find((o) => o.id === selectedId)
+  if (b === undefined) {
+    return (
+      <section className="panel" aria-label="Inspector">
+        <h2 className="panel-title">Inspector</h2>
+        <p className="empty-note">Nothing selected. Click a building on the grid, or pick one in the palette and place it.</p>
+      </section>
+    )
+  }
+  const def = defs.buildings[b.kind]
+  const st = STATUS[b.status] ?? { icon: '?', text: b.status }
+  const why = buildingWhy(snap.state, defs, planet, b)
+  const refund = costText(defs, def?.cost[planet] ?? {})
+  const configure = (patch: { filterItem?: ItemId | null; item?: ItemId | null }): void => {
+    report(ctx, ctx.store.dispatch({ type: 'configure', planet, x: b.x, y: b.y, ...patch }))
+  }
+  return (
+    <section className="panel" aria-label="Inspector">
+      <h2 className="panel-title">Inspector</h2>
+      <p className="info-name">{def?.name ?? b.kind}</p>
+      <dl className="kv">
+        <Row k="Status">
+          <span className={`status status-${b.status}`}>
+            <span aria-hidden="true">{st.icon}</span> {st.text}
+          </span>
+        </Row>
+        <Row k="Position">
+          <span className="num">
+            {b.x}, {b.y}
+          </span>
+        </Row>
+        <Row k="Facing">
+          <span aria-hidden="true">{DIR_ARROW[b.dir]} </span>
+          {dirName(b.dir)}
+        </Row>
+        <Row k="Holding">{heldText(defs, heldItems(b))}</Row>
+        {b.kind === 'harness' && <Row k="Creature">{b.creatureId === null ? 'None rigged' : `#${b.creatureId}`}</Row>}
+      </dl>
+      {why !== null && <p className="why">{why}</p>}
+      {b.kind === 'filter' && (
+        <ItemSelect
+          label="Sends left"
+          value={b.filterItem}
+          noneLabel="Nothing (all items go forward)"
+          defs={defs}
+          onChange={(filterItem) => configure({ filterItem })}
+        />
+      )}
+      {b.kind === 'dispenser' && (
+        <ItemSelect label="Dispenses" value={b.item} noneLabel="Nothing" defs={defs} onChange={(item) => configure({ item })} />
+      )}
+      {b.kind === 'harness' && <p className="hint">Creature, recipe and feeding controls arrive with the pen panel.</p>}
+      <div className="tool-row">
+        <button type="button" className="btn tool-btn" onClick={() => rotateBuilding(ctx)}>
+          <span className="btn-main">
+            <span aria-hidden="true">⟳</span> Rotate <kbd>R</kbd>
+          </span>
+        </button>
+        <button type="button" className="btn tool-btn btn-danger" onClick={() => removeAt(ctx, { x: b.x, y: b.y })}>
+          <span className="btn-main">
+            <span aria-hidden="true">✕</span> Remove <kbd>X</kbd>
+          </span>
+          <span className="btn-sub">Refunds {refund === 'Free' ? 'nothing' : refund}</span>
+        </button>
+      </div>
+    </section>
+  )
+}

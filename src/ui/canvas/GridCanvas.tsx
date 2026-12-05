@@ -2,13 +2,18 @@
 // imperative: each animation frame reads store.getState(), eases item positions and
 // redraws, so ticks never trigger React renders. The tile size is derived from the
 // container size (ResizeObserver) and applied in the frame, so a resize cannot make
-// items jump (item positions are in tile units). Read-only in Step 17 (no input yet).
+// items jump (item positions are in tile units). Step 18 adds pointer input (hover cursor,
+// click to place or select, drag to lay belts, right-click to remove) and the overlay.
 
 import { useEffect, useRef } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { beginDrag, endDrag, primaryAt, removeAt } from '../actions.ts'
+import type { Ctx } from '../actions.ts'
 import { debugLog } from '../debug.ts'
 import type { GameStore } from '../store.ts'
 import type { UiStore } from '../uiState.ts'
-import { drawScene, fitTile, readPalette } from './draw.ts'
+import { drawOverlay, drawScene, fitTile, readPalette } from './draw.ts'
+import { computeOverlay, tileAt } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
 import type { ItemMotion } from './itemMotion.ts'
 import type { PlanetId } from '../../sim/types.ts'
@@ -61,6 +66,9 @@ export default function GridCanvas({ store, ui }: { store: GameStore; ui: UiStor
       const motion = (motions[id] ??= createItemMotion())
       const items = motion.update(planet, dt, store.getSpeed(), store.defs.tuning.logistics.beltStepTicks)
       drawScene(ctx, planet, items, tile, palette)
+      const uiState = ui.get()
+      drawOverlay(ctx, planet, computeOverlay(state, store.defs, { ...uiState, activePlanet: id }), tile, palette)
+      canvas.style.cursor = uiState.tool !== null ? 'crosshair' : uiState.cursor !== null && planet.tiles[uiState.cursor.y * width + uiState.cursor.x] !== null ? 'pointer' : 'default'
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -70,9 +78,71 @@ export default function GridCanvas({ store, ui }: { store: GameStore; ui: UiStor
     }
   }, [store, ui])
 
+  const ctx: Ctx = { store, ui }
+
+  /** Tile under a mouse or pointer event, using the canvas's current on-screen size. */
+  const tileOf = (e: { clientX: number; clientY: number }) => {
+    const canvas = canvasRef.current
+    if (canvas === null) return null
+    const rect = canvas.getBoundingClientRect()
+    const { width, height } = store.getState().planets[ui.get().activePlanet].size
+    return tileAt(e.clientX - rect.left, e.clientY - rect.top, rect.width / width, width, height)
+  }
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const t = tileOf(e)
+    if (t !== null) ui.setCursor(t, false)
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (e.button !== 0) return
+    const t = tileOf(e)
+    if (t === null) return
+    canvasRef.current?.focus({ preventScroll: true })
+    ui.setCursor(t, false)
+    if (ui.get().tool === 'belt') {
+      canvasRef.current?.setPointerCapture(e.pointerId)
+      beginDrag(ctx, t)
+    } else primaryAt(ctx, t)
+  }
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (ui.get().drag === null) return
+    const t = tileOf(e)
+    if (t !== null) ui.setCursor(t, false)
+    endDrag(ctx)
+  }
+
+  const onContextMenu = (e: ReactMouseEvent<HTMLCanvasElement>): void => {
+    e.preventDefault()
+    if (ui.get().drag !== null) {
+      ui.set({ drag: null })
+      return
+    }
+    const t = tileOf(e)
+    if (t === null) return
+    const planet = store.getState().planets[ui.get().activePlanet]
+    if (planet.tiles[t.y * planet.size.width + t.x] !== null) removeAt(ctx, t)
+    else if (ui.get().tool !== null) ui.set({ tool: null })
+  }
+
   return (
     <div className="grid-wrap" ref={wrapRef}>
-      <canvas ref={canvasRef} className="grid-canvas" role="img" aria-label="Planet grid: belts, logistics buildings and resource deposits." />
+      <canvas
+        ref={canvasRef}
+        className="grid-canvas"
+        tabIndex={0}
+        role="application"
+        aria-label="Planet grid. Arrow keys move the cursor, Enter places or selects, R rotates, X removes, Escape cancels."
+        onPointerMove={onPointerMove}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => ui.set({ drag: null })}
+        onPointerLeave={() => {
+          if (ui.get().drag === null && !ui.get().cursorFromKeys) ui.setCursor(null, false)
+        }}
+        onContextMenu={onContextMenu}
+      />
     </div>
   )
 }

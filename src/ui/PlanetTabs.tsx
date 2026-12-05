@@ -25,7 +25,7 @@ export default function PlanetTabs({ snap, active, ui }: { snap: Snapshot; activ
             aria-selected={selected}
             aria-disabled={!unlocked}
             onClick={() => {
-              if (unlocked) ui.set({ activePlanet: t.id })
+              if (unlocked) ui.setPlanet(t.id)
             }}
           >
             <span className="planet-tab-name">

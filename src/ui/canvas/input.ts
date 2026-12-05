@@ -1,0 +1,189 @@
+// Pure input helpers for the grid canvas (plan Step 18): pixel -> tile, the belt drag path,
+// and the overlay (ghost, drag preview, selection, hover, keyboard cursor) that draw.ts paints
+// each frame. Validity always comes from the sim (`canPlace`), so the preview and the sim
+// agree. No DOM and no React in here. All footprints are 1 x 1.
+
+import { buildingAt, canPlace, inBounds, neighbor, tileIndex } from '../../sim/grid.ts'
+import type { PlaceCommand, Point } from '../../sim/grid.ts'
+import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId } from '../../sim/types.ts'
+import { reasonText } from '../blockReason.ts'
+import type { UiState } from '../uiState.ts'
+
+/** Tile under a point given in canvas CSS pixels (the canvas is exactly the grid). */
+export function tileAt(px: number, py: number, tile: number, cols: number, rows: number): Point | null {
+  if (!(tile > 0) || !Number.isFinite(px) || !Number.isFinite(py)) return null
+  const x = Math.floor(px / tile)
+  const y = Math.floor(py / tile)
+  return x < 0 || y < 0 || x >= cols || y >= rows ? null : { x, y }
+}
+
+export type DragPlan = {
+  /** The full L-path, including occupied tiles, each with the facing it would get. */
+  path: { x: number; y: number; dir: Dir; skipped: boolean }[]
+  /** Place commands for the free tiles, in path order. */
+  place: PlaceCommand[]
+  skipped: Point[]
+  /** Total cost of `place` as item counts. */
+  cost: Record<ItemId, number>
+  /** Why the drag cannot be committed as a whole (sim reason text), or null. */
+  reason: string | null
+}
+
+function dirBetween(a: Point, b: Point): Dir {
+  if (b.x > a.x) return 1
+  if (b.x < a.x) return 3
+  return b.y > a.y ? 2 : 0
+}
+
+/** Tiles of the L-path from `from` to `to`: horizontal first, then vertical. */
+export function lPath(from: Point, to: Point): Point[] {
+  const out: Point[] = [{ x: from.x, y: from.y }]
+  const sx = Math.sign(to.x - from.x)
+  for (let x = from.x + sx; sx !== 0 && x - sx !== to.x; x += sx) out.push({ x, y: from.y })
+  const sy = Math.sign(to.y - from.y)
+  for (let y = from.y + sy; sy !== 0 && y - sy !== to.y; y += sy) out.push({ x: to.x, y })
+  return out
+}
+
+/**
+ * Plan a belt drag on `planet`: an L-path (horizontal first, then vertical). Each belt faces
+ * the next tile; the last one keeps the previous step's direction (or `fallbackDir` for a
+ * single tile). Occupied tiles are skipped. The drag is all-or-nothing: `reason` is the sim's
+ * reject reason for the first tile that cannot take a belt (a deposit, ...) or when nothing
+ * can be placed at all.
+ */
+export function planBeltDrag(
+  state: GameState,
+  defs: Defs,
+  planet: PlanetId,
+  from: Point,
+  to: Point,
+  fallbackDir: Dir,
+): DragPlan {
+  const p = state.planets[planet]
+  const tiles = lPath(from, to).filter((t) => inBounds(p, t.x, t.y))
+  const path: DragPlan['path'] = []
+  for (let i = 0; i < tiles.length; i += 1) {
+    const t = tiles[i]
+    const dir: Dir =
+      i + 1 < tiles.length ? dirBetween(t, tiles[i + 1]) : i > 0 ? dirBetween(tiles[i - 1], t) : fallbackDir
+    path.push({ x: t.x, y: t.y, dir, skipped: p.tiles[tileIndex(p, t.x, t.y)] !== null })
+  }
+  const place: PlaceCommand[] = path
+    .filter((q) => !q.skipped)
+    .map((q) => ({ type: 'place', planet, kind: 'belt', x: q.x, y: q.y, dir: q.dir }))
+  const skipped = path.filter((q) => q.skipped).map((q) => ({ x: q.x, y: q.y }))
+  const cost: Record<ItemId, number> = {}
+  const unit = defs.buildings.belt.cost[planet]
+  for (let i = 0; i < place.length; i += 1) for (const [item, qty] of Object.entries(unit)) cost[item] = (cost[item] ?? 0) + qty
+  let reason: string | null = null
+  if (place.length === 0) reason = skipped.length > 0 ? 'occupied' : 'out of bounds'
+  else {
+    for (const cmd of place) {
+      const why = canPlace(state, defs, cmd)
+      if (why !== null) {
+        reason = why
+        break
+      }
+    }
+    // The belts are paid for together, so check the total against stock too.
+    if (reason === null) {
+      for (const [item, qty] of Object.entries(cost)) {
+        const have = p.stock[item] ?? 0
+        if (qty > have) {
+          reason = `cannot afford: missing ${qty - have} ${item}`
+          break
+        }
+      }
+    }
+  }
+  return { path, place, skipped, cost, reason }
+}
+
+export type GhostPiece = {
+  kind: BuildingKind
+  x: number
+  y: number
+  dir: Dir
+  /** ok = would be placed; bad = invalid; skip = occupied tile left alone in a drag. */
+  status: 'ok' | 'bad' | 'skip'
+}
+
+export type Overlay = {
+  ghosts: GhostPiece[]
+  /** Text pill drawn next to the cursor: reason or cost. */
+  label: { text: string; ok: boolean; at: Point } | null
+  /** Selected building tile. */
+  selection: Point | null
+  /** Tile of the building under the cursor (select mode), drawn as a hover outline. */
+  hover: Point | null
+  /** Keyboard cursor tile (drawn so it can be seen). */
+  keyCursor: Point | null
+  /** The pointer is over something clickable. */
+  clickable: boolean
+}
+
+/** Cost as short text, e.g. "4 ore, 2 coal"; "Free" when empty. */
+export function costText(defs: Defs, cost: Record<ItemId, number>): string {
+  const parts = Object.entries(cost)
+    .filter(([, qty]) => qty > 0)
+    .map(([item, qty]) => `${qty} ${defs.items[item]?.name.toLowerCase() ?? item}`)
+  return parts.length === 0 ? 'Free' : parts.join(', ')
+}
+
+export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
+  const o: Overlay = { ghosts: [], label: null, selection: null, hover: null, keyCursor: null, clickable: false }
+  const planet = state.planets[ui.activePlanet]
+  if (ui.selectedId !== null) {
+    const sel = planet.buildings.find((b) => b.id === ui.selectedId)
+    if (sel !== undefined) o.selection = { x: sel.x, y: sel.y }
+  }
+  const c = ui.cursor
+  if (c === null || !inBounds(planet, c.x, c.y)) return o
+  if (ui.cursorFromKeys) o.keyCursor = c
+  const underId = buildingAt(planet, c.x, c.y)
+
+  if (ui.tool === null) {
+    if (underId !== null) {
+      o.hover = { x: c.x, y: c.y }
+      o.clickable = true
+    }
+    return o
+  }
+
+  const kind = ui.tool
+  if (kind === 'belt' && ui.drag !== null) {
+    const plan = planBeltDrag(state, defs, ui.activePlanet, ui.drag.from, c, ui.dir)
+    for (const q of plan.path) {
+      o.ghosts.push({
+        kind: 'belt',
+        x: q.x,
+        y: q.y,
+        dir: q.dir,
+        status: q.skipped ? 'skip' : plan.reason === null ? 'ok' : 'bad',
+      })
+    }
+    const n = plan.place.length
+    const note = plan.skipped.length > 0 ? ` (${plan.skipped.length} occupied skipped)` : ''
+    o.label =
+      plan.reason === null
+        ? { text: `✓ ${n} ${n === 1 ? 'belt' : 'belts'} · ${costText(defs, plan.cost)}${note}`, ok: true, at: c }
+        : { text: `✕ ${reasonText(plan.reason, defs)}`, ok: false, at: c }
+    return o
+  }
+
+  const cmd: PlaceCommand = { type: 'place', planet: ui.activePlanet, kind, x: c.x, y: c.y, dir: ui.dir }
+  const reason = canPlace(state, defs, cmd)
+  o.ghosts.push({ kind, x: c.x, y: c.y, dir: ui.dir, status: reason === null ? 'ok' : 'bad' })
+  o.label =
+    reason === null
+      ? { text: `✓ ${costText(defs, defs.buildings[kind].cost[ui.activePlanet])}`, ok: true, at: c }
+      : { text: `✕ ${reasonText(reason, defs)}`, ok: false, at: c }
+  return o
+}
+
+/** Next tile in `dir` from `p`, or null when it falls off the grid. */
+export function stepTile(state: GameState, planet: PlanetId, p: Point, dir: Dir): Point | null {
+  const n = neighbor(p.x, p.y, dir)
+  return inBounds(state.planets[planet], n.x, n.y) ? n : null
+}

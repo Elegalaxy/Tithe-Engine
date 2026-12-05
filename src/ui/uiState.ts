@@ -1,24 +1,64 @@
-// Ephemeral UI state (plan Step 17): which planet's grid is showing. A tiny external store
-// like the game store: the canvas reads `get()` every frame, React subscribes via `useUi`.
-// Later steps add the active tool, cursor and selection here.
+// Ephemeral UI state (plan Steps 17-18): which planet's grid is showing, the active tool,
+// ghost rotation, tile cursor, an in-progress belt drag, the selected building and the toast.
+// A tiny external store like the game store: the canvas reads `get()` every frame, React
+// panels subscribe through `useUi`. `setCursor` ignores moves inside the same tile, so
+// hovering does not re-render.
 
 import { useSyncExternalStore } from 'react'
-import type { PlanetId } from '../sim/types.ts'
+import type { Point } from '../sim/grid.ts'
+import type { BuildingKind, Dir, PlanetId } from '../sim/types.ts'
+
+/** A building kind to place, or null (select mode). */
+export type Tool = BuildingKind | null
+export type Toast = { id: number; text: string; tone: 'bad' | 'info' }
 
 export type UiState = {
   activePlanet: PlanetId
+  tool: Tool
+  /** Facing of the ghost (R rotates it). */
+  dir: Dir
+  cursor: Point | null
+  /** True when the cursor was moved by the keyboard (it is drawn even without a tool). */
+  cursorFromKeys: boolean
+  drag: { from: Point } | null
+  selectedId: number | null
+  toast: Toast | null
 }
+
+export const TOAST_MS = 3200
 
 export type UiStore = {
   get(): UiState
   subscribe(listener: () => void): () => void
   set(patch: Partial<UiState>): void
+  setCursor(cursor: Point | null, fromKeys: boolean): void
+  /** Switch planet; selection, drag and cursor belong to a grid, so they are cleared. */
+  setPlanet(planet: PlanetId): void
+  showToast(text: string, tone?: Toast['tone']): void
+  dismissToast(): void
 }
 
-export function createUiStore(): UiStore {
-  let state: UiState = { activePlanet: 'ember' }
+export type UiDeps = { setTimer: (fn: () => void, ms: number) => unknown }
+
+export function createUiStore(deps?: Partial<UiDeps>): UiStore {
+  let state: UiState = {
+    activePlanet: 'ember',
+    tool: null,
+    dir: 1,
+    cursor: null,
+    cursorFromKeys: false,
+    drag: null,
+    selectedId: null,
+    toast: null,
+  }
+  let toastId = 0
   const listeners = new Set<() => void>()
-  return {
+  const setTimer = deps?.setTimer ?? ((fn, ms) => setTimeout(fn, ms))
+  const commit = (next: UiState): void => {
+    state = next
+    for (const l of [...listeners]) l()
+  }
+  const store: UiStore = {
     get: () => state,
     subscribe(listener) {
       listeners.add(listener)
@@ -27,10 +67,31 @@ export function createUiStore(): UiStore {
     set(patch) {
       const keys = Object.keys(patch) as (keyof UiState)[]
       if (keys.every((k) => Object.is(state[k], patch[k]))) return
-      state = { ...state, ...patch }
-      for (const l of [...listeners]) l()
+      commit({ ...state, ...patch })
+    },
+    setCursor(cursor, fromKeys) {
+      const prev = state.cursor
+      const same = prev === cursor || (prev !== null && cursor !== null && prev.x === cursor.x && prev.y === cursor.y)
+      if (same && state.cursorFromKeys === fromKeys) return
+      commit({ ...state, cursor, cursorFromKeys: fromKeys })
+    },
+    setPlanet(planet) {
+      if (planet === state.activePlanet) return
+      commit({ ...state, activePlanet: planet, selectedId: null, drag: null, cursor: null, cursorFromKeys: false })
+    },
+    showToast(text, tone = 'bad') {
+      toastId += 1
+      const id = toastId
+      commit({ ...state, toast: { id, text, tone } })
+      setTimer(() => {
+        if (state.toast?.id === id) store.dismissToast()
+      }, TOAST_MS)
+    },
+    dismissToast() {
+      if (state.toast !== null) commit({ ...state, toast: null })
     },
   }
+  return store
 }
 
 export function useUi(store: UiStore): UiState {

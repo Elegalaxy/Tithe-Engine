@@ -6,7 +6,8 @@
 // Every switch over building kinds or statuses has a `default:` so new kinds from later
 // sim steps draw a neutral placeholder instead of breaking.
 
-import type { Building, BuildingStatus, Dir, PlanetState } from '../../sim/types.ts'
+import type { Building, BuildingKind, BuildingStatus, Dir, PlanetState } from '../../sim/types.ts'
+import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 
 export const MIN_TILE = 24
@@ -435,4 +436,108 @@ export function drawScene(ctx: CanvasRenderingContext2D, planet: PlanetState, it
     else drawBuilding(ctx, b, tile, p)
   }
   for (const it of items) drawItem(ctx, it.type, it.pos.x * tile, it.pos.y * tile, tile, p)
+}
+
+/** A throwaway building used only to paint a ghost with the same code as real ones. */
+function ghostBuilding(kind: BuildingKind, x: number, y: number, dir: Dir): Building | null {
+  const base = { id: -1, x, y, dir, status: 'idle' as const }
+  switch (kind) {
+    case 'belt':
+      return { ...base, kind, slots: [null, null], stalled: false }
+    case 'splitter':
+    case 'merger':
+      return { ...base, kind, buf: null, rr: 0 }
+    case 'filter':
+      return { ...base, kind, filterItem: null, buf: null }
+    case 'intake':
+    case 'altar':
+      return { ...base, kind }
+    case 'dispenser':
+      return { ...base, kind, item: null, cooldown: 0 }
+    case 'harness':
+      return { ...base, kind, tier: 1, creatureId: null, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false }
+    default:
+      return null
+  }
+}
+
+function outline(ctx: CanvasRenderingContext2D, x: number, y: number, tile: number, color: string, width: number, dash: number[] = []): void {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.setLineDash(dash)
+  roundRect(ctx, x * tile + 2, y * tile + 2, tile - 4, tile - 4, tile * 0.12)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** Text pill with the reject reason or cost, clamped inside the canvas. Text, never colour alone. */
+function drawLabel(ctx: CanvasRenderingContext2D, label: NonNullable<Overlay['label']>, tile: number, cols: number, rows: number, p: Palette): void {
+  const size = Math.max(11, Math.round(tile * 0.26))
+  ctx.font = `600 ${size}px system-ui, sans-serif`
+  const w = ctx.measureText(label.text).width + size
+  const h = size * 1.7
+  const maxX = cols * tile - w - 2
+  let x = Math.min(Math.max(2, label.at.x * tile + tile * 0.5 - w / 2), Math.max(2, maxX))
+  // Prefer above the tile; flip below at the top edge.
+  let y = label.at.y * tile - h - 4
+  if (y < 2) y = (label.at.y + 1) * tile + 4
+  y = Math.min(y, rows * tile - h - 2)
+  x = Math.round(x)
+  y = Math.round(y)
+  const color = label.ok ? p.good : p.bad
+  ctx.fillStyle = p.surface
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.5
+  roundRect(ctx, x, y, w, h, h / 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = p.text
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label.text, x + w / 2, y + h / 2 + 0.5)
+}
+
+/** Ghosts, hover, selection and keyboard cursor, painted over the scene. */
+export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, o: Overlay, tile: number, p: Palette): void {
+  const { width, height } = planet.size
+  if (o.hover !== null) outline(ctx, o.hover.x, o.hover.y, tile, p.textMuted, 2)
+  if (o.ghosts.length > 0) {
+    const ghosts = new Map<number, Building>()
+    for (const g of o.ghosts) {
+      const gb = ghostBuilding(g.kind, g.x, g.y, g.dir)
+      if (gb !== null) ghosts.set(g.y * width + g.x, gb)
+    }
+    const real = new Map<number, Building>()
+    for (const b of planet.buildings) real.set(b.y * width + b.x, b)
+    const at = (x: number, y: number): Building | undefined =>
+      x < 0 || y < 0 || x >= width || y >= height ? undefined : (real.get(y * width + x) ?? ghosts.get(y * width + x))
+    for (const g of o.ghosts) {
+      if (g.status === 'skip') {
+        outline(ctx, g.x, g.y, tile, p.textMuted, 2, [4, 3])
+        continue
+      }
+      const gb = ghostBuilding(g.kind, g.x, g.y, g.dir)
+      ctx.save()
+      ctx.globalAlpha = g.status === 'ok' ? 0.65 : 0.4
+      if (gb === null) {
+        roundRect(ctx, g.x * tile + tile * 0.06, g.y * tile + tile * 0.06, tile * 0.88, tile * 0.88, tile * 0.12)
+        ctx.fillStyle = p.textMuted
+        ctx.fill()
+      } else if (gb.kind === 'belt') drawBelt(ctx, at, gb, tile, p)
+      else drawBuilding(ctx, gb, tile, p)
+      ctx.restore()
+      const color = g.status === 'ok' ? p.good : p.bad
+      outline(ctx, g.x, g.y, tile, color, 2.5, g.status === 'ok' ? [] : [5, 3])
+      // Corner mark: shape differs (check vs cross), so the state is not colour-only.
+      ctx.fillStyle = color
+      glyph(ctx, g.status === 'ok' ? '✓' : '✕', g.x * tile + tile * 0.8, g.y * tile + tile * 0.2, tile * 0.28)
+    }
+  }
+  if (o.selection !== null) outline(ctx, o.selection.x, o.selection.y, tile, p.focus, 3, [6, 3])
+  if (o.keyCursor !== null) {
+    outline(ctx, o.keyCursor.x, o.keyCursor.y, tile, p.text, 3)
+    outline(ctx, o.keyCursor.x, o.keyCursor.y, tile, p.focus, 1.5)
+  }
+  if (o.label !== null) drawLabel(ctx, o.label, tile, width, height, p)
 }

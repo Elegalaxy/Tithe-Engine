@@ -1,0 +1,88 @@
+// Plain-language reasons (plan Step 18). Pure; reads state and defs only.
+//   reasonText      sim reject reason (canPlace and friends) -> short player text
+//   paletteReason   why a palette entry is disabled right now ("Needs 2 more ore"), or null
+//   buildingWhy     the Inspector "Why" row: what is wrong with a building, or null
+// The sim's own `canPlace` / `missingItem` stay the single source of truth for the rules.
+
+import { buildingAt, inBounds, missingItem, neighbor } from '../sim/grid.ts'
+import type { Building, BuildingKind, Defs, GameState, PlanetId } from '../sim/types.ts'
+import { dirName } from './format.ts'
+
+function itemName(defs: Defs, id: string): string {
+  return defs.items[id]?.name.toLowerCase() ?? id
+}
+
+function planetName(defs: Defs, id: string): string {
+  return defs.planets[id as PlanetId]?.name ?? id
+}
+
+function capitalize(text: string): string {
+  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1)
+}
+
+/** Short player-facing text for a sim reject reason. Unknown reasons are shown capitalised. */
+export function reasonText(reason: string, defs: Defs): string {
+  const afford = /^cannot afford: missing (\d+) (.+)$/.exec(reason)
+  if (afford !== null) return `Needs ${afford[1]} more ${itemName(defs, afford[2])}`
+  const only = /^(\w+) only on (.+)$/.exec(reason)
+  if (only !== null) {
+    const names = only[2].split(', ').map((p) => planetName(defs, p))
+    return `${defs.buildings[only[1] as BuildingKind]?.name ?? capitalize(only[1])} only on ${names.join(' or ')}`
+  }
+  switch (reason) {
+    case 'occupied':
+      return 'Tile is occupied'
+    case 'out of bounds':
+      return 'Outside the grid'
+    case 'planet locked':
+      return 'Planet is locked'
+    case 'deposit accepts only harness':
+      return 'Deposits take only a harness'
+    case 'nothing there':
+      return 'Nothing there'
+    case 'invalid command':
+      return 'Invalid action'
+    default:
+      return capitalize(reason)
+  }
+}
+
+/** Why `kind` cannot be chosen on `planet` right now (tile-independent), or null. */
+export function paletteReason(state: GameState, defs: Defs, planet: PlanetId, kind: BuildingKind): string | null {
+  const def = defs.buildings[kind]
+  if (def === undefined) return 'Unknown building'
+  const p = state.planets[planet]
+  if (!p.unlocked) return 'Planet is locked'
+  if (def.planets !== undefined && !def.planets.includes(planet)) {
+    return `${def.name} only on ${def.planets.map((id) => planetName(defs, id)).join(' or ')}`
+  }
+  const missing = missingItem(p.stock, def.cost[planet], defs.itemOrder)
+  if (missing !== null) return `Needs ${missing.amount} more ${itemName(defs, missing.item)}`
+  return null
+}
+
+/** The Inspector "Why" row for a building, or null when there is nothing to explain. */
+export function buildingWhy(state: GameState, defs: Defs, planet: PlanetId, b: Building): string | null {
+  switch (b.status) {
+    case 'noRecipe':
+      return 'No recipe selected.'
+    case 'empty':
+      return b.kind === 'harness' ? 'No creature is rigged here.' : null
+    case 'dormant':
+      return 'The creature is dormant (out of food). Feed it.'
+    case 'blocked':
+      break
+    default:
+      if (b.kind === 'dispenser' && b.item === null) return 'No item chosen: pick what to dispense.'
+      return null
+  }
+  const p = state.planets[planet]
+  if (b.kind === 'splitter') return 'Neither side exit can take the held item (a splitter never pushes forward).'
+  const n = neighbor(b.x, b.y, b.dir)
+  if (!inBounds(p, n.x, n.y)) return 'It faces the edge of the grid.'
+  const id = buildingAt(p, n.x, n.y)
+  const target = id === null ? undefined : p.buildings.find((o) => o.id === id)
+  if (target === undefined) return `Nothing is on the tile it faces (${dirName(b.dir)}). Put a belt or a depot there.`
+  const name = defs.buildings[target.kind]?.name ?? target.kind
+  return `The ${name} ahead cannot take it right now: it is full, faces back, or does not accept this item.`
+}

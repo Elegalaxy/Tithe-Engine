@@ -1,0 +1,238 @@
+// Player actions shared by the mouse, touch and keyboard handlers (plan Step 18). Each one
+// reads the stores, dispatches build commands and shows a toast: the sim's reject reason when
+// it refuses, or short feedback (placed, removed, undone). No DOM in here, so it is tested with
+// a plain game store and ui store.
+
+import { buildingAt, inBounds } from '../sim/grid.ts'
+import type { Point } from '../sim/grid.ts'
+import type { BuildingKind, CommandResult, Dir, PlanetId } from '../sim/types.ts'
+import { paletteReason, reasonText } from './blockReason.ts'
+import { planBeltDrag, stepTile } from './canvas/input.ts'
+import type { HotkeyAction } from './hotkeys.ts'
+import { paletteKinds } from './palette.ts'
+import type { GameStore } from './store.ts'
+import type { UiStore } from './uiState.ts'
+
+export type Ctx = { store: GameStore; ui: UiStore }
+
+function planetOf(ctx: Ctx): PlanetId {
+  return ctx.ui.get().activePlanet
+}
+
+function kindName(ctx: Ctx, kind: BuildingKind): string {
+  return ctx.store.defs.buildings[kind]?.name ?? kind
+}
+
+/** Toast the rejection (if any) and return whether the command went through. */
+export function report(ctx: Ctx, result: CommandResult): boolean {
+  if (result.ok) return true
+  ctx.ui.showToast(reasonText(result.reason, ctx.store.defs))
+  return false
+}
+
+/** Pick a tool; picking the active one again goes back to select mode. A disabled one toasts why. */
+export function selectTool(ctx: Ctx, tool: BuildingKind | null): void {
+  const { ui, store } = ctx
+  if (tool === ui.get().tool) {
+    ui.set({ tool: null, drag: null })
+    return
+  }
+  if (tool !== null) {
+    const why = paletteReason(store.getState(), store.defs, planetOf(ctx), tool)
+    if (why !== null) {
+      ui.showToast(`${kindName(ctx, tool)}: ${why}`)
+      return
+    }
+  }
+  ui.set({ tool, drag: null, selectedId: null })
+}
+
+export function placeAt(ctx: Ctx, at: Point): boolean {
+  const { ui, store } = ctx
+  const { tool, dir } = ui.get()
+  if (tool === null) return false
+  const ok = report(ctx, store.dispatch({ type: 'place', planet: planetOf(ctx), kind: tool, x: at.x, y: at.y, dir }))
+  if (ok) ui.showToast(`Placed ${kindName(ctx, tool)}`, 'info')
+  return ok
+}
+
+/** Remove the building at `at`; clears the selection if it was selected. */
+export function removeAt(ctx: Ctx, at: Point): boolean {
+  const { ui, store } = ctx
+  const planet = planetOf(ctx)
+  const p = store.getState().planets[planet]
+  const id = buildingAt(p, at.x, at.y)
+  if (id === null) {
+    ui.showToast(reasonText('nothing there', store.defs))
+    return false
+  }
+  const kind = p.buildings.find((b) => b.id === id)?.kind
+  const ok = report(ctx, store.dispatch({ type: 'remove', planet, x: at.x, y: at.y }))
+  if (ok) {
+    if (ui.get().selectedId === id) ui.set({ selectedId: null })
+    ui.showToast(`Removed ${kind === undefined ? 'building' : kindName(ctx, kind)}`, 'info')
+  }
+  return ok
+}
+
+export function selectAt(ctx: Ctx, at: Point): void {
+  const id = buildingAt(ctx.store.getState().planets[planetOf(ctx)], at.x, at.y)
+  ctx.ui.set({ selectedId: id === ctx.ui.get().selectedId ? null : id })
+}
+
+/** Click on a tile (not a belt drag): place with a tool, otherwise select. */
+export function primaryAt(ctx: Ctx, at: Point): void {
+  if (ctx.ui.get().tool === null) selectAt(ctx, at)
+  else placeAt(ctx, at)
+}
+
+export function beginDrag(ctx: Ctx, from: Point): void {
+  ctx.ui.set({ drag: { from } })
+}
+
+/** Commit the belt drag as ONE action (one undo entry); all-or-nothing. */
+export function endDrag(ctx: Ctx): boolean {
+  const { ui, store } = ctx
+  const drag = ui.get().drag
+  const to = ui.get().cursor
+  ui.set({ drag: null })
+  if (drag === null || to === null) return false
+  const plan = planBeltDrag(store.getState(), store.defs, planetOf(ctx), drag.from, to, ui.get().dir)
+  if (plan.reason !== null) {
+    ui.showToast(reasonText(plan.reason, store.defs))
+    return false
+  }
+  const n = plan.place.length
+  const label = n === 1 ? 'Place Belt' : `Place Belt ×${n}`
+  const ok = report(ctx, store.dispatchGroup(plan.place, label))
+  if (ok) ui.showToast(n === 1 ? 'Placed Belt' : `Placed ${n} belts`, 'info')
+  return ok
+}
+
+/** The building R / X act on: the selection, else the one under the cursor. */
+function targetBuilding(ctx: Ctx): { id: number; at: Point } | null {
+  const p = ctx.store.getState().planets[planetOf(ctx)]
+  const { selectedId, cursor } = ctx.ui.get()
+  if (selectedId !== null) {
+    const b = p.buildings.find((o) => o.id === selectedId)
+    if (b !== undefined) return { id: b.id, at: { x: b.x, y: b.y } }
+  }
+  if (cursor !== null) {
+    const id = buildingAt(p, cursor.x, cursor.y)
+    const b = id === null ? undefined : p.buildings.find((o) => o.id === id)
+    if (b !== undefined) return { id: b.id, at: { x: b.x, y: b.y } }
+  }
+  return null
+}
+
+/** Rotate the targeted building (used by the Inspector button). */
+export function rotateBuilding(ctx: Ctx): void {
+  const target = targetBuilding(ctx)
+  if (target === null) {
+    ctx.ui.showToast('Select a building to rotate')
+    return
+  }
+  report(ctx, ctx.store.dispatch({ type: 'rotate', planet: planetOf(ctx), x: target.at.x, y: target.at.y }))
+}
+
+/** R: rotate the ghost while a tool is active, otherwise the targeted building. */
+export function rotateAction(ctx: Ctx): void {
+  const { ui } = ctx
+  if (ui.get().tool !== null) ui.set({ dir: ((ui.get().dir + 1) % 4) as Dir })
+  else rotateBuilding(ctx)
+}
+
+/** X / Delete: remove the selection, else the building under the cursor. */
+export function removeAction(ctx: Ctx): void {
+  const target = targetBuilding(ctx)
+  if (target === null) {
+    ctx.ui.showToast('Select a building to remove')
+    return
+  }
+  removeAt(ctx, target.at)
+}
+
+export function undoAction(ctx: Ctx): void {
+  const out = ctx.store.undo()
+  if (out.ok) ctx.ui.showToast(`Undid: ${out.label}`, 'info')
+  else if (out.reason === 'empty') ctx.ui.showToast('Nothing to undo')
+  else ctx.ui.showToast(`Cannot undo ${out.label}: ${reasonText(out.reason, ctx.store.defs)}`)
+}
+
+export function redoAction(ctx: Ctx): void {
+  const out = ctx.store.redo()
+  if (out.ok) ctx.ui.showToast(`Redid: ${out.label}`, 'info')
+  else if (out.reason === 'empty') ctx.ui.showToast('Nothing to redo')
+  else ctx.ui.showToast(`Cannot redo ${out.label}: ${reasonText(out.reason, ctx.store.defs)}`)
+}
+
+/** Esc: cancel the drag, else leave the tool, else deselect. */
+export function cancelAction(ctx: Ctx): void {
+  const s = ctx.ui.get()
+  if (s.drag !== null) ctx.ui.set({ drag: null })
+  else if (s.tool !== null) ctx.ui.set({ tool: null })
+  else ctx.ui.set({ selectedId: null })
+}
+
+export function moveCursor(ctx: Ctx, dx: number, dy: number): void {
+  const p = ctx.store.getState().planets[planetOf(ctx)]
+  const cur = ctx.ui.get().cursor ?? { x: Math.floor(p.size.width / 2) - dx, y: Math.floor(p.size.height / 2) - dy }
+  const next = {
+    x: Math.max(0, Math.min(p.size.width - 1, cur.x + dx)),
+    y: Math.max(0, Math.min(p.size.height - 1, cur.y + dy)),
+  }
+  ctx.ui.setCursor(next, true)
+}
+
+/** Enter / Space: place at the cursor, or select. Belts advance the cursor. */
+export function confirmAction(ctx: Ctx): void {
+  const { ui, store } = ctx
+  const { cursor, tool, dir } = ui.get()
+  const planet = planetOf(ctx)
+  if (cursor === null || !inBounds(store.getState().planets[planet], cursor.x, cursor.y)) return
+  if (tool === 'belt') {
+    if (placeAt(ctx, cursor)) {
+      const next = stepTile(store.getState(), planet, cursor, dir)
+      if (next !== null) ui.setCursor(next, true)
+    }
+    return
+  }
+  primaryAt(ctx, cursor)
+}
+
+/** Apply a mapped hotkey. `onGrid` is true when the grid canvas has focus (arrows, Enter). */
+export function handleHotkey(ctx: Ctx, action: HotkeyAction, onGrid: boolean): boolean {
+  switch (action.type) {
+    case 'tool': {
+      const kind = paletteKinds(ctx.store.defs)[action.index]
+      if (kind === undefined) return false
+      selectTool(ctx, kind)
+      return true
+    }
+    case 'rotate':
+      rotateAction(ctx)
+      return true
+    case 'remove':
+      removeAction(ctx)
+      return true
+    case 'cancel':
+      cancelAction(ctx)
+      return true
+    case 'undo':
+      undoAction(ctx)
+      return true
+    case 'redo':
+      redoAction(ctx)
+      return true
+    case 'move':
+      if (!onGrid) return false
+      moveCursor(ctx, action.dx, action.dy)
+      return true
+    case 'confirm':
+      if (!onGrid) return false
+      confirmAction(ctx)
+      return true
+    default:
+      return false
+  }
+}
