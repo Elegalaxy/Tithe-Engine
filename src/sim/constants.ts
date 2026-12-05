@@ -7,3 +7,5 @@ export const TICKS_PER_SECOND = 10
 export const FEED_UNITS_PER_ITEM = 30000
 /** Plan section 4: shield is stored in integer units, 1200 per displayed point. */
 export const SHIELD_UNITS_PER_POINT = 1200
+/** Plan section 4: percent scale for the integer work-rate product (hunger x harness x lockdown). */
+export const PERCENT = 100

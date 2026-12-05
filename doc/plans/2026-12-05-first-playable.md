@@ -96,9 +96,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: splitter 50/50 (+-1) and 100% to the free side when one blocked; merger 50/50; filter sends only chosen item; golden test; identical CLI runs print identical output. M1 partial.
 
 ### Step 6: Creature model, traits, hunger (no grid)
-- Status: `todo`. Depends on: 5 (sim track).
+- Status: `done`. Depends on: 5 (sim track).
 - Files: `src/sim/creatures.ts`, `src/sim/creatures.test.ts`. Helpers: `rollWild` (speed/yield 1-4, appetite 4-7, feed max), `cycleTicks`, `hungerState`, `workPct`, `drainFeed` (eats even when blocked), `essenceOf = speed + yield + (11 - appetite)`; numbers from `defs.tuning`.
 - Acceptance: mole appetite 5 max to dormant in exactly 4 x 600 ticks; beetle appetite 4 in 4 x 500; cycle ticks match formula for speeds 1..10; wild rolls in range over 1000 draws.
+- Progress: 2026-12-05 done. `src/sim/creatures.ts` (+ `PERCENT` in `constants.ts`) and tests added; typecheck, test, lint, build pass.
 
 ### Step 7: Harness rigging, harvesters, top-up
 - Status: `todo`. Depends on: 6.
