@@ -1,0 +1,555 @@
+// Save format (plan Step 16): the versioned envelope `{ version, savedAt, state }` as JSON text, a strict
+// validator, and a storage wrapper. Pure apart from the Storage-like object the caller injects: no clock
+// (the caller passes `savedAtMs`), no globals, no content imports (persist cannot see the Defs, so item,
+// species and recipe ids are checked for shape only; the UI may check them against DEFS).
+//
+// `parseSave` never trusts its input and never throws. Order of checks: size cap, JSON syntax, hostile keys
+// (`__proto__`, `constructor`, `prototype` anywhere, depth cap), envelope version (a future version gets its
+// own reason; older versions go through `MIGRATIONS`), then every field of `GameState`: exact key sets,
+// integer-ness, enums, array lengths (`tiles.length === width * height`), buildings in bounds and matching
+// their tiles, creature <-> harness rig consistency, ids unique across buildings, creatures and eggs and
+// below `nextId`, eggs hatching in the future, armed traps holding bait, flow samples, rng streams.
+// The validated object itself is returned, so key order (and with it `stateHash`) survives a round trip.
+
+import { RNG_STREAM_NAMES } from '../sim/types.ts'
+import type { GameState } from '../sim/types.ts'
+
+export const SAVE_KEY = 'tithe-engine.save.v1'
+/** The raw text of a save that failed to load is kept here so it is not lost. */
+export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
+export const SAVE_VERSION = 1
+
+export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
+
+/** Largest accepted save text (chars). A real save is well under 1 MB. */
+export const MAX_SAVE_CHARS = 8_000_000
+const MAX_SIDE = 64
+const MAX_LIST = 100_000
+const MAX_SMALL_LIST = 256
+const MAX_ITEMS_PER_BUILDING = 64
+const MAX_RECORD_KEYS = 64
+const MAX_ID_LEN = 64
+const MAX_DEPTH = 24
+const MAX_TRAIT = 10
+const MAX_NUM = Number.MAX_SAFE_INTEGER
+
+const PLANETS = ['ember', 'mire'] as const
+const KINDS = ['belt', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness']
+const STATUSES = ['ok', 'idle', 'blocked', 'dormant', 'noRecipe', 'empty']
+const SHIP_AT = ['ember', 'mire', 'toMire', 'toEmber']
+const HOSTILE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+type Obj = Record<string, unknown>
+
+/** Thrown inside the validator only; `parseSave` turns it into a reason string. */
+class Invalid extends Error {}
+
+function bad(path: string, why: string): never {
+  throw new Invalid(`${path}: ${why}`)
+}
+
+function isObj(v: unknown): v is Obj {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function obj(v: unknown, path: string): Obj {
+  if (!isObj(v)) bad(path, 'expected an object')
+  return v
+}
+
+/** An object with exactly these keys (`opt` ones may be missing). */
+function exact(v: unknown, path: string, req: readonly string[], opt: readonly string[] = []): Obj {
+  const o = obj(v, path)
+  for (const k of req) if (!Object.hasOwn(o, k)) bad(`${path}.${k}`, 'is missing')
+  for (const k of Object.keys(o)) if (!req.includes(k) && !opt.includes(k)) bad(`${path}.${k}`, 'is not a known field')
+  return o
+}
+
+function arr(v: unknown, path: string, max = MAX_LIST): unknown[] {
+  if (!Array.isArray(v)) bad(path, 'expected an array')
+  if (v.length > max) bad(path, `too many entries (${v.length})`)
+  return v
+}
+
+function int(v: unknown, path: string, min = 0, max = MAX_NUM): number {
+  if (typeof v !== 'number' || !Number.isSafeInteger(v)) bad(path, 'expected an integer')
+  if (v < min) bad(path, `expected an integer >= ${min}`)
+  if (v > max) bad(path, `expected an integer <= ${max}`)
+  return v
+}
+
+function finite(v: unknown, path: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) bad(path, 'expected a finite number')
+  return v
+}
+
+/** An id string (item, species, recipe): non-empty, short. */
+function idStr(v: unknown, path: string): string {
+  if (typeof v !== 'string' || v.length === 0 || v.length > MAX_ID_LEN) bad(path, 'expected a short non-empty string')
+  return v
+}
+
+function maybeId(v: unknown, path: string): void {
+  if (v !== null) idStr(v, path)
+}
+
+function bool(v: unknown, path: string): boolean {
+  if (typeof v !== 'boolean') bad(path, 'expected true or false')
+  return v
+}
+
+function oneOf(v: unknown, path: string, allowed: readonly string[]): string {
+  if (typeof v !== 'string' || !allowed.includes(v)) bad(path, `expected one of ${allowed.join(', ')}`)
+  return v
+}
+
+/** A record of item id -> non-negative integer. */
+function counts(v: unknown, path: string): void {
+  const o = obj(v, path)
+  const keys = Object.keys(o)
+  if (keys.length > MAX_RECORD_KEYS) bad(path, 'too many entries')
+  for (const k of keys) {
+    idStr(k, `${path} key`)
+    int(o[k], `${path}.${k}`)
+  }
+}
+
+/** Rejects `__proto__`, `constructor` and `prototype` keys at any depth, and absurd nesting. */
+function checkHostile(root: unknown): void {
+  const stack: { v: unknown; depth: number }[] = [{ v: root, depth: 0 }]
+  let visited = 0
+  while (stack.length > 0) {
+    const { v, depth } = stack.pop() as { v: unknown; depth: number }
+    if (typeof v !== 'object' || v === null) continue
+    visited += 1
+    if (depth > MAX_DEPTH) bad('save', 'is nested too deeply')
+    if (visited > 2_000_000) bad('save', 'has too many values')
+    if (Array.isArray(v)) {
+      for (const x of v) stack.push({ v: x, depth: depth + 1 })
+      continue
+    }
+    for (const k of Object.keys(v)) {
+      if (HOSTILE_KEYS.has(k)) bad('save', `contains the forbidden key "${k}"`)
+      stack.push({ v: (v as Obj)[k], depth: depth + 1 })
+    }
+  }
+}
+
+// ---------------------------------------------------------------- pieces
+
+type Ctx = { nextId: number }
+
+function item(v: unknown, path: string, ctx: Ctx): void {
+  const o = exact(v, path, ['id', 'type'], ['made'])
+  int(o.id, `${path}.id`, 1, ctx.nextId - 1)
+  idStr(o.type, `${path}.type`)
+  if (o.made !== undefined && o.made !== true) bad(`${path}.made`, 'expected true')
+}
+
+function maybeItem(v: unknown, path: string, ctx: Ctx): void {
+  if (v !== null) item(v, path, ctx)
+}
+
+function itemList(v: unknown, path: string, ctx: Ctx): void {
+  arr(v, path, MAX_ITEMS_PER_BUILDING).forEach((x, i) => item(x, `${path}[${i}]`, ctx))
+}
+
+function rngState(v: unknown): void {
+  const rng = exact(v, 'state.rng', RNG_STREAM_NAMES)
+  for (const name of RNG_STREAM_NAMES) {
+    const path = `state.rng.${name}`
+    const o = exact(rng[name], path, ['a', 'b', 'c', 'd'], ['spare'])
+    for (const k of ['a', 'b', 'c', 'd']) int(o[k], `${path}.${k}`, 0, 0xffffffff)
+    if (o.spare !== undefined) finite(o.spare, `${path}.spare`)
+  }
+}
+
+type BuildingInfo = { id: number; kind: string; x: number; y: number; creatureId: number | null }
+
+function building(v: unknown, path: string, width: number, height: number, ctx: Ctx): BuildingInfo {
+  const base = ['id', 'kind', 'x', 'y', 'dir', 'status']
+  const kindOf = isObj(v) ? v.kind : undefined
+  const kind = oneOf(kindOf, `${path}.kind`, KINDS)
+  const extra: Record<string, string[]> = {
+    belt: ['slots', 'stalled'],
+    splitter: ['buf', 'rr'],
+    merger: ['buf', 'rr'],
+    filter: ['filterItem', 'buf'],
+    intake: [],
+    altar: [],
+    dispenser: ['item', 'cooldown'],
+    harness: ['tier', 'creatureId', 'recipe', 'input', 'output', 'progress', 'rr', 'side2'],
+  }
+  const o = exact(v, path, [...base, ...extra[kind]])
+  const id = int(o.id, `${path}.id`, 1, ctx.nextId - 1)
+  const x = int(o.x, `${path}.x`, 0, width - 1)
+  const y = int(o.y, `${path}.y`, 0, height - 1)
+  int(o.dir, `${path}.dir`, 0, 3)
+  oneOf(o.status, `${path}.status`, STATUSES)
+  let creatureId: number | null = null
+  switch (kind) {
+    case 'belt': {
+      bool(o.stalled, `${path}.stalled`)
+      const slots = arr(o.slots, `${path}.slots`)
+      if (slots.length !== 2) bad(`${path}.slots`, 'expected 2 slots')
+      slots.forEach((s, i) => maybeItem(s, `${path}.slots[${i}]`, ctx))
+      break
+    }
+    case 'splitter':
+      maybeItem(o.buf, `${path}.buf`, ctx)
+      int(o.rr, `${path}.rr`, 0, 1)
+      break
+    case 'merger':
+      maybeItem(o.buf, `${path}.buf`, ctx)
+      int(o.rr, `${path}.rr`, 0, 2)
+      break
+    case 'filter':
+      maybeId(o.filterItem, `${path}.filterItem`)
+      maybeItem(o.buf, `${path}.buf`, ctx)
+      break
+    case 'dispenser':
+      maybeId(o.item, `${path}.item`)
+      int(o.cooldown, `${path}.cooldown`)
+      break
+    case 'harness':
+      int(o.tier, `${path}.tier`, 1, 2)
+      if (o.creatureId !== null) creatureId = int(o.creatureId, `${path}.creatureId`, 1, ctx.nextId - 1)
+      maybeId(o.recipe, `${path}.recipe`)
+      counts(o.input, `${path}.input`)
+      itemList(o.output, `${path}.output`, ctx)
+      int(o.progress, `${path}.progress`)
+      int(o.rr, `${path}.rr`, 0, 1)
+      bool(o.side2, `${path}.side2`)
+      break
+    default:
+      break
+  }
+  return { id, kind, x, y, creatureId }
+}
+
+type PlanetInfo = { harnesses: Map<number, BuildingInfo>; buildingIds: number[]; eggs: { id: number }[] }
+
+function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
+  const path = `state.planets.${key}`
+  const p = exact(v, path, [
+    'id', 'unlocked', 'size', 'tiles', 'deposits', 'buildings', 'stock', 'slots', 'slotBuys', 'trough', 'traps', 'eggs', 'flow',
+  ])
+  if (p.id !== key) bad(`${path}.id`, `expected "${key}"`)
+  bool(p.unlocked, `${path}.unlocked`)
+  const size = exact(p.size, `${path}.size`, ['width', 'height'])
+  const width = int(size.width, `${path}.size.width`, 1, MAX_SIDE)
+  const height = int(size.height, `${path}.size.height`, 1, MAX_SIDE)
+
+  const tiles = arr(p.tiles, `${path}.tiles`)
+  if (tiles.length !== width * height) {
+    bad(`${path}.tiles`, `length ${tiles.length} does not match width * height (${width * height})`)
+  }
+  arr(p.deposits, `${path}.deposits`, MAX_SMALL_LIST).forEach((d, i) => {
+    const dp = `${path}.deposits[${i}]`
+    const o = exact(d, dp, ['x', 'y', 'item'])
+    int(o.x, `${dp}.x`, 0, width - 1)
+    int(o.y, `${dp}.y`, 0, height - 1)
+    idStr(o.item, `${dp}.item`)
+  })
+
+  const info: PlanetInfo = { harnesses: new Map(), buildingIds: [], eggs: [] }
+  const expected = new Array<number | null>(width * height).fill(null)
+  arr(p.buildings, `${path}.buildings`, width * height).forEach((raw, i) => {
+    const b = building(raw, `${path}.buildings[${i}]`, width, height, ctx)
+    const at = b.y * width + b.x
+    if (expected[at] !== null) bad(`${path}.buildings[${i}]`, `overlaps building ${expected[at]} at (${b.x}, ${b.y})`)
+    expected[at] = b.id
+    info.buildingIds.push(b.id)
+    if (b.kind === 'harness') info.harnesses.set(b.id, b)
+  })
+  tiles.forEach((t, i) => {
+    const tp = `${path}.tiles[${i}]`
+    if (t === null) {
+      if (expected[i] !== null) bad(tp, `is empty but building ${expected[i]} stands there`)
+      return
+    }
+    const id = int(t, tp, 1)
+    if (expected[i] !== id) bad(tp, `building ${id} is not at this tile`)
+  })
+
+  counts(p.stock, `${path}.stock`)
+  int(p.slots, `${path}.slots`, 0, 1000)
+  int(p.slotBuys, `${path}.slotBuys`, 0, 1000)
+  int(p.trough, `${path}.trough`, 0, 1_000_000)
+  arr(p.traps, `${path}.traps`, MAX_SMALL_LIST).forEach((t, i) => {
+    const tp = `${path}.traps[${i}]`
+    const o = exact(t, tp, ['bait', 'progress', 'armed'])
+    maybeId(o.bait, `${tp}.bait`)
+    int(o.progress, `${tp}.progress`)
+    if (bool(o.armed, `${tp}.armed`) && o.bait === null) bad(`${tp}.armed`, 'is armed without bait')
+  })
+  arr(p.eggs, `${path}.eggs`, MAX_SMALL_LIST).forEach((e, i) => {
+    const ep = `${path}.eggs[${i}]`
+    const o = exact(e, ep, ['id', 'species', 'traits', 'hatchTick'])
+    const id = int(o.id, `${ep}.id`, 1, ctx.nextId - 1)
+    idStr(o.species, `${ep}.species`)
+    traits(o.traits, `${ep}.traits`)
+    int(o.hatchTick, `${ep}.hatchTick`, tick + 1)
+    info.eggs.push({ id })
+  })
+  arr(p.flow, `${path}.flow`, MAX_SMALL_LIST).forEach((f, i) => {
+    const fp = `${path}.flow[${i}]`
+    const o = exact(f, fp, ['tick', 'stock', 'offered'])
+    int(o.tick, `${fp}.tick`)
+    counts(o.stock, `${fp}.stock`)
+    int(o.offered, `${fp}.offered`)
+  })
+  return info
+}
+
+function traits(v: unknown, path: string): void {
+  const o = exact(v, path, ['speed', 'yield', 'appetite'])
+  for (const k of ['speed', 'yield', 'appetite']) int(o[k], `${path}.${k}`, 0, MAX_TRAIT)
+}
+
+function creature(v: unknown, path: string, ctx: Ctx): { id: number; planet: string; rig: number | null } {
+  const o = exact(v, path, ['id', 'species', 'planet', 'speed', 'yield', 'appetite', 'feed', 'rig', 'dropProgress', 'dropIndex'])
+  const id = int(o.id, `${path}.id`, 1, ctx.nextId - 1)
+  idStr(o.species, `${path}.species`)
+  const planetId = oneOf(o.planet, `${path}.planet`, PLANETS)
+  traits({ speed: o.speed, yield: o.yield, appetite: o.appetite }, path)
+  int(o.feed, `${path}.feed`, 0, 100_000_000)
+  const rig = o.rig === null ? null : int(o.rig, `${path}.rig`, 1, ctx.nextId - 1)
+  int(o.dropProgress, `${path}.dropProgress`)
+  int(o.dropIndex, `${path}.dropIndex`)
+  return { id, planet: planetId, rig }
+}
+
+function ship(v: unknown): void {
+  const o = exact(v, 'state.ship', ['repaired', 'at', 'timer', 'cargo', 'manifest', 'trips'])
+  bool(o.repaired, 'state.ship.repaired')
+  oneOf(o.at, 'state.ship.at', SHIP_AT)
+  int(o.timer, 'state.ship.timer')
+  counts(o.cargo, 'state.ship.cargo')
+  const m = exact(o.manifest, 'state.ship.manifest', PLANETS)
+  for (const id of PLANETS) counts(m[id], `state.ship.manifest.${id}`)
+  int(o.trips, 'state.ship.trips')
+}
+
+const EVENT_TYPES = [
+  'commandRejected', 'slotsBought', 'retired', 'intake', 'dispensed', 'offered', 'caught', 'bred', 'hatched',
+  'shipLaunched', 'shipLanded', 'shieldWarning', 'cut', 'lockdown', 'tierComplete', 'milestone',
+]
+
+function event(v: unknown, path: string): void {
+  const o = obj(v, path)
+  oneOf(o.type, `${path}.type`, EVENT_TYPES)
+  int(o.tick, `${path}.tick`)
+  const keys = Object.keys(o)
+  if (keys.length > 12) bad(path, 'has too many fields')
+  for (const k of keys) {
+    const x = o[k]
+    if (typeof x === 'string') {
+      if (x.length > 200) bad(`${path}.${k}`, 'is too long')
+    } else if (typeof x === 'number') finite(x, `${path}.${k}`)
+    else if (typeof x !== 'boolean') bad(`${path}.${k}`, 'expected a string, number or boolean')
+  }
+}
+
+export function validateState(v: unknown): GameState {
+  const s = exact(v, 'state', [
+    'version', 'seed', 'rng', 'tick', 'nextId', 'planets', 'creatures', 'essence', 'ship', 'shield', 'tribute', 'flags', 'milestones', 'events',
+  ])
+  if (s.version !== SAVE_VERSION) bad('state.version', `expected ${SAVE_VERSION}`)
+  idStr(s.seed, 'state.seed')
+  if ((s.seed as string).length > 200) bad('state.seed', 'is too long')
+  rngState(s.rng)
+  const tick = int(s.tick, 'state.tick')
+  const nextId = int(s.nextId, 'state.nextId', 1)
+  const ctx: Ctx = { nextId }
+  int(s.essence, 'state.essence')
+
+  const planets = exact(s.planets, 'state.planets', PLANETS)
+  const planetInfo = {} as Record<string, PlanetInfo>
+  const owned = new Set<number>()
+  const claim = (id: number, path: string): void => {
+    if (owned.has(id)) bad(path, `id ${id} is used twice`)
+    owned.add(id)
+  }
+  for (const id of PLANETS) {
+    planetInfo[id] = planet(planets[id], id, tick, ctx)
+    planetInfo[id].buildingIds.forEach((b) => claim(b, `state.planets.${id}.buildings`))
+  }
+  for (const id of PLANETS) planetInfo[id].eggs.forEach((e) => claim(e.id, `state.planets.${id}.eggs`))
+
+  const creatures = new Map<number, { planet: string; rig: number | null }>()
+  arr(s.creatures, 'state.creatures', 10_000).forEach((c, i) => {
+    const path = `state.creatures[${i}]`
+    const info = creature(c, path, ctx)
+    claim(info.id, path)
+    creatures.set(info.id, info)
+  })
+  // Rig consistency, both directions.
+  for (const [id, c] of creatures) {
+    if (c.rig === null) continue
+    const h = planetInfo[c.planet].harnesses.get(c.rig)
+    if (h === undefined) bad(`state.creatures (id ${id})`, `is rigged into missing harness ${c.rig}`)
+    if (h.creatureId !== id) bad(`state.creatures (id ${id})`, `harness ${c.rig} does not hold it`)
+  }
+  for (const pid of PLANETS) {
+    for (const h of planetInfo[pid].harnesses.values()) {
+      if (h.creatureId === null) continue
+      const c = creatures.get(h.creatureId)
+      if (c === undefined) bad(`state.planets.${pid} harness ${h.id}`, `holds missing creature ${h.creatureId}`)
+      if (c.rig !== h.id || c.planet !== pid) bad(`state.planets.${pid} harness ${h.id}`, `creature ${h.creatureId} is not rigged here`)
+    }
+  }
+
+  ship(s.ship)
+  const sh = exact(s.shield, 'state.shield', ['units', 'lockdown', 'cutTimer'])
+  int(sh.units, 'state.shield.units', 0, 1_000_000_000)
+  bool(sh.lockdown, 'state.shield.lockdown')
+  int(sh.cutTimer, 'state.shield.cutTimer')
+  const tr = exact(s.tribute, 'state.tribute', ['tier', 'offered', 'offeredTotal'])
+  int(tr.tier, 'state.tribute.tier', 1, 16)
+  int(tr.offered, 'state.tribute.offered')
+  int(tr.offeredTotal, 'state.tribute.offeredTotal')
+  const fl = exact(s.flags, 'state.flags', ['landedOnMire', 'tier1Complete', 'endSeen'])
+  for (const k of ['landedOnMire', 'tier1Complete', 'endSeen']) bool(fl[k], `state.flags.${k}`)
+  const ms = obj(s.milestones, 'state.milestones')
+  const msKeys = Object.keys(ms)
+  if (msKeys.length > MAX_RECORD_KEYS) bad('state.milestones', 'too many entries')
+  for (const k of msKeys) {
+    idStr(k, 'state.milestones key')
+    int(ms[k], `state.milestones.${k}`, 0, tick)
+  }
+  arr(s.events, 'state.events', 1000).forEach((e, i) => event(e, `state.events[${i}]`))
+  return s as unknown as GameState
+}
+
+// ---------------------------------------------------------------- envelope
+
+/** Upgrades an envelope from version N to N + 1. Add `1: (env) => ...` when the format moves to v2. */
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = {}
+
+/** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
+export function serialize(state: GameState, savedAtMs = 0): string {
+  return JSON.stringify({ version: SAVE_VERSION, savedAt: savedAtMs, state })
+}
+
+/** Parse and validate saved text. Never throws; a failure carries a human-readable reason. */
+export function parseSave(raw: unknown): ParseResult {
+  try {
+    if (typeof raw !== 'string') return { ok: false, reason: 'the save is not text' }
+    if (raw.length > MAX_SAVE_CHARS) return { ok: false, reason: 'the save is too large to be real' }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return { ok: false, reason: 'the save is not valid JSON (it may be cut off)' }
+    }
+    checkHostile(parsed)
+    let env = obj(parsed, 'save')
+    const version = env.version
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
+      return { ok: false, reason: `unsupported save version ${JSON.stringify(version) ?? 'missing'}` }
+    }
+    if (version > SAVE_VERSION) {
+      return { ok: false, reason: `the save is from a newer version of the game (v${version}); this build reads up to v${SAVE_VERSION}` }
+    }
+    for (let v = version; v < SAVE_VERSION; v += 1) {
+      const step = MIGRATIONS[v]
+      if (step === undefined) return { ok: false, reason: `no migration from save version ${v}` }
+      env = obj(step(env), 'save')
+    }
+    const savedAtMs = int(env.savedAt, 'save.savedAt')
+    return { ok: true, state: validateState(env.state), savedAtMs }
+  } catch (e) {
+    return { ok: false, reason: e instanceof Invalid ? e.message : 'the save could not be read' }
+  }
+}
+
+/** Same as `parseSave`; the name Step 21 uses for checking arbitrary JSON text. */
+export const validateSave = parseSave
+
+// ---------------------------------------------------------------- export / import (text the player copies)
+
+/** The save as text the player can copy out. Same format as the stored save. */
+export function exportSave(state: GameState, savedAtMs = 0): string {
+  return serialize(state, savedAtMs)
+}
+
+/** Parse pasted text: surrounding whitespace and a byte-order mark are ignored. */
+export function importSave(text: unknown): ParseResult {
+  if (typeof text !== 'string') return { ok: false, reason: 'the save is not text' }
+  return parseSave(text.replace(/^﻿/, '').trim())
+}
+
+// ---------------------------------------------------------------- storage wrapper
+
+/** The part of `Storage` this module uses; tests inject a fake. */
+export type StorageLike = {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
+
+export type LoadOutcome =
+  | { status: 'none' }
+  | { status: 'loaded'; state: GameState; savedAtMs: number }
+  /** The stored text failed validation; a copy was kept under `CORRUPT_KEY` (`kept` says whether that worked). */
+  | { status: 'corrupt'; reason: string; kept: boolean }
+  /** Storage itself failed (unavailable, access denied). */
+  | { status: 'error'; reason: string }
+
+export type SaveOutcome = { ok: true } | { ok: false; reason: string }
+
+export type SaveStore = {
+  load(): LoadOutcome
+  save(state: GameState, savedAtMs?: number): SaveOutcome
+  clear(): SaveOutcome
+}
+
+function describeError(e: unknown): string {
+  const name = isObj(e) && typeof e.name === 'string' ? e.name : ''
+  if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED') return 'storage is full'
+  return 'storage is not available'
+}
+
+/** Never throws. A failed load leaves the stored text untouched (a newer build may still read it). */
+export function createSaveStore(storage: StorageLike | null | undefined): SaveStore {
+  return {
+    load() {
+      if (storage === null || storage === undefined) return { status: 'error', reason: 'storage is not available' }
+      let raw: string | null
+      try {
+        raw = storage.getItem(SAVE_KEY)
+      } catch (e) {
+        return { status: 'error', reason: describeError(e) }
+      }
+      if (raw === null || raw === undefined) return { status: 'none' }
+      const r = parseSave(raw)
+      if (r.ok) return { status: 'loaded', state: r.state, savedAtMs: r.savedAtMs }
+      let kept = true
+      try {
+        storage.setItem(CORRUPT_KEY, raw)
+      } catch {
+        kept = false
+      }
+      return { status: 'corrupt', reason: r.reason, kept }
+    },
+    save(state, savedAtMs = 0) {
+      if (storage === null || storage === undefined) return { ok: false, reason: 'storage is not available' }
+      try {
+        storage.setItem(SAVE_KEY, serialize(state, savedAtMs))
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, reason: describeError(e) }
+      }
+    },
+    clear() {
+      if (storage === null || storage === undefined) return { ok: false, reason: 'storage is not available' }
+      try {
+        storage.removeItem(SAVE_KEY)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, reason: describeError(e) }
+      }
+    },
+  }
+}

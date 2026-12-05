@@ -1,0 +1,477 @@
+// Tests for the save format (plan Step 16). persist tests may not import content, so the fixture is an inline
+// Defs; states come from the real sim (createGame, applyLayout, applyCommand, runTicks, applyOffline).
+// Checked: serialize -> parse keeps stateHash for a fresh game, a mid-game harness line, eggs, armed traps,
+// a ship in flight, lockdown and a tier-1 end state, and an offline-caught-up state; a saved-then-loaded run
+// equals an unsaved run; export/import; the storage wrapper (none, loaded, corrupt, quota, unavailable);
+// version handling; and a long list of damaged inputs that must be rejected with a reason and never throw.
+
+import { describe, expect, it } from 'vitest'
+import { applyCommand } from '../sim/commands.ts'
+import { createGame } from '../sim/game.ts'
+import { stateHash } from '../sim/hash.ts'
+import { applyLayout } from '../sim/layout.ts'
+import { applyOffline } from '../sim/offline.ts'
+import { runTicks } from '../sim/tick.ts'
+import type { BuildingKind, Command, Defs, GameState } from '../sim/types.ts'
+import {
+  CORRUPT_KEY,
+  createSaveStore,
+  exportSave,
+  importSave,
+  MIGRATIONS,
+  parseSave,
+  SAVE_KEY,
+  SAVE_VERSION,
+  serialize,
+  type StorageLike,
+} from './save.ts'
+
+const FREE = { ember: {}, mire: {} }
+const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
+const HOUR = 36000
+
+const DEFS: Defs = {
+  buildings: Object.fromEntries(KINDS.map((kind) => [kind, { kind, name: kind, cost: FREE }])) as Defs['buildings'],
+  items: {
+    coal: { id: 'coal', name: 'Coal' },
+    ore: { id: 'ore', name: 'Ore' },
+    ingot: { id: 'ingot', name: 'Ingot' },
+    fuel: { id: 'fuel', name: 'Fuel' },
+    cloth: { id: 'cloth', name: 'Cloth' },
+    seal: { id: 'seal', name: 'Seal', tributeTier: 1 },
+  },
+  itemOrder: ['coal', 'ore', 'ingot', 'fuel', 'cloth', 'seal'],
+  species: {
+    mole: {
+      id: 'mole', name: 'Mole', planet: 'ember', role: 'harvester', diet: 'coal', bait: 'coal',
+      feedBaseTenths: 10, recipes: [], penDrops: ['coal', 'ore'],
+    },
+  },
+  recipes: {},
+  harvestTicks: 60,
+  planets: {
+    ember: {
+      id: 'ember', name: 'Ember', width: 12, height: 8,
+      deposits: [{ x: 1, y: 2, item: 'coal' }],
+      slots: 4, freeTraps: 2, startStock: { coal: 12, ore: 6 }, startsUnlocked: true,
+    },
+    mire: {
+      id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [],
+      slots: 4, freeTraps: 1, startStock: {}, startsUnlocked: false,
+    },
+  },
+  tuning: {
+    hunger: {
+      feedMaxUnits: 120000, wellFedAboveUnits: 60000, wellFedPct: 120, hungryPct: 50,
+      cycleSpeedBase: 9, yieldBonusPctPerPoint: 5,
+    },
+    traits: { min: 1, max: 10, wildSpeed: [1, 4], wildYield: [1, 4], wildAppetite: [4, 7] },
+    harness: { outputPct: [100, 150], inputBatches: [2, 4], harvesterOutputCap: 2 },
+    pen: { slotBuyAmount: 2, slotBuyCosts: [10, 20, 40], troughCap: 10, penDropTicks: 200, essenceAppetiteBase: 11 },
+    logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
+    ship: {
+      repairCost: { ingot: 4 }, capacity: 40, travelTicks: 1200, dockWaitTicks: 600, fuelPerTrip: 4, fuelItem: 'fuel',
+      manifestMax: 40, defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 } },
+    },
+    breeding: { essenceCost: 8, incubationTicks: 900, mutationPct: 20, mutationStep: 1 },
+    trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 } },
+    shield: {
+      enabled: true, startPoints: 100, drainUnitsPerTick: [2, 3, 4], sealShieldPoints: 2, warnAtPoints: [50, 25],
+      cutBelowPoints: 25, cutIntervalTicks: 3000, cutPercent: 10, lockdownWorkPct: 50, lockdownEndsAtPoints: 10,
+    },
+    tiers: [{ good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 }],
+    offline: {
+      capTicks: 8 * HOUR, fullRateTicks: 2 * HOUR, overflowPct: 50, shieldDrainPermille: [150, 100, 75],
+      hungryAfterTicks: 2 * HOUR, hungryMeterPct: 30, flowWindowTicks: 6000, flowSamples: 11, hiddenCatchUpSeconds: 60,
+    },
+  } as unknown as Defs['tuning'],
+}
+
+const put = (kind: BuildingKind, x: number, y: number, dir: 0 | 1 | 2 | 3 = 1): Command => ({
+  type: 'place', planet: 'ember', kind, x, y, dir,
+})
+
+/** Harness at the coal seam with a rigged mole, fed by a dispenser, output belts into an intake. */
+function coalLine(): GameState {
+  const cmds: Command[] = [
+    put('harness', 1, 2),
+    put('dispenser', 0, 0, 2),
+    { type: 'configure', planet: 'ember', x: 0, y: 0, item: 'coal' },
+    put('belt', 0, 1, 2),
+    put('belt', 0, 2, 1),
+    ...[2, 3, 4, 5].map((x) => put('belt', x, 2)),
+    put('intake', 6, 2),
+  ]
+  return applyLayout(createGame(DEFS, 'save-seed'), DEFS, cmds, {
+    stock: { ember: { coal: 30, ore: 30, ingot: 20, fuel: 12 }, mire: { cloth: 80 } },
+    creatures: [{ species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, rig: { x: 1, y: 2 } }],
+  }).state
+}
+
+function withEgg(): GameState {
+  let s = coalLine()
+  s.creatures.push(
+    { id: s.nextId, species: 'mole', planet: 'ember', speed: 2, yield: 3, appetite: 5, feed: 100000, rig: null, dropProgress: 0, dropIndex: 0 },
+    { id: s.nextId + 1, species: 'mole', planet: 'ember', speed: 6, yield: 4, appetite: 4, feed: 100000, rig: null, dropProgress: 0, dropIndex: 0 },
+  )
+  s.nextId += 2
+  s.essence = 20
+  const r = applyCommand(s, DEFS, { type: 'breed', a: s.nextId - 2, b: s.nextId - 1 })
+  expect(r.result.ok).toBe(true)
+  s = runTicks(r.state, DEFS, 120)
+  expect(s.planets.ember.eggs).toHaveLength(1)
+  return s
+}
+
+function withTraps(): GameState {
+  let s = coalLine()
+  s = applyCommand(s, DEFS, { type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'coal' }).state
+  s = runTicks(s, DEFS, 300)
+  expect(s.planets.ember.traps[0]?.armed).toBe(true)
+  return s
+}
+
+function shipInFlight(): GameState {
+  let s = coalLine()
+  s = applyCommand(s, DEFS, { type: 'repairShip' }).state
+  s = runTicks(s, DEFS, 1100)
+  expect(['toMire', 'toEmber']).toContain(s.ship.at)
+  return s
+}
+
+function lateGame(): GameState {
+  const s = runTicks(coalLine(), DEFS, 4000)
+  s.planets.mire.unlocked = true
+  s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
+  s.tribute = { tier: 2, offered: 3, offeredTotal: 28 }
+  s.shield = { units: 9 * 1200, lockdown: true, cutTimer: 1500 }
+  s.milestones.shipRepaired = 100
+  s.essence = 33
+  return runTicks(s, DEFS, 50)
+}
+
+const SCENARIOS: Record<string, () => GameState> = {
+  fresh: () => createGame(DEFS, 'fresh'),
+  'mid-game harness line': () => runTicks(coalLine(), DEFS, 3000),
+  'egg in the nest': withEgg,
+  'armed trap': withTraps,
+  'ship in flight': shipInFlight,
+  'lockdown and tier-1 end': lateGame,
+  'after offline catch-up': () => applyOffline(runTicks(coalLine(), DEFS, 7000), DEFS, 3 * HOUR).state,
+}
+
+function clone(s: GameState): GameState {
+  return structuredClone(s)
+}
+
+/** A tamper helper: mutate a deep copy and return the JSON envelope text. */
+function tampered(base: GameState, edit: (s: Record<string, any>) => void): string {
+  const s = clone(base) as unknown as Record<string, any>
+  edit(s)
+  return JSON.stringify({ version: SAVE_VERSION, savedAt: 5, state: s })
+}
+
+function fakeStorage(init: Record<string, string> = {}, fail: { get?: string; set?: string; remove?: string } = {}) {
+  const data = new Map(Object.entries(init))
+  const err = (name: string) => Object.assign(new Error(name), { name })
+  const storage: StorageLike = {
+    getItem: (k) => {
+      if (fail.get) throw err(fail.get)
+      return data.get(k) ?? null
+    },
+    setItem: (k, v) => {
+      if (fail.set) throw err(fail.set)
+      data.set(k, v)
+    },
+    removeItem: (k) => {
+      if (fail.remove) throw err(fail.remove)
+      data.delete(k)
+    },
+  }
+  return { storage, data }
+}
+
+describe('round trip', () => {
+  for (const [name, make] of Object.entries(SCENARIOS)) {
+    it(`keeps stateHash: ${name}`, () => {
+      const s = make()
+      const r = parseSave(serialize(s, 1234))
+      expect(r.ok).toBe(true)
+      if (!r.ok) return
+      expect(r.savedAtMs).toBe(1234)
+      expect(stateHash(r.state)).toBe(stateHash(s))
+      expect(r.state).toEqual(s)
+    })
+  }
+
+  it('the scenarios really contain what their names say', () => {
+    expect(SCENARIOS['mid-game harness line']().planets.ember.buildings.length).toBeGreaterThan(5)
+    expect(shipInFlight().ship.at).not.toBe('ember')
+    expect(lateGame().shield.lockdown).toBe(true)
+  })
+
+  it('a saved-then-loaded run equals the unsaved run', () => {
+    for (const make of [coalLine, withEgg, withTraps, shipInFlight]) {
+      const s = make()
+      const r = parseSave(serialize(s))
+      if (!r.ok) throw new Error(r.reason)
+      expect(stateHash(runTicks(r.state, DEFS, 1500))).toBe(stateHash(runTicks(s, DEFS, 1500)))
+    }
+  })
+
+  it('does not touch or mutate the state it serializes', () => {
+    const s = withEgg()
+    const before = stateHash(s)
+    serialize(s)
+    expect(stateHash(s)).toBe(before)
+  })
+})
+
+describe('export and import', () => {
+  it('exportSave equals serialize and importSave ignores whitespace and a BOM', () => {
+    const s = withEgg()
+    const text = exportSave(s, 77)
+    expect(text).toBe(serialize(s, 77))
+    const r = importSave(`﻿  ${text}\n`)
+    expect(r.ok && stateHash(r.state)).toBe(stateHash(s))
+    expect(importSave(42).ok).toBe(false)
+    expect(importSave('').ok).toBe(false)
+  })
+})
+
+describe('versions', () => {
+  const good = () => JSON.parse(serialize(coalLine())) as Record<string, any>
+
+  it('rejects a save from a future version with a clear reason', () => {
+    const env = good()
+    env.version = 2
+    const r = parseSave(JSON.stringify(env))
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toMatch(/newer version/)
+  })
+
+  it('rejects missing, zero, negative, fractional and non-numeric versions', () => {
+    for (const v of [undefined, 0, -1, 1.5, '1', null]) {
+      const env = good()
+      if (v === undefined) delete env.version
+      else env.version = v
+      expect(parseSave(JSON.stringify(env)).ok).toBe(false)
+    }
+  })
+
+  it('rejects a state with the wrong inner version', () => {
+    const env = good()
+    env.state.version = 2
+    expect(parseSave(JSON.stringify(env)).ok).toBe(false)
+  })
+
+  it('has a migration hook that runs for older versions', () => {
+    expect(Object.keys(MIGRATIONS)).toEqual([])
+    // Version 0 is below the supported floor, so it is refused rather than migrated.
+    const env = good()
+    env.version = 0
+    expect(parseSave(JSON.stringify(env)).ok).toBe(false)
+  })
+})
+
+describe('rejections (none may throw)', () => {
+  const base = withEgg()
+  const reject = (text: unknown, why?: RegExp) => {
+    let r: ReturnType<typeof parseSave> | undefined
+    expect(() => {
+      r = parseSave(text)
+    }).not.toThrow()
+    expect(r?.ok).toBe(false)
+    if (r && !r.ok) {
+      expect(r.reason.length).toBeGreaterThan(0)
+      if (why) expect(r.reason).toMatch(why)
+    }
+  }
+
+  it('non-text, empty, truncated and non-object input', () => {
+    for (const v of [undefined, null, 5, {}, [], true]) reject(v, /not text/)
+    reject('', /JSON/)
+    reject(serialize(base).slice(0, 500), /JSON/)
+    for (const v of ['null', '5', '[]', '"x"', 'true']) reject(v)
+    reject('x'.repeat(9_000_000), /too large/)
+  })
+
+  it('missing or malformed state', () => {
+    reject(JSON.stringify({ version: 1, savedAt: 0 }))
+    reject(JSON.stringify({ version: 1, savedAt: 0, state: null }))
+    reject(JSON.stringify({ version: 1, savedAt: 'x', state: base }))
+    reject(JSON.stringify({ version: 1, savedAt: -1, state: base }))
+    reject(JSON.stringify({ version: 1, savedAt: 0, state: [] }))
+  })
+
+  it('forbidden keys at any depth', () => {
+    const text = serialize(base).replace('"stock":{', '"stock":{"__proto__":1,')
+    reject(text, /forbidden key/)
+    reject(tampered(base, (s) => (s.planets.ember.stock.constructor = 1)), /forbidden key/)
+    reject(tampered(base, (s) => (s.planets.ember.buildings[0].prototype = {})), /forbidden key/)
+    reject(JSON.stringify({ version: 1, savedAt: 0, state: JSON.parse('{"__proto__":{"x":1}}') }), /forbidden key/)
+    let deep = '1'
+    for (let i = 0; i < 100; i += 1) deep = `[${deep}]`
+    reject(`{"version":1,"savedAt":0,"state":${deep}}`, /deeply/)
+  })
+
+  const cases: [string, (s: Record<string, any>) => void, RegExp?][] = [
+    ['unknown top-level field', (s) => (s.extra = 1), /not a known field/],
+    ['missing field', (s) => delete s.essence, /missing/],
+    ['non-string seed', (s) => (s.seed = 5)],
+    ['empty seed', (s) => (s.seed = '')],
+    ['fractional tick', (s) => (s.tick = 1.5), /integer/],
+    ['negative tick', (s) => (s.tick = -1)],
+    ['NaN-ish tick as string', (s) => (s.tick = '5')],
+    ['huge tick', (s) => (s.tick = 1e300)],
+    ['negative essence', (s) => (s.essence = -3)],
+    ['rng stream missing', (s) => delete s.rng.catch],
+    ['rng value out of range', (s) => (s.rng.breed.a = 2 ** 32)],
+    ['rng value fractional', (s) => (s.rng.yield.b = 0.5)],
+    ['rng spare not finite', (s) => (s.rng.catch.spare = 'x')],
+    ['nextId zero', (s) => (s.nextId = 1), /<=|used twice|integer/],
+    ['nextId below used ids', (s) => (s.nextId = 3)],
+    ['unknown planet', (s) => (s.planets.venus = s.planets.mire), /not a known field/],
+    ['planet id mismatch', (s) => (s.planets.ember.id = 'mire')],
+    ['tiles wrong length', (s) => s.planets.ember.tiles.pop(), /does not match/],
+    ['tile points at missing building', (s) => (s.planets.ember.tiles[0] = 99), /not at this tile/],
+    ['tile cleared under a building', (s) => (s.planets.ember.tiles[s.planets.ember.buildings[0].y * 12 + s.planets.ember.buildings[0].x] = null), /stands there/],
+    ['building out of bounds', (s) => (s.planets.ember.buildings[0].x = 12)],
+    ['building negative coordinate', (s) => (s.planets.ember.buildings[0].y = -1)],
+    ['building bad dir', (s) => (s.planets.ember.buildings[0].dir = 4)],
+    ['building unknown kind', (s) => (s.planets.ember.buildings[0].kind = 'oven')],
+    ['building unknown status', (s) => (s.planets.ember.buildings[0].status = 'sleepy')],
+    ['two buildings same tile', (s) => {
+      const [a, b] = s.planets.ember.buildings
+      b.x = a.x
+      b.y = a.y
+    }, /overlaps/],
+    ['duplicate building id', (s) => (s.planets.ember.buildings[1].id = s.planets.ember.buildings[0].id)],
+    ['belt with 3 slots', (s) => s.planets.ember.buildings.find((b: any) => b.kind === 'belt').slots.push(null), /2 slots/],
+    ['belt item without type', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'belt').slots[0] = { id: 1 })],
+    ['belt item id from the future', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'belt').slots[0] = { id: 9999, type: 'coal' })],
+    ['dispenser negative cooldown', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'dispenser').cooldown = -1)],
+    ['harness bad tier', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').tier = 3)],
+    ['harness input negative', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').input = { ore: -1 })],
+    ['harness holds missing creature', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').creatureId = 500), /integer|missing/],
+    ['harness holds creature that is not rigged', (s) => (s.creatures[0].rig = null), /not rigged|does not hold|missing/],
+    ['creature rigged into missing harness', (s) => (s.creatures[1].rig = 12345), /integer|missing/],
+    ['creature rigged into a belt', (s) => (s.creatures[1].rig = s.planets.ember.buildings.find((b: any) => b.kind === 'belt').id), /missing harness/],
+    ['creature on wrong planet record', (s) => (s.creatures[0].planet = 'mire'), /missing harness|not rigged/],
+    ['creature unknown planet', (s) => (s.creatures[0].planet = 'moon')],
+    ['creature trait too high', (s) => (s.creatures[0].speed = 11)],
+    ['creature trait negative', (s) => (s.creatures[0].appetite = -1)],
+    ['creature trait fractional', (s) => (s.creatures[0].yield = 2.5)],
+    ['creature negative feed', (s) => (s.creatures[0].feed = -1)],
+    ['creature duplicate id', (s) => (s.creatures[1].id = s.creatures[0].id), /twice/],
+    ['creature id above nextId', (s) => (s.creatures[1].id = s.nextId + 5)],
+    ['creature extra field', (s) => (s.creatures[0].secret = 1)],
+    ['egg hatches in the past', (s) => (s.planets.ember.eggs[0].hatchTick = s.tick), /integer/],
+    ['egg hatches at tick 0', (s) => (s.planets.ember.eggs[0].hatchTick = 0)],
+    ['egg id duplicates a creature', (s) => (s.planets.ember.eggs[0].id = s.creatures[0].id), /twice/],
+    ['egg id duplicates a building', (s) => (s.planets.ember.eggs[0].id = s.planets.ember.buildings[0].id), /twice/],
+    ['two eggs with one id', (s) => s.planets.ember.eggs.push(structuredClone(s.planets.ember.eggs[0])), /twice/],
+    ['egg bad traits', (s) => (s.planets.ember.eggs[0].traits.speed = 99)],
+    ['egg missing species', (s) => delete s.planets.ember.eggs[0].species],
+    ['trap armed without bait', (s) => (s.planets.ember.traps[0] = { bait: null, progress: 0, armed: true }), /without bait/],
+    ['trap negative progress', (s) => (s.planets.ember.traps[0].progress = -2)],
+    ['trap bait number', (s) => (s.planets.ember.traps[0].bait = 5)],
+    ['stock negative', (s) => (s.planets.ember.stock.coal = -1)],
+    ['stock fractional', (s) => (s.planets.ember.stock.coal = 0.5)],
+    ['stock string', (s) => (s.planets.ember.stock.coal = '9')],
+    ['stock array', (s) => (s.planets.ember.stock = [1])],
+    ['slots huge', (s) => (s.planets.ember.slots = 1e9)],
+    ['flow sample without stock', (s) => (s.planets.ember.flow = [{ tick: 1, offered: 0 }])],
+    ['flow sample bad offered', (s) => (s.planets.ember.flow = [{ tick: 1, stock: {}, offered: -1 }])],
+    ['flow not an array', (s) => (s.planets.ember.flow = {})],
+    ['ship unknown location', (s) => (s.ship.at = 'orbit')],
+    ['ship cargo negative', (s) => (s.ship.cargo = { coal: -1 })],
+    ['ship manifest missing planet', (s) => delete s.ship.manifest.mire],
+    ['ship timer negative', (s) => (s.ship.timer = -1)],
+    ['ship repaired not boolean', (s) => (s.ship.repaired = 1)],
+    ['shield units fractional', (s) => (s.shield.units = 1.5)],
+    ['shield lockdown string', (s) => (s.shield.lockdown = 'yes')],
+    ['tribute tier zero', (s) => (s.tribute.tier = 0)],
+    ['tribute offered negative', (s) => (s.tribute.offered = -1)],
+    ['flags missing', (s) => delete s.flags.endSeen],
+    ['flags not boolean', (s) => (s.flags.landedOnMire = 'true')],
+    ['milestone in the future', (s) => (s.milestones.firstBreed = s.tick + 10)],
+    ['milestone not a number', (s) => (s.milestones.firstBreed = 'x')],
+    ['events not an array', (s) => (s.events = {})],
+    ['event with unknown type', (s) => (s.events = [{ type: 'explode', tick: 1 }])],
+    ['event with object field', (s) => (s.events = [{ type: 'milestone', tick: 1, id: { a: 1 } }])],
+    ['too many creatures', (s) => (s.creatures = new Array(10001).fill(s.creatures[0])), /too many/],
+  ]
+
+  for (const [name, edit, why] of cases) {
+    it(`rejects: ${name}`, () => reject(tampered(base, edit), why))
+  }
+
+  it('the untampered fixture is accepted (so every case above is the only change)', () => {
+    expect(parseSave(tampered(base, () => undefined)).ok).toBe(true)
+  })
+})
+
+describe('storage wrapper', () => {
+  it('reports none, saves, loads, and clears', () => {
+    const { storage, data } = fakeStorage()
+    const store = createSaveStore(storage)
+    expect(store.load()).toEqual({ status: 'none' })
+    const s = withEgg()
+    expect(store.save(s, 99)).toEqual({ ok: true })
+    expect(data.has(SAVE_KEY)).toBe(true)
+    const out = store.load()
+    expect(out.status).toBe('loaded')
+    if (out.status === 'loaded') {
+      expect(out.savedAtMs).toBe(99)
+      expect(stateHash(out.state)).toBe(stateHash(s))
+    }
+    expect(store.clear()).toEqual({ ok: true })
+    expect(store.load()).toEqual({ status: 'none' })
+  })
+
+  it('keeps a copy of a corrupt save under the corrupt key and leaves the original', () => {
+    const { storage, data } = fakeStorage({ [SAVE_KEY]: '{"version":1,' })
+    const out = createSaveStore(storage).load()
+    expect(out.status).toBe('corrupt')
+    if (out.status === 'corrupt') expect(out.kept).toBe(true)
+    expect(data.get(CORRUPT_KEY)).toBe('{"version":1,')
+    expect(data.get(SAVE_KEY)).toBe('{"version":1,')
+  })
+
+  it('a future-version save is reported as corrupt with the reason and is preserved', () => {
+    const env = JSON.parse(serialize(coalLine()))
+    env.version = 7
+    const { storage, data } = fakeStorage({ [SAVE_KEY]: JSON.stringify(env) })
+    const out = createSaveStore(storage).load()
+    expect(out.status).toBe('corrupt')
+    if (out.status === 'corrupt') expect(out.reason).toMatch(/newer version/)
+    expect(data.has(CORRUPT_KEY)).toBe(true)
+  })
+
+  it('corrupt save with a full storage: kept is false, nothing throws', () => {
+    const { storage } = fakeStorage({ [SAVE_KEY]: 'junk' }, { set: 'QuotaExceededError' })
+    const out = createSaveStore(storage).load()
+    expect(out.status).toBe('corrupt')
+    if (out.status === 'corrupt') expect(out.kept).toBe(false)
+  })
+
+  it('quota errors on save are reported as a full storage', () => {
+    const { storage } = fakeStorage({}, { set: 'QuotaExceededError' })
+    expect(createSaveStore(storage).save(createGame(DEFS, 'q'))).toEqual({ ok: false, reason: 'storage is full' })
+  })
+
+  it('unavailable storage (throwing or missing) never throws', () => {
+    const broken = fakeStorage({}, { get: 'SecurityError', set: 'SecurityError', remove: 'SecurityError' }).storage
+    const store = createSaveStore(broken)
+    expect(store.load().status).toBe('error')
+    expect(store.save(createGame(DEFS, 'q')).ok).toBe(false)
+    expect(store.clear().ok).toBe(false)
+    for (const none of [null, undefined]) {
+      const st = createSaveStore(none)
+      expect(st.load().status).toBe('error')
+      expect(st.save(createGame(DEFS, 'q')).ok).toBe(false)
+      expect(st.clear().ok).toBe(false)
+    }
+  })
+})

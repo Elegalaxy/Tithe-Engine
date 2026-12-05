@@ -156,7 +156,8 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Hard assertions: (1) broken factory at tier 1, shield 100, 8 h offline ends at 28; (2) 4 h away gives exactly 3 h of flow; (3) stock never negative; (4) away > 2 h sets meters to 36000; (5) rng state unchanged; (6) the 8 h drain is about 72 points at every tier (tier-scaled offline factor, D7).
 
 ### Step 16: Save format and validation
-- Status: `todo`. Depends on: 15. Parallel with 19-22.
+- Status: `done`. Depends on: 15. Parallel with 19-22.
+- Progress: 2026-12-06: done. `src/persist/save.ts` + `save.test.ts` (106 tests): `serialize`, `parseSave`/`validateSave`, `exportSave`/`importSave`, `createSaveStore(storage)` (`load`/`save`/`clear`), `MIGRATIONS` hook, `SAVE_KEY`, `CORRUPT_KEY`. Exact key sets, hostile keys, id uniqueness across buildings, creatures and eggs, rig consistency, future hatchTick. Round trip keeps `stateHash` for fresh, mid-game, egg, armed trap, ship in flight, lockdown/tier 1 and offline states. Content ids are shape-checked only (persist cannot see Defs). Not wired into the UI (Step 21).
 - Files: `src/persist/save.ts`, `save.test.ts`. Copy KL structure (envelope `{version:1, savedAt, state}`, validator, hostile-input caps, never throws). Key `tithe-engine.save.v1` with `.corrupt` copy key. Validate every section 5 field (tile counts, buildings in bounds, rig/creature consistency, trait ranges, integers, rng, enums).
 - Acceptance: save/load keeps `stateHash` incl. mid-trip ship, eggs, lockdown; saved-then-loaded run equals unsaved run; 10+ rejection cases, none throw.
 
