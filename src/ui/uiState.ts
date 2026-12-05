@@ -28,6 +28,10 @@ export type UiState = {
   selectedId: number | null
   sideTab: SideTab
   toast: Toast | null
+  /** Help overlay open (Step 22). */
+  helpOpen: boolean
+  /** First-run hints switched off (loaded from `prefs`, never saved with the game). */
+  hintsOff: boolean
 }
 
 export const TOAST_MS = 3200
@@ -57,6 +61,8 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     selectedId: null,
     sideTab: 'build',
     toast: null,
+    helpOpen: false,
+    hintsOff: false,
   }
   let toastId = 0
   const listeners = new Set<() => void>()

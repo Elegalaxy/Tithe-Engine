@@ -16,11 +16,13 @@ export default function TopBar({
   store,
   snap,
   planet,
+  onHelp,
   children,
 }: {
   store: GameStore
   snap: Snapshot
   planet: PlanetId
+  onHelp: () => void
   children?: ReactNode
 }) {
   const s = snap.state
@@ -56,6 +58,9 @@ export default function TopBar({
           </button>
         ))}
       </div>
+      <button type="button" className="help-btn" aria-label="Help and keys" title="Help and keys (?)" onClick={onHelp}>
+        <Icon name="info" size={18} />
+      </button>
     </header>
   )
 }

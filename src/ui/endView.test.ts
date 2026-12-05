@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
-import { endView, endVisible } from './endView.ts'
+import { bestTraits, endView, endVisible } from './endView.ts'
 
 describe('endVisible', () => {
   it('shows only between tier 1 complete and dismissal', () => {
@@ -30,5 +30,27 @@ describe('endView', () => {
       ['First tithe received', '60:00'],
     ])
     expect(v).toMatchObject({ sealsRemitted: 25, shield: 66, trips: 4 })
+  })
+})
+
+describe('bestTraits', () => {
+  it('picks the highest speed and yield and the lowest appetite, ties to the lowest id', () => {
+    const s = createGame(DEFS, 'end')
+    const mk = (id: number, speed: number, yld: number, appetite: number) => ({
+      id, species: 'mole', planet: 'ember' as const, speed, yield: yld, appetite, feed: 0, rig: null, dropProgress: 0, dropIndex: 0,
+    })
+    s.creatures = [mk(1, 3, 5, 6), mk(2, 7, 5, 4), mk(3, 7, 2, 4)]
+    const best = bestTraits(s, DEFS)
+    expect(best.map((b) => [b.trait, b.value, b.who])).toEqual([
+      ['speed', 7, 'Cinder mole #2'],
+      ['yield', 5, 'Cinder mole #1'],
+      ['appetite', 4, 'Cinder mole #2'],
+    ])
+  })
+
+  it('is empty with no creatures', () => {
+    const s = createGame(DEFS, 'end')
+    s.creatures = []
+    expect(bestTraits(s, DEFS)).toEqual([])
   })
 })

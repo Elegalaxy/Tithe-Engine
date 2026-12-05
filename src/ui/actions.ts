@@ -10,6 +10,7 @@ import { paletteReason, reasonText } from './blockReason.ts'
 import { planBeltDrag, stepTile } from './canvas/input.ts'
 import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
+import { savePrefs } from './prefs.ts'
 import type { GameStore } from './store.ts'
 import type { UiStore } from './uiState.ts'
 
@@ -234,6 +235,9 @@ export function handleHotkey(ctx: Ctx, action: HotkeyAction, onGrid: boolean): b
       if (!onGrid) return false
       confirmAction(ctx)
       return true
+    case 'help':
+      ctx.ui.set({ helpOpen: !ctx.ui.get().helpOpen })
+      return true
     default:
       return false
   }
@@ -308,4 +312,33 @@ export function setManifestAction(ctx: Ctx, from: PlanetId, item: ItemId, qty: n
 /** Continue past the tier-1 end summary. */
 export function dismissEndAction(ctx: Ctx): boolean {
   return creatureCommand(ctx, { type: 'dismissEnd' }, null)
+}
+
+// ---------------------------------------------------------------- help and hints (Step 22)
+
+/** Switch the first-run hints off or on; remembered in the UI-local prefs (not the save). */
+export function setHintsOffAction(ctx: Ctx, off: boolean): void {
+  ctx.ui.set({ hintsOff: off })
+  savePrefs({ hintsOff: off })
+}
+
+/** Run a hint's button: show the tab it points at, or pick the harness tool. */
+export function hintAction(ctx: Ctx, action: 'openPen' | 'pickHarness' | 'openBuild' | 'openShip'): void {
+  switch (action) {
+    case 'openPen':
+      ctx.ui.set({ sideTab: 'pen' })
+      return
+    case 'openBuild':
+      ctx.ui.set({ sideTab: 'build' })
+      return
+    case 'openShip':
+      ctx.ui.set({ sideTab: 'ship' })
+      return
+    case 'pickHarness':
+      if (ctx.ui.get().tool !== 'harness') selectTool(ctx, 'harness')
+      else ctx.ui.set({ sideTab: 'build' })
+      return
+    default:
+      return
+  }
 }

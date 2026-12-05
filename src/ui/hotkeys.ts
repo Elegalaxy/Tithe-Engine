@@ -16,6 +16,7 @@ export type HotkeyAction =
   | { type: 'redo' }
   | { type: 'move'; dx: number; dy: number }
   | { type: 'confirm' }
+  | { type: 'help' }
 
 /** Palette index (0-based) for a digit key: '1'..'9' -> 0..8, '0' -> 9; null otherwise. */
 export function indexForKey(key: string): number | null {
@@ -62,6 +63,8 @@ export function interpretKey(e: KeyInfo): HotkeyAction | null {
       return { type: 'move', dx: 1, dy: 0 }
     case 'Enter':
       return { type: 'confirm' }
+    case '?':
+      return { type: 'help' }
     default:
       return null
   }
@@ -74,3 +77,16 @@ export function interpretKey(e: KeyInfo): HotkeyAction | null {
 export function spaceAction(onGrid: boolean, toolActive: boolean): 'place' | 'pause' {
   return onGrid && toolActive ? 'place' : 'pause'
 }
+
+/** Keys listed in the help overlay (Step 22): [keys, what it does]. Keep in step with `interpretKey`. */
+export const KEY_HELP: readonly { keys: string; does: string }[] = [
+  { keys: '1 - 9, 0', does: 'Pick a building from the Build tab' },
+  { keys: 'R', does: 'Rotate the ghost, or the selected building' },
+  { keys: 'X, Delete', does: 'Remove the selected building' },
+  { keys: 'Esc', does: 'Cancel a drag, leave the tool, deselect' },
+  { keys: 'Ctrl+Z, Ctrl+Y', does: 'Undo, redo' },
+  { keys: 'Space', does: 'Pause or resume (places while the grid has focus and a tool is active)' },
+  { keys: 'Arrows', does: 'Move the tile cursor (grid focused)' },
+  { keys: 'Enter', does: 'Place or select at the cursor (grid focused)' },
+  { keys: '?', does: 'Open or close this help' },
+]

@@ -5,10 +5,13 @@ import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { debugLog } from './debug.ts'
 import EndOverlay from './EndOverlay.tsx'
+import HelpOverlay from './HelpOverlay.tsx'
+import HintBar from './HintBar.tsx'
 import { interpretKey, spaceAction } from './hotkeys.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
+import { loadPrefs } from './prefs.ts'
 import ShieldLedger from './ShieldLedger.tsx'
 import SidePanel from './SidePanel.tsx'
 import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState, useSnapshot } from './store.ts'
@@ -19,6 +22,10 @@ import { createUiStore, useUi } from './uiState.ts'
 
 function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+}
+
+function inDialog(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest('dialog') !== null
 }
 
 function isGrid(target: EventTarget | null): boolean {
@@ -38,6 +45,7 @@ export default function App() {
     const s = createUiStore()
     const dev = devPlanetFromUrl(window.location.search)
     if (dev !== null) s.setPlanet(dev)
+    s.set({ hintsOff: loadPrefs().hintsOff })
     return s
   })
   const snap = useSnapshot(store)
@@ -60,6 +68,8 @@ export default function App() {
     // on a button keeps its normal click behaviour. Text fields and selects keep their keys.
     const onKeyDown = (e: KeyboardEvent): void => {
       if (isTextField(e.target)) return
+      // A modal dialog (help, end receipt) owns the keys: Space, Enter and Esc act on its own controls.
+      if (inDialog(e.target)) return
       const onGrid = isGrid(e.target)
       if (e.code === 'Space') {
         e.preventDefault()
@@ -75,7 +85,7 @@ export default function App() {
       if (handleHotkey(ctx, action, onGrid)) e.preventDefault()
     }
     const onKeyUp = (e: KeyboardEvent): void => {
-      if (!isTextField(e.target) && e.code === 'Space') e.preventDefault()
+      if (!isTextField(e.target) && !inDialog(e.target) && e.code === 'Space') e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -90,9 +100,20 @@ export default function App() {
   const ctx: Ctx = { store, ui: uiStore }
   return (
     <main className="app" data-planet={active}>
-      <TopBar store={store} snap={snap} planet={active}>
+      <a
+        href="#grid"
+        className="skip-link"
+        onClick={(e) => {
+          e.preventDefault()
+          document.querySelector<HTMLElement>('.grid-canvas')?.focus()
+        }}
+      >
+        Skip to the grid
+      </a>
+      <TopBar store={store} snap={snap} planet={active} onHelp={() => uiStore.set({ helpOpen: true })}>
         <PlanetTabs snap={snap} active={active} ui={uiStore} />
       </TopBar>
+      <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} />
       <div className="workspace">
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         <aside className="side">
@@ -102,6 +123,7 @@ export default function App() {
         </aside>
       </div>
       <EndOverlay ctx={ctx} snap={snap} />
+      <HelpOverlay ctx={ctx} ui={ui} />
       <Toast toast={ui.toast} />
     </main>
   )

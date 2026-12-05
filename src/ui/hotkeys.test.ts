@@ -26,6 +26,7 @@ describe('hotkeys', () => {
     expect(key('ArrowUp')).toEqual({ type: 'move', dx: 0, dy: -1 })
     expect(key('ArrowLeft')).toEqual({ type: 'move', dx: -1, dy: 0 })
     expect(key('Enter')).toEqual({ type: 'confirm' })
+    expect(key('?', { shiftKey: true })).toEqual({ type: 'help' })
     expect(key('q')).toBeNull()
   })
 

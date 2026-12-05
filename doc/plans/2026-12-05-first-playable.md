@@ -205,9 +205,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 ### Step 22: End summary, onboarding, polish, contrast
 - UI style: EndScreen is a ledger-voice `<dialog>`; the contrast test already exists (from 18b-1), so only add new pairs.
-- Status: `todo`. Depends on: 21.
+- Status: `done`. Depends on: 21.
 - Files: `EndScreen`, `GoalTracker`, `tutorial` + test, `canvas/draw.ts`, `tests/contrast.test.ts`, `styles.css`. End summary on `tier1Complete && !endSeen` (milestone times as KV rows, seals, shield, creatures, best traits; primary action "Keep building"). Onboarding checklist (coal bait, rig a mole, belt to intake, catch a beetle, smelt ingots, repair ship). Ghost tiles for recommended layout (GAME_DESIGN 8.2). Empty/overflow states. Contrast test passes; side panel stacks below 1024 px.
 - Verify `[browser]` at 1024, 768, 375 px. M4 done.
+- Progress: 2026-12-06: done (UI track, built before Step 21). `EndOverlay`/`endView` polished in the ledger style (seals, shield, creatures, trips, best traits, milestones, primary "Keep building"); the game PAUSES while the receipt is open and resumes at the previous speed on dismiss. First-run hints: pure `tutorial.ts` (7 steps from game state: bait, catch, harness, rig and feed, belt to Intake, repair ship, send a seal), `HintBar` under the top bar (step pips, jump button, "Hide hints"), UI-local flag in `prefs.ts` (localStorage key `tithe-engine.ui.v1`, never in the save). `HelpOverlay` ("?" button or key, key list from `KEY_HELP`, hints on/off), skip link, hotkeys ignored while a modal dialog has focus (Space and Enter now work on dialog buttons). No new contrast pairs (existing tokens only). Not done: ghost tiles for the recommended layout, the "Restoring the line..." loading state (belongs to Step 21 with the save), the separate `GoalTracker` checklist (the hint bar replaces it). Browser-checked at 1200 and 375 px: hint steps 1-3 played through, hints persist off across reload, help dialog, end receipt (Space and Esc dismiss, pause and resume), no horizontal scroll, controls 44 px. Not hand-checked: 1024 and 768 px, screen reader reading of the hint bar, touch device.
 
 ### Step 23: Harness scripted player, journey and offline modes
 - Status: `todo`. Depends on: 15 (parallel with 16-22).

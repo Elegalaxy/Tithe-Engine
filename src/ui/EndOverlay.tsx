@@ -1,7 +1,9 @@
-// Tier-1 end summary overlay (plan Step 20), ledger style: a native modal <dialog> shown while
-// `flags.tier1Complete && !flags.endSeen`. Seals, shield, creatures and the milestone times are
-// key-value rows; "Continue" sends `dismissEnd` and the game goes on (upkeep continues). Escape does the
-// same. The dialog is only mounted while visible, so it opens once per run.
+// Tier-1 end summary (plan Steps 20 and 22), the Assessors' receipt in ledger style: a native modal
+// <dialog> shown while `flags.tier1Complete && !flags.endSeen`. Seals, shield, creatures, best
+// traits and the milestone times are key-value rows; "Keep building" sends `dismissEnd`. Esc does
+// the same. Decision (Step 22): the game PAUSES while the receipt is open, so the shield does not
+// drain while the player reads, and resumes at the previous speed on "Keep building". It
+// is only mounted while visible, so it opens once per run.
 
 import { useEffect, useRef } from 'react'
 import { dismissEndAction } from './actions.ts'
@@ -14,29 +16,46 @@ import type { Snapshot } from './store.ts'
 export default function EndOverlay({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
   const visible = endVisible(snap.state)
   const ref = useRef<HTMLDialogElement>(null)
+  const pausedByUs = useRef(false)
+  const { store } = ctx
   useEffect(() => {
     const d = ref.current
-    if (visible && d !== null && !d.open) d.showModal()
-  }, [visible])
+    if (visible && d !== null && !d.open) {
+      d.showModal()
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+      if (store.getSnapshot().speed !== 0) {
+        store.togglePause()
+        pausedByUs.current = true
+      }
+    }
+  }, [visible, store])
   if (!visible) return null
-  const { defs } = ctx.store
+  const { defs } = store
   const v = endView(snap.state, defs)
   const tier = defs.tuning.tiers[0]
+  const keepBuilding = (): void => {
+    if (pausedByUs.current && store.getSnapshot().speed === 0) store.togglePause()
+    pausedByUs.current = false
+    dismissEndAction(ctx)
+  }
   return (
     <dialog
       ref={ref}
       className="end-dialog"
       aria-labelledby="end-title"
+      aria-describedby="end-text"
       onCancel={(e) => {
         e.preventDefault()
-        dismissEndAction(ctx)
+        keepBuilding()
       }}
     >
       <p className="end-head">The Assessors &middot; Receipt</p>
       <h2 id="end-title" className="end-title">
         <Icon name="tribute" size={20} /> First tithe received
       </h2>
-      <p className="end-text">{tierComplete(1, tier?.needed ?? v.sealsRemitted, 2, tier?.bonusSlotsPerPlanet ?? 0)}</p>
+      <p id="end-text" className="end-text">
+        {tierComplete(1, tier?.needed ?? v.sealsRemitted, 2, tier?.bonusSlotsPerPlanet ?? 0)}
+      </p>
       <dl className="kv end-kv">
         <div className="kv-row">
           <dt>Seals remitted</dt>
@@ -63,6 +82,21 @@ export default function EndOverlay({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) 
           </dd>
         </div>
       </dl>
+      {v.best.length > 0 && (
+        <>
+          <h3 className="end-sub">Best of the stable</h3>
+          <dl className="kv end-kv">
+            {v.best.map((b) => (
+              <div key={b.trait} className="kv-row">
+                <dt>{b.label}</dt>
+                <dd>
+                  <span className="num">{b.value}</span> <span className="end-who">{b.who}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       <h3 className="end-sub">Milestones</h3>
       <dl className="kv end-kv">
         {v.milestones.map((m) => (
@@ -74,9 +108,9 @@ export default function EndOverlay({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) 
           </div>
         ))}
       </dl>
-      <p className="end-note">The account continues. The shield still drains and the levy still applies.</p>
-      <button type="button" className="btn btn-ledger" autoFocus onClick={() => dismissEndAction(ctx)}>
-        Continue
+      <p className="end-note">The account continues. The shield still drains and the levy still applies. The game is paused until the account is acknowledged.</p>
+      <button type="button" className="btn btn-ledger" data-autofocus onClick={keepBuilding}>
+        Keep building
       </button>
     </dialog>
   )
