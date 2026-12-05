@@ -140,9 +140,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 - done. `src/sim/ship.ts` (stepShip, shipStatus, cargoTotal, fuelNeeded), `repairShip` and `setManifest` commands, tick hook after the planets, layout `emberStarter` (coalLine + repaired ship, Mire cloth in stock), tests in `ship.test.ts` and `run.test.ts`. Ship status is derived (`unrepaired|docked|noFuel|traveling`), so ShipState and the golden hash are unchanged. Timing from repair at tick 0: leaves at 599, lands 1799, back at Ember 3599 (3600-tick round trip). `trips` counts completed round trips. Loading runs every docked tick (stock that arrives during the wait is loaded). Milestones `shipRepaired`, `firstLaunch`, `landedOnMire`.
 
 ### Step 13: Shield, tribute, Assessors' cut, lockdown, tier-1 end
-- Status: `todo`. Depends on: 12.
+- Status: `done`. Depends on: 12.
 - No drain until `landedOnMire`, then per-tier drain. Each seal adds `sealShield` (2) x 1200, clamped at 100; tribute progress counts even when full. Events at 50 and 25 crossings. Below 25: `cutTimer` 3000 ticks, then take 10% (floor, min 1) of Ember's largest stack (ties by item order, never seals), event `cut`. At 0: `lockdown` (workPct x0.5) until shield >= 10. At 25 seals: `tier1Complete`, +2 slots per planet, harness tier 2 unlocked, tier 2 (drain 1.5), milestone `tier1`. `dismissEnd`. Behind `tuning.shieldEnabled`.
 - Acceptance: grace (0 drain before landing); exactly 600 ticks drain 1 point; cut tie-break and seal exclusion; lockdown hysteresis; tier-1 unlocks applied once.
+- Progress: 2026-12-06 - done. `src/sim/shield.ts` (stepShield, addTribute, shieldPoints, shieldDrainPerTick, tier1Remaining), altar adds shield via addTribute, `dismissEnd` command, tick hook after the ship. Everything is derived or in existing fields (`cutTimer` counts ticks spent below 25 and resets at 25+), so the golden hash is unchanged. Tier-1 progress = `tribute.offeredTotal` vs `tiers[0].needed`; `offered` is not reset. Warnings, drain, cut and lockdown run only after `landedOnMire` and when `tuning.shield.enabled`; tier completion and tribute counting run regardless. Cut skips any item with a `tributeTier` (seals). Tests in `shield.test.ts`; the grid test for an unimplemented command now uses `upgradeHarness`.
 
 ### Step 14: Harness tier 2
 - Status: `todo`. Depends on: 13.

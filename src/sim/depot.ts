@@ -5,9 +5,10 @@
 //     accepts, it takes 1 from stock and pushes it (emits `dispensed`), then waits
 //     tuning.logistics.dispenserIntervalTicks. Otherwise it retries next tick (status `blocked`/`empty`).
 //   Altar (Ember only): accepts only items whose def has tributeTier <= the current tribute tier
-//     (the seal); adds to tribute.offered and offeredTotal; emits `offered`. No shield effect yet.
+//     (the seal); adds to tribute.offered and offeredTotal; emits `offered`. Each seal also adds shield (shield.ts).
 
 import { buildingAt, neighbor } from './grid.ts'
+import { addTribute } from './shield.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
 
@@ -44,6 +45,7 @@ export function acceptAltar(
   if (tier === undefined || tier > state.tribute.tier) return false
   state.tribute.offered += 1
   state.tribute.offeredTotal += 1
+  addTribute(state, defs, tier)
   b.status = 'ok'
   state.events.push({ type: 'offered', tick: state.tick, item: item.type })
   return true

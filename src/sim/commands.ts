@@ -440,6 +440,15 @@ function setManifest(state: GameState, defs: Defs, cmd: Extract<Command, { type:
   return { state: next, result: { ok: true } }
 }
 
+/** dismissEnd: acknowledge the tier-1 end summary (only after tier 1 is complete; once). */
+function dismissEnd(state: GameState, cmd: Extract<Command, { type: 'dismissEnd' }>): ApplyOutcome {
+  if (!state.flags.tier1Complete) return reject(state, cmd, 'tier 1 not complete')
+  if (state.flags.endSeen) return reject(state, cmd, 'already dismissed')
+  const next = structuredClone(state)
+  next.flags.endSeen = true
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -471,6 +480,8 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return repairShip(state, defs, cmd)
     case 'setManifest':
       return setManifest(state, defs, cmd)
+    case 'dismissEnd':
+      return dismissEnd(state, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }
