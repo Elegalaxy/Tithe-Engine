@@ -2,7 +2,7 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed. Costs are paid from the planet's stock and
+// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
@@ -10,6 +10,7 @@ import { FEED_UNITS_PER_ITEM } from './constants.ts'
 import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
 import { freeSlots } from './pen.ts'
+import { isManifestItem } from './ship.ts'
 import { baitItems } from './traps.ts'
 import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
@@ -407,6 +408,38 @@ function breed(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'bree
   return { state: next, result: { ok: true } }
 }
 
+/** repairShip: pay the repair cost from Ember stock; the ship then runs its route by itself. */
+function repairShip(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'repairShip' }>): ApplyOutcome {
+  if (state.ship.repaired) return reject(state, cmd, 'already repaired')
+  const cost = defs.tuning.ship.repairCost
+  const ember = state.planets.ember
+  for (const [item, qty] of Object.entries(cost)) {
+    if ((ember.stock[item] ?? 0) < qty) return reject(state, cmd, `need ${qty} ${item}`)
+  }
+  const next = structuredClone(state)
+  for (const [item, qty] of Object.entries(cost)) {
+    next.planets.ember.stock[item] = (next.planets.ember.stock[item] ?? 0) - qty
+  }
+  next.ship.repaired = true
+  next.ship.timer = 0
+  if (next.milestones.shipRepaired === undefined) {
+    next.milestones.shipRepaired = next.tick
+    next.events.push({ type: 'milestone', tick: next.tick, id: 'shipRepaired' })
+  }
+  return { state: next, result: { ok: true } }
+}
+
+/** setManifest: quota (0..manifestMax) of one item loaded when docked at `from`. */
+function setManifest(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'setManifest' }>): ApplyOutcome {
+  if (!isPlanetId(cmd.from)) return reject(state, cmd, 'invalid command')
+  if (typeof cmd.item !== 'string' || !isManifestItem(cmd.item, defs)) return reject(state, cmd, 'unknown item')
+  const max = defs.tuning.ship.manifestMax
+  if (!Number.isInteger(cmd.qty) || cmd.qty < 0 || cmd.qty > max) return reject(state, cmd, `quota must be 0 to ${max}`)
+  const next = structuredClone(state)
+  next.ship.manifest[cmd.from][cmd.item] = cmd.qty
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -434,6 +467,10 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return buyTrap(state, defs, cmd)
     case 'breed':
       return breed(state, defs, cmd)
+    case 'repairShip':
+      return repairShip(state, defs, cmd)
+    case 'setManifest':
+      return setManifest(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }

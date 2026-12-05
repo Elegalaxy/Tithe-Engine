@@ -25,7 +25,7 @@ describe('runMinutes', () => {
 
   it('every layout builds without rejected commands and conserves items', () => {
     // These layouts have harvesters or processors, so they create and convert items on purpose.
-    const producing = ['coalLine', 'ingotLine', 'fuelLine']
+    const producing = ['coalLine', 'ingotLine', 'fuelLine', 'emberStarter']
     for (const name of layoutNames().filter((n) => !producing.includes(n))) {
       const start = buildLayoutState(DEFS, name, 's')
       const total = (s: typeof start) =>
@@ -49,6 +49,15 @@ describe('runMinutes', () => {
     // so stock grows. Start 30 - 4 (harness) = 26; 1200 ticks at 55 / 1.2 per cycle = 26 coal harvested.
     expect(s.creatures[0].feed).toBeGreaterThan(60000)
     expect(s.planets.ember.stock.coal).toBeGreaterThan(26 + 26 - 8)
+  })
+
+  it('emberStarter: the ship is repaired and brings Mire cloth to Ember on its first round trip', () => {
+    const s = runMinutes(DEFS, { layout: 'emberStarter', seed: '1', minutes: 6 }).state
+    expect(s.ship.repaired).toBe(true)
+    expect(s.ship.trips).toBe(1)
+    expect(s.flags.landedOnMire).toBe(true)
+    expect(s.planets.ember.stock.cloth).toBe(40)
+    expect(s.planets.ember.stock.fuel).toBe(8)
   })
 
   it('ingotLine: the mole feeds the smelt beetle; 31 ingots in 3000 ticks', () => {

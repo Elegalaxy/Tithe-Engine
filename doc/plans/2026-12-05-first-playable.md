@@ -134,9 +134,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 - done. `src/sim/breeding.ts` (breedTraits, stepEggs), `breed` command, egg hook after stepTraps in stepPlanet, tests in `breeding.test.ts`. Trait roll draws on the `breed` stream per trait in order speed, yield, appetite: parent pick, mutation roll, sign only when mutated. Egg `hatchTick = tick at breed + 900`; it hatches on the tick that brings the clock to it, and the egg id becomes the creature id (no new state fields, golden hash unchanged). Breed also rejects different planets and a == b. Typecheck, lint, build, test pass.
 
 ### Step 12: Ship, fuel, route
-- Status: `todo`. Depends on: 11.
+- Status: `done`. Depends on: 11.
 - `repairShip` 40 ingot + 20 coal. Docked: unload all cargo into stock on arrival, load per manifest up to 40; leaves when full or after 600 ticks; leaving Ember burns 4 fuel (else `noFuel`, waits). Travel 1200 ticks. First Mire arrival sets `landedOnMire`, unlocks Mire; `firstLaunch` on first departure. `setManifest` quota 0..40. Layout `emberStarter`.
 - Acceptance: round-trip time asserted; fuel drops exactly 4 per trip; no fuel keeps the ship; full cargo leaves before 600 ticks; Mire cloth reaches Ember stock.
+- Progress: 2026-12-05 - done. `src/sim/ship.ts` (stepShip, shipStatus, cargoTotal, fuelNeeded), `repairShip` and `setManifest` commands, tick hook after the planets, layout `emberStarter` (coalLine + repaired ship, Mire cloth in stock), tests in `ship.test.ts` and `run.test.ts`. Ship status is derived (`unrepaired|docked|noFuel|traveling`), so ShipState and the golden hash are unchanged. Timing from repair at tick 0: leaves at 599, lands 1799, back at Ember 3599 (3600-tick round trip). `trips` counts completed round trips. Loading runs every docked tick (stock that arrives during the wait is loaded). Milestones `shipRepaired`, `firstLaunch`, `landedOnMire`.
 
 ### Step 13: Shield, tribute, Assessors' cut, lockdown, tier-1 end
 - Status: `todo`. Depends on: 12.

@@ -15,6 +15,8 @@
 //   (5,3) facing south -> belt (5,4) south into the beetle's side. Output: belt (6,5) -> intake (7,5).
 // fuelLine: coal dispenser (3,4) -> belt (4,4) east -> render beetle harness (5,4) back (coal is both diet and
 //   input; the meter fills first) -> belt (6,4) -> intake (7,4).
+// emberStarter: the coalLine plus a repaired ship (repairShip command) with fuel, ingots and coal in stock, and
+//   cloth waiting in Mire's stock, so the first round trip delivers cloth to Ember (plan Step 12).
 // LAYOUT_SETUP gives extra start stock so the lines keep running for minutes.
 
 import type { LayoutSetup } from '../sim/layout.ts'
@@ -95,11 +97,17 @@ export const LAYOUTS: Record<string, Command[]> = {
   ],
 }
 
+LAYOUTS.emberStarter = [...(LAYOUTS.coalLine ?? []), { type: 'repairShip' }]
+
 export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
   beltDemo: { stock: { ember: { coal: 30 } } },
   routingDemo: { stock: { ember: { coal: 30, ore: 30 } } },
   coalLine: {
     stock: { ember: { coal: 30, ore: 30 } },
+    creatures: [{ species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, rig: { x: 1, y: 2 } }],
+  },
+  emberStarter: {
+    stock: { ember: { coal: 100, ore: 30, ingot: 60, fuel: 12 }, mire: { cloth: 80 } },
     creatures: [{ species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, rig: { x: 1, y: 2 } }],
   },
   ingotLine: {
