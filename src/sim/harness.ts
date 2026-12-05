@@ -18,6 +18,9 @@
 //     item fits (feed <= max - FEED_UNITS_PER_ITEM, GAME_DESIGN 8.2); then a recipe input below its cap
 //     (qty x tuning.harness.inputBatches[tier - 1]), refused while the creature is dormant so the belt stalls.
 //   Status: empty (no creature), noRecipe, dormant (feed 0), blocked (output full), ok, idle (nothing to do).
+//   Tier 2 (bought with `upgradeHarness`, only after flags.tier1Complete) adds a second output nozzle on the
+//   harness's RIGHT side (`side2Dir`, clockwise of the front) when `side2` is on: output alternates front/side
+//   by `rr` (0 = front next, 1 = side next), falling back to the other when one refuses.
 // Output items carry `made: true` for the `firstLine` milestone (see depot.ts).
 
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
@@ -63,13 +66,35 @@ export function acceptHarness(state: GameState, defs: Defs, b: Harness, item: It
   return true
 }
 
+/** Direction of a tier 2 harness's second output nozzle: its right-hand side (clockwise of the front). */
+export function side2Dir(dir: Dir): Dir {
+  return ((dir + 1) % 4) as Dir
+}
+
+function tryPush(state: GameState, defs: Defs, planet: PlanetState, b: Harness, dir: Dir, first: Item): boolean {
+  const n = neighbor(b.x, b.y, dir)
+  const targetId = buildingAt(planet, n.x, n.y)
+  const target = targetId === null ? undefined : planet.buildings.find((o) => o.id === targetId)
+  return target !== undefined && tryInsert(state, defs, planet, target, first, opposite(dir))
+}
+
 function pushOutput(state: GameState, defs: Defs, planet: PlanetState, b: Harness, moved: Set<number>): void {
   const first = b.output[0]
   if (first === undefined) return
-  const n = neighbor(b.x, b.y, b.dir)
-  const targetId = buildingAt(planet, n.x, n.y)
-  const target = targetId === null ? undefined : planet.buildings.find((o) => o.id === targetId)
-  if (target === undefined || !tryInsert(state, defs, planet, target, first, opposite(b.dir))) return
+  if (b.tier === 2 && b.side2) {
+    // rr names the output served first: 0 = front, 1 = side. If it refuses the other is tried;
+    // after a push rr points at the output not used.
+    const order: Dir[] = b.rr === 0 ? [b.dir, side2Dir(b.dir)] : [side2Dir(b.dir), b.dir]
+    for (const dir of order) {
+      if (!tryPush(state, defs, planet, b, dir, first)) continue
+      b.output.shift()
+      moved.add(first.id)
+      b.rr = dir === b.dir ? 1 : 0
+      return
+    }
+    return
+  }
+  if (!tryPush(state, defs, planet, b, b.dir, first)) return
   b.output.shift()
   moved.add(first.id)
 }

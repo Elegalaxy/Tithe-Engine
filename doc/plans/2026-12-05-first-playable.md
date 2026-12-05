@@ -146,7 +146,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-06 - done. `src/sim/shield.ts` (stepShield, addTribute, shieldPoints, shieldDrainPerTick, tier1Remaining), altar adds shield via addTribute, `dismissEnd` command, tick hook after the ship. Everything is derived or in existing fields (`cutTimer` counts ticks spent below 25 and resets at 25+), so the golden hash is unchanged. Tier-1 progress = `tribute.offeredTotal` vs `tiers[0].needed`; `offered` is not reset. Warnings, drain, cut and lockdown run only after `landedOnMire` and when `tuning.shield.enabled`; tier completion and tribute counting run regardless. Cut skips any item with a `tributeTier` (seals). Tests in `shield.test.ts`; the grid test for an unimplemented command now uses `upgradeHarness`.
 
 ### Step 14: Harness tier 2
-- Status: `todo`. Depends on: 13.
+- Status: `done`. Progress 2026-12-06: `upgradeHarness` (rejected before `tier1Complete`, needs 8 ingot + 4 cloth from the harness planet's stock and 5 essence), second nozzle on the harness's right side (`side2Dir`), `rr` alternation with fallback; `src/sim/tier2.test.ts` (8 tests); typecheck, lint, build, 326 tests pass. Depends on: 13.
 - `upgradeHarness` only after `tier1Complete`; costs 8 ingot + 4 cloth + 5 essence. Tier 2: pct 150, batches 4, `configure {side2}`, output alternates front/side by `rr` with fallback when blocked.
 - Acceptance: about 1.5x output over 3000 ticks; round-robin 50/50; rejected before tier 1.
 

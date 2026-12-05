@@ -230,6 +230,6 @@ describe('configure', () => {
   })
 
   it('rejects unimplemented command types without changing state', () => {
-    expectReject(fresh(), { type: 'upgradeHarness', planet: 'ember', x: 0, y: 0 }, 'not implemented')
+    expectReject(fresh(), { type: 'ship' as never } as never, 'not implemented')
   })
 })

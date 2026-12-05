@@ -2,7 +2,7 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest. Costs are paid from the planet's stock and
+// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
@@ -449,6 +449,29 @@ function dismissEnd(state: GameState, cmd: Extract<Command, { type: 'dismissEnd'
   return { state: next, result: { ok: true } }
 }
 
+/** upgradeHarness: tier 1 -> 2 once tier 1 of the tribute is complete; items from the planet's stock, essence global. */
+function upgradeHarness(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'upgradeHarness' }>): ApplyOutcome {
+  if (!state.flags.tier1Complete) return reject(state, cmd, 'tier 1 not complete')
+  const found = locate(state, cmd)
+  if (typeof found === 'string') return reject(state, cmd, found)
+  const current = found.planet.buildings.find((x) => x.id === found.id)
+  if (current === undefined || current.kind !== 'harness') return reject(state, cmd, 'wrong kind')
+  if (current.tier >= 2) return reject(state, cmd, 'already tier 2')
+  const cfg = defs.tuning.harness
+  for (const [item, qty] of Object.entries(cfg.upgradeCost)) {
+    if ((found.planet.stock[item] ?? 0) < qty) return reject(state, cmd, `need ${qty} ${item}`)
+  }
+  if (state.essence < cfg.upgradeEssence) return reject(state, cmd, `need ${cfg.upgradeEssence} essence`)
+  const next = structuredClone(state)
+  const planet = next.planets[cmd.planet]
+  for (const [item, qty] of Object.entries(cfg.upgradeCost)) planet.stock[item] = (planet.stock[item] ?? 0) - qty
+  next.essence -= cfg.upgradeEssence
+  const b = planet.buildings.find((x) => x.id === found.id)
+  if (b === undefined || b.kind !== 'harness') return reject(state, cmd, 'nothing there')
+  b.tier = 2
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -482,6 +505,8 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return setManifest(state, defs, cmd)
     case 'dismissEnd':
       return dismissEnd(state, cmd)
+    case 'upgradeHarness':
+      return upgradeHarness(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }
