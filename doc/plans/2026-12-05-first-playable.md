@@ -36,7 +36,7 @@ Build the GAME_DESIGN section 14 slice: Ember and Mire, 4 species, bait traps, p
 ## 4. Conventions (every step)
 
 - **Layers** per CLAUDE.md, enforced by `tests/architecture.test.ts`. The sim never imports content: `Defs` is passed in (KL pattern).
-- **Purity:** `applyCommand(state, defs, cmd) -> { state, result }` and `runTicks(state, defs, n, onEvents?)` clone once then mutate the clone. A bad command returns `{ ok: false, reason }`, pushes `commandRejected` and leaves state unchanged. The sim never throws on bad input.
+- **Purity:** `applyCommand(state, defs, cmd) -> { state, result }` and `runTicks(state, defs, n, onEvents?)` clone once then mutate the clone. A bad command returns `{ ok: false, reason }`, pushes `commandRejected` and leaves state unchanged (it returns the original state object and puts the `commandRejected` event in `result.event`, not `state.events`, so `stateHash` stays unchanged). The sim never throws on bad input.
 - **Numbers:** every tunable lives in `src/content/tuning.ts` (exported in `Defs.tuning` so the harness can override). `src/sim/constants.ts` holds only structural values (`TICKS_PER_SECOND = 10`, integer scales). Each number has a comment naming its GAME_DESIGN section.
 - **Integer math:** feed `FEED_UNITS_PER_ITEM = 30000`, meter max 120000; drain per tick = `feedBaseTenths x appetite` (mole 10, grub 10, beetle 15, moth 15); well-fed > 60000, hungry 1..60000, dormant 0. `cycleTicks = round(baseTicks x 10 / (9 + speed))`. Work per tick = hungerPct x harnessPct x lockdownPct (well-fed 120, hungry 50, dormant 0; tier 1 = 100, tier 2 = 150; lockdown 50 else 100); cycle completes at `cycleTicks x 1_000_000`. Shield `SHIELD_UNITS_PER_POINT = 1200`, drain per tick by tier [2, 3, 4] (1 / 1.5 / 2 per minute).
 - **RNG:** copy KL `rng.ts`; streams `['catch','breed','yield']` fixed in Step 2, only ever appended. Offline uses no RNG.
@@ -84,7 +84,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: rejects leave hash unchanged; place/remove round-trips stock; Mire harness with 0 ingots rejected.
 
 ### Step 4: Tick loop, belts, intake, dispenser, altar sink
-- Status: `todo`. Depends on: 3.
+- Status: `done`. Progress 2026-12-05: tick.ts, transfer.ts, order.ts, depot.ts and tick.test.ts added; typecheck, test, lint, build pass. Depends on: 3.
 - Files: `src/sim/{tick,transfer,order,depot}.ts`, `src/sim/tick.test.ts`. Copy KL `tick.ts`, `order.ts`, belt part of `transfer.ts` (2 slots, half-tile step every 3 ticks).
 - Intake accepts any item from back/left/right into stock. Dispenser every `dispenserIntervalTicks` (3) pulls 1 from stock if front accepts. Altar accepts only items with `tributeTier <=` current tier (seal), counts `tribute.offered`. Events `intake`, `dispensed`, `offered`.
 - Acceptance: dispenser -> 5 belts -> intake conserves items, same throughput in all 4 directions; belt never > 2 items; dead end stalls dispenser; altar refuses coal.

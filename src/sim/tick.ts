@@ -1,0 +1,98 @@
+// The tick loop (plan Step 4). `runTicks` clones the state once and steps the clone.
+// Each tick, in this order (plan section 5): (1) events are cleared; (2) for each planet
+// [ember, mire]: buildings update in `updateOrder` order (later steps add creature, trap and
+// egg hooks before the buildings); (3) ship, shield and flow hooks (empty until their steps);
+// (4) `state.tick` advances. Rules:
+//   - Belt: every tuning.logistics.beltStepTicks ticks on the global tick, slot 1 pushes to the
+//     front neighbour with tryInsert, then slot 0 moves to slot 1 if empty. An item moves at most
+//     once per tick (the `moved` set). `stalled` is true when slot 1 was full and could not push.
+//   - Dispenser: see depot.ts. Intake and altar only accept (transfer.ts, depot.ts).
+//   - Splitter, merger, filter and harness do nothing yet (Steps 5, 7).
+// Updates depend on belt chains only, never on coordinates, so every facing behaves alike.
+
+import { stepDispenser } from './depot.ts'
+import { buildingAt, neighbor } from './grid.ts'
+import { updateOrder } from './order.ts'
+import { opposite, tryInsert } from './transfer.ts'
+import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
+
+const PLANET_IDS: PlanetId[] = ['ember', 'mire']
+
+type BeltBuilding = Extract<Building, { kind: 'belt' }>
+
+function stepBelt(state: GameState, defs: Defs, planet: PlanetState, b: BeltBuilding, moved: Set<number>): void {
+  if (state.tick % defs.tuning.logistics.beltStepTicks === 0) {
+    const front = b.slots[1] ?? null
+    let stalled = false
+    if (front !== null) {
+      const n = neighbor(b.x, b.y, b.dir)
+      const targetId = buildingAt(planet, n.x, n.y)
+      const target = targetId === null ? undefined : planet.buildings.find((o) => o.id === targetId)
+      if (
+        target !== undefined &&
+        !moved.has(front.id) &&
+        tryInsert(state, defs, planet, target, front, opposite(b.dir))
+      ) {
+        b.slots[1] = null
+        moved.add(front.id)
+      } else {
+        stalled = true
+      }
+    }
+    const back = b.slots[0] ?? null
+    if (back !== null && b.slots[1] === null && !moved.has(back.id)) {
+      b.slots[1] = back
+      b.slots[0] = null
+      moved.add(back.id)
+    }
+    b.stalled = stalled
+  }
+  if (b.stalled) b.status = 'blocked'
+  else b.status = b.slots[0] !== null || b.slots[1] !== null ? 'ok' : 'idle'
+}
+
+function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
+  if (!planet.unlocked) return
+  const moved = new Set<number>()
+  for (const id of updateOrder(planet)) {
+    const b = planet.buildings.find((o) => o.id === id)
+    if (b === undefined) continue
+    switch (b.kind) {
+      case 'belt':
+        stepBelt(state, defs, planet, b, moved)
+        break
+      case 'dispenser':
+        stepDispenser(state, defs, planet, b, moved)
+        break
+      case 'intake':
+      case 'altar':
+        // Reset first; the accept hooks set 'ok' when a belt pushes an item in this tick.
+        b.status = 'idle'
+        break
+      default:
+        break
+    }
+  }
+}
+
+/** Advance the (already cloned) state by one tick. Mutates `state`. */
+export function stepTick(state: GameState, defs: Defs): void {
+  state.events = []
+  for (const id of PLANET_IDS) stepPlanet(state, defs, state.planets[id])
+  // Ship, shield and flow hooks arrive in later steps.
+  state.tick += 1
+}
+
+/**
+ * Run `n` ticks on a clone of `state`; the input is never mutated. `onEvents`, if given, is
+ * called after every tick that produced events (`state.events` only keeps the last tick's).
+ */
+export function runTicks(state: GameState, defs: Defs, n: number, onEvents?: (events: SimEvent[]) => void): GameState {
+  const draft = structuredClone(state)
+  if (!Number.isInteger(n) || n < 0) return draft
+  for (let i = 0; i < n; i += 1) {
+    stepTick(draft, defs)
+    if (onEvents !== undefined && draft.events.length > 0) onEvents(draft.events)
+  }
+  return draft
+}
