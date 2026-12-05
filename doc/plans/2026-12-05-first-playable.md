@@ -90,7 +90,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: dispenser -> 5 belts -> intake conserves items, same throughput in all 4 directions; belt never > 2 items; dead end stalls dispenser; altar refuses coal.
 
 ### Step 5: Splitter, merger, filter; golden hash; harness CLI skeleton
-- Status: `todo`. Depends on: 4.
+- Status: `done`. Progress 2026-12-05: logistics.ts, layout.ts, content/layouts.ts (beltDemo, routingDemo), harness cli/args/run, logistics and golden tests added; typecheck, test, lint, build pass. Depends on: 4.
 - Files: `src/sim/{logistics,layout}.ts`, `src/sim/logistics.test.ts`, `src/sim/golden.test.ts`, `src/content/layouts.ts`, `src/harness/{cli,args,run}.ts` + tests. Copy KL equivalents.
 - Layouts `beltDemo`, `routingDemo`. `npm run sim -- --layout <name> --seed <s> --minutes <n>` prints per-minute `[sim]` stock lines and final `stateHash`; bad args exit 1.
 - Acceptance: splitter 50/50 (+-1) and 100% to the free side when one blocked; merger 50/50; filter sends only chosen item; golden test; identical CLI runs print identical output. M1 partial.

@@ -5,9 +5,11 @@
 //   belt: accepts into slot 0 from its back, left or right, only if slot 0 is empty.
 //         Never from its front.
 //   intake, altar: see depot.ts (never from the front).
-// Every other kind (splitter, merger, filter, dispenser, harness) refuses for now.
+//   splitter, merger, filter: see logistics.ts (acceptRouting).
+// Every other kind (dispenser, harness) refuses for now.
 
 import { acceptAltar, acceptIntake } from './depot.ts'
+import { acceptRouting } from './logistics.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
 
 export function opposite(dir: Dir): Dir {
@@ -33,6 +35,10 @@ export function tryInsert(
       return acceptIntake(state, planet, building, item, fromDir)
     case 'altar':
       return acceptAltar(state, defs, planet, building, item, fromDir)
+    case 'splitter':
+    case 'merger':
+    case 'filter':
+      return acceptRouting(state, planet, building, item, fromDir)
     default:
       return false
   }

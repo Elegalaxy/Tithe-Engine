@@ -217,7 +217,7 @@ type BuildingBase = {
 export type Building =
   | (BuildingBase & { kind: 'belt'; slots: (Item | null)[]; stalled: boolean })
   | (BuildingBase & { kind: 'splitter'; buf: Item | null; rr: 0 | 1 })
-  | (BuildingBase & { kind: 'merger'; buf: Item | null; rr: 0 | 1 })
+  | (BuildingBase & { kind: 'merger'; buf: Item | null; rr: 0 | 1 | 2 })
   | (BuildingBase & { kind: 'filter'; filterItem: ItemId | null; buf: Item | null })
   | (BuildingBase & { kind: 'intake' })
   | (BuildingBase & { kind: 'altar' })

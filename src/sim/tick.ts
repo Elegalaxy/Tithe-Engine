@@ -7,11 +7,12 @@
 //     front neighbour with tryInsert, then slot 0 moves to slot 1 if empty. An item moves at most
 //     once per tick (the `moved` set). `stalled` is true when slot 1 was full and could not push.
 //   - Dispenser: see depot.ts. Intake and altar only accept (transfer.ts, depot.ts).
-//   - Splitter, merger, filter and harness do nothing yet (Steps 5, 7).
+//   - Splitter, merger, filter: see logistics.ts. Harness does nothing yet (Step 7).
 // Updates depend on belt chains only, never on coordinates, so every facing behaves alike.
 
 import { stepDispenser } from './depot.ts'
 import { buildingAt, neighbor } from './grid.ts'
+import { stepRouting } from './logistics.ts'
 import { updateOrder } from './order.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
@@ -63,6 +64,11 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
         break
       case 'dispenser':
         stepDispenser(state, defs, planet, b, moved)
+        break
+      case 'splitter':
+      case 'merger':
+      case 'filter':
+        stepRouting(state, defs, planet, b, moved)
         break
       case 'intake':
       case 'altar':

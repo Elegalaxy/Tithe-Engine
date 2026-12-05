@@ -1,0 +1,46 @@
+// Argument parsing for the harness CLI (plan Step 5). Pure: returns a result instead of
+// exiting, so validation is unit-testable. cli.ts prints the error and exits with code 1.
+
+export const USAGE = [
+  'usage: npm run sim -- --layout <name> --seed <text> --minutes <1-600>',
+  '  --layout   named layout to build (see layouts in content/layouts.ts)',
+  '  --seed     any non-empty text; same seed and layout give the same run',
+  '  --minutes  simulated minutes to run (a stock line is printed per minute)',
+].join('\n')
+
+export const MINUTES_MAX = 600
+
+export type CliOptions = { layout: string; seed: string; minutes: number }
+
+export type ParseResult = { ok: true; options: CliOptions } | { ok: false; error: string }
+
+const bad = (error: string): ParseResult => ({ ok: false, error })
+
+export function parseArgs(argv: readonly string[], layouts: readonly string[]): ParseResult {
+  let layout: string | undefined
+  let seed: string | undefined
+  let minutes: number | undefined
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg !== '--layout' && arg !== '--seed' && arg !== '--minutes') return bad(`unknown flag ${JSON.stringify(arg)}`)
+    const value = argv[i + 1]
+    if (value === undefined || value.startsWith('--')) return bad(`${arg} requires a value`)
+    i += 1
+    if (arg === '--layout') {
+      if (!layouts.includes(value)) return bad(`unknown layout ${JSON.stringify(value)} (layouts: ${layouts.join(', ')})`)
+      layout = value
+    } else if (arg === '--seed') {
+      if (value.length === 0) return bad('--seed must not be empty')
+      seed = value
+    } else {
+      if (!/^[1-9][0-9]*$/.test(value) || Number(value) > MINUTES_MAX) {
+        return bad(`--minutes must be an integer from 1 to ${MINUTES_MAX}, received ${JSON.stringify(value)}`)
+      }
+      minutes = Number(value)
+    }
+  }
+  if (layout === undefined) return bad('--layout is required')
+  if (seed === undefined) return bad('--seed is required')
+  if (minutes === undefined) return bad('--minutes is required')
+  return { ok: true, options: { layout, seed, minutes } }
+}
