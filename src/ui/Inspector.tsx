@@ -9,18 +9,21 @@ import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/ty
 import { removeAt, report, rotateBuilding } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { buildingWhy } from './blockReason.ts'
-import { ITEM_GLYPH } from './canvas/draw.ts'
+import { itemIconName } from './art/shapes.ts'
+import type { IconName } from './art/shapes.ts'
 import { costText } from './canvas/input.ts'
 import { DIR_ARROW, dirName } from './format.ts'
+import Icon from './Icon.tsx'
+import { KIND_ICON } from './palette.ts'
 import type { Snapshot } from './store.ts'
 
-const STATUS: Record<BuildingStatus, { icon: string; text: string }> = {
-  ok: { icon: '✓', text: 'Working' },
-  idle: { icon: '·', text: 'Idle' },
-  blocked: { icon: '⛔', text: 'Blocked' },
-  dormant: { icon: '💤', text: 'Dormant' },
-  noRecipe: { icon: '❓', text: 'No recipe' },
-  empty: { icon: '∅', text: 'Empty' },
+const STATUS: Record<BuildingStatus, { icon: IconName; text: string; tone: 'good' | 'bad' | 'warn' | 'muted' }> = {
+  ok: { icon: 'ok', text: 'Working', tone: 'good' },
+  idle: { icon: 'clock', text: 'Idle', tone: 'muted' },
+  blocked: { icon: 'blocked', text: 'Blocked', tone: 'bad' },
+  dormant: { icon: 'dormant', text: 'Dormant', tone: 'warn' },
+  noRecipe: { icon: 'noRecipe', text: 'No recipe', tone: 'warn' },
+  empty: { icon: 'empty', text: 'Empty', tone: 'muted' },
 }
 
 function heldItems(b: Building): ItemId[] {
@@ -41,13 +44,21 @@ function heldItems(b: Building): ItemId[] {
   }
 }
 
-function heldText(defs: Defs, items: ItemId[]): string {
-  if (items.length === 0) return 'Nothing'
+function Held({ defs, items }: { defs: Defs; items: ItemId[] }) {
+  if (items.length === 0) return <>Nothing</>
   const counts = new Map<string, number>()
   for (const t of items) counts.set(t, (counts.get(t) ?? 0) + 1)
-  return [...counts]
-    .map(([t, n]) => `${ITEM_GLYPH[t] ?? '?'} ${defs.items[t]?.name ?? t}${n > 1 ? ` ×${n}` : ''}`)
-    .join(', ')
+  return (
+    <span className="held">
+      {[...counts].map(([t, n]) => (
+        <span key={t} className="held-item">
+          <Icon name={itemIconName(t)} size={14} />
+          {defs.items[t]?.name ?? t}
+          {n > 1 && <span className="num">×{n}</span>}
+        </span>
+      ))}
+    </span>
+  )
 }
 
 function Row({ k, children }: { k: string; children: ReactNode }) {
@@ -103,7 +114,7 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
     )
   }
   const def = defs.buildings[b.kind]
-  const st = STATUS[b.status] ?? { icon: '?', text: b.status }
+  const st = STATUS[b.status] ?? { icon: 'noRecipe' as IconName, text: b.status, tone: 'muted' as const }
   const why = buildingWhy(snap.state, defs, planet, b)
   const refund = costText(defs, def?.cost[planet] ?? {})
   const configure = (patch: { filterItem?: ItemId | null; item?: ItemId | null }): void => {
@@ -112,11 +123,15 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
   return (
     <section className="panel" aria-label="Inspector">
       <h2 className="panel-title">Inspector</h2>
-      <p className="info-name">{def?.name ?? b.kind}</p>
+      <p className="info-name">
+        <Icon name={KIND_ICON[b.kind] ?? 'harness'} size={20} />
+        {def?.name ?? b.kind}
+      </p>
       <dl className="kv">
         <Row k="Status">
-          <span className={`status status-${b.status}`}>
-            <span aria-hidden="true">{st.icon}</span> {st.text}
+          <span className={`chip chip-${st.tone}`}>
+            <Icon name={st.icon} size={14} />
+            {st.text}
           </span>
         </Row>
         <Row k="Position">
@@ -128,10 +143,17 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
           <span aria-hidden="true">{DIR_ARROW[b.dir]} </span>
           {dirName(b.dir)}
         </Row>
-        <Row k="Holding">{heldText(defs, heldItems(b))}</Row>
+        <Row k="Holding">
+          <Held defs={defs} items={heldItems(b)} />
+        </Row>
         {b.kind === 'harness' && <Row k="Creature">{b.creatureId === null ? 'None rigged' : `#${b.creatureId}`}</Row>}
       </dl>
-      {why !== null && <p className="why">{why}</p>}
+      {why !== null && (
+        <p className="why">
+          <Icon name="warning" size={14} />
+          {why}
+        </p>
+      )}
       {b.kind === 'filter' && (
         <ItemSelect
           label="Sends left"
@@ -148,12 +170,12 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
       <div className="tool-row">
         <button type="button" className="btn tool-btn" onClick={() => rotateBuilding(ctx)}>
           <span className="btn-main">
-            <span aria-hidden="true">⟳</span> Rotate <kbd>R</kbd>
+            <Icon name="rotate" /> Rotate <kbd>R</kbd>
           </span>
         </button>
         <button type="button" className="btn tool-btn btn-danger" onClick={() => removeAt(ctx, { x: b.x, y: b.y })}>
           <span className="btn-main">
-            <span aria-hidden="true">✕</span> Remove <kbd>X</kbd>
+            <Icon name="remove" /> Remove <kbd>X</kbd>
           </span>
           <span className="btn-sub">Refunds {refund === 'Free' ? 'nothing' : refund}</span>
         </button>

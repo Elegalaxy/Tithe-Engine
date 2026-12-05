@@ -8,9 +8,10 @@ import type { PlanetId } from '../sim/types.ts'
 import { redoAction, selectTool, undoAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { paletteReason } from './blockReason.ts'
-import { ITEM_GLYPH } from './canvas/draw.ts'
+import { itemIconName } from './art/shapes.ts'
 import { labelForIndex } from './hotkeys.ts'
-import { KIND_GLYPH, paletteKinds } from './palette.ts'
+import Icon from './Icon.tsx'
+import { KIND_ICON, paletteKinds } from './palette.ts'
 import type { Snapshot } from './store.ts'
 import type { UiState } from './uiState.ts'
 
@@ -23,13 +24,13 @@ export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap
       <div className="tool-row">
         <button type="button" className="btn tool-btn" disabled={snap.undo.undoLabel === null} onClick={() => undoAction(ctx)}>
           <span className="btn-main">
-            <span aria-hidden="true">↩</span> Undo <kbd>Ctrl+Z</kbd>
+            <Icon name="undo" /> Undo <kbd>Ctrl+Z</kbd>
           </span>
           <span className="btn-sub">{snap.undo.undoLabel ?? 'Nothing to undo'}</span>
         </button>
         <button type="button" className="btn tool-btn" disabled={snap.undo.redoLabel === null} onClick={() => redoAction(ctx)}>
           <span className="btn-main">
-            <span aria-hidden="true">↪</span> Redo <kbd>Ctrl+Y</kbd>
+            <Icon name="redo" /> Redo <kbd>Ctrl+Y</kbd>
           </span>
           <span className="btn-sub">{snap.undo.redoLabel ?? 'Nothing to redo'}</span>
         </button>
@@ -51,8 +52,8 @@ export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap
                 onClick={() => selectTool(ctx, kind)}
               >
                 <span className="btn-main">
-                  <span className="pal-glyph" aria-hidden="true">
-                    {KIND_GLYPH[kind] ?? '▫'}
+                  <span className="pal-glyph">
+                    <Icon name={KIND_ICON[kind] ?? 'harness'} size={18} />
                   </span>
                   <span className="pal-name">{def.name}</span>
                   <kbd>{labelForIndex(i)}</kbd>
@@ -63,7 +64,7 @@ export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap
                   ) : (
                     cost.map(([item, qty]) => (
                       <span key={item} className="pal-cost-item">
-                        <span aria-hidden="true">{ITEM_GLYPH[item] ?? '?'}</span>
+                        <Icon name={itemIconName(item)} size={14} />
                         <span className="num">{qty}</span>
                         <span className="pal-cost-name">{defs.items[item]?.name.toLowerCase() ?? item}</span>
                       </span>
@@ -71,7 +72,11 @@ export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap
                   )}
                 </span>
                 <span className="pal-reason" id={`pal-reason-${kind}`}>
-                  {reason === null ? '' : `⚠ ${reason}`}
+                  {reason !== null && (
+                    <>
+                      <Icon name="warning" size={14} /> {reason}
+                    </>
+                  )}
                 </span>
               </button>
             </li>

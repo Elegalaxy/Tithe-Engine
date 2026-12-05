@@ -167,9 +167,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: undo of place and drag restores hash; hotkey tests. Verify `[browser]`: hand-build dispenser -> belts -> intake.
 
 ### Step 18b-1: Art direction, tokens, layout, panels, icons, ledger strip
-- Status: `todo`. Depends on: 18. Spec: [../UI_DESIGN.md](../UI_DESIGN.md) (user chose "Living Machine" 2026-12-05).
+- Status: `done`. Depends on: 18. Spec: [../UI_DESIGN.md](../UI_DESIGN.md) (user chose "Living Machine" 2026-12-05).
 - Files: `src/ui/styles.css` (tokens + aliases, breakpoints 1023/767, component classes), `src/ui/art/shapes.ts`, `src/ui/Icon.tsx`, `src/ui/ledger.ts` + `ledger.test.ts`, `src/ui/ShieldLedger.tsx`, `src/ui/copy.ts`, `src/ui/App.tsx` (`data-planet`, ledger at top of `.side`, lockdown class), `TopBar`, `PlanetTabs`, `BuildPalette`, `Inspector`, `Toast` (swap emoji for `<Icon>`, status spans for `.chip`, toast voice/tone), `uiState.ts`, `palette.ts` (`KIND_ICON`), `format.ts` + test (`compact(n)`), `tests/contrast.test.ts` (moved forward from Step 22).
 - Acceptance: typecheck, test, lint, build pass incl. contrast test (every pair in UI_DESIGN section 1, both planets) and `ledger.test.ts` (grace before landing; standing/notice/levy/lockdown at 50/49, 25/24 and lockdown hysteresis); no emoji in `src/ui/*.tsx`; `[browser]` at 1024, 768, 375 px: no horizontal scroll, controls >= 44 px, planet switch changes the palette, ledger strip height constant across stages (dev `?shield=<points>&lockdown=1` param or fixture), no layout shift on toasts, no console errors. Limit the noisy "Placed X" toast.
+- Progress: 2026-12-05: done. Tokens, layout, panels, icons, ledger strip, toast voices and contrast test in; contrast pairs all pass with the spec values (no token changes). Dev params `?shield=<points>&lockdown=1` (UI layer, never saved; also marks Mire as reached). Browser-checked at 1024, 768, 375: no horizontal scroll, controls >= 44 px, ledger 120 px (56 px below 768) across stages, no toast layout shift, no console errors.
 
 ### Step 18b-2: Canvas drawing language
 - Status: `todo`. Depends on: 18b-1.

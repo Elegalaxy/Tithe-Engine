@@ -52,7 +52,9 @@ export function placeAt(ctx: Ctx, at: Point): boolean {
   const { tool, dir } = ui.get()
   if (tool === null) return false
   const ok = report(ctx, store.dispatch({ type: 'place', planet: planetOf(ctx), kind: tool, x: at.x, y: at.y, dir }))
-  if (ok) ui.showToast(`Placed ${kindName(ctx, tool)}`, 'info')
+  // Belts are laid in runs (the canvas is the feedback) and repeats of one message are noise.
+  const text = `Placed ${kindName(ctx, tool)}`
+  if (ok && tool !== 'belt' && ui.get().toast?.text !== text) ui.showToast(text, 'info')
   return ok
 }
 
@@ -104,9 +106,8 @@ export function endDrag(ctx: Ctx): boolean {
   }
   const n = plan.place.length
   const label = n === 1 ? 'Place Belt' : `Place Belt ×${n}`
-  const ok = report(ctx, store.dispatchGroup(plan.place, label))
-  if (ok) ui.showToast(n === 1 ? 'Placed Belt' : `Placed ${n} belts`, 'info')
-  return ok
+  // No success toast for belts laid by drag: the belts appearing is the feedback.
+  return report(ctx, store.dispatchGroup(plan.place, label))
 }
 
 /** The building R / X act on: the selection, else the one under the cursor. */

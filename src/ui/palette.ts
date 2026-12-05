@@ -3,6 +3,7 @@
 // list keeps working as the sim's building set grows.
 
 import type { BuildingKind, Defs } from '../sim/types.ts'
+import type { IconName } from './art/shapes.ts'
 
 export const PALETTE_ORDER: readonly BuildingKind[] = [
   'belt',
@@ -19,14 +20,14 @@ export function paletteKinds(defs: Defs): BuildingKind[] {
   return PALETTE_ORDER.filter((k) => defs.buildings[k] !== undefined)
 }
 
-/** Short glyph per kind for palette buttons (matches the canvas glyphs). */
-export const KIND_GLYPH: Record<string, string> = {
-  belt: '➡️',
-  splitter: '⑂',
-  merger: '⑃',
-  filter: '▽',
-  intake: '⤓',
-  dispenser: '⤒',
-  altar: '⛩️',
-  harness: '⚙️',
+/** Icon per kind for palette buttons (same shapes the canvas draws in Step 18b-2). */
+export const KIND_ICON: Record<string, IconName> = {
+  belt: 'belt',
+  splitter: 'splitter',
+  merger: 'merger',
+  filter: 'filter',
+  intake: 'intake',
+  dispenser: 'dispenser',
+  altar: 'altar',
+  harness: 'harness',
 }

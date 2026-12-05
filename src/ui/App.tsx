@@ -9,7 +9,8 @@ import { interpretKey, spaceAction } from './hotkeys.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
-import { createStore, newGameState, useSnapshot } from './store.ts'
+import ShieldLedger from './ShieldLedger.tsx'
+import { applyDevShield, createStore, newGameState, useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
 import TopBar from './TopBar.tsx'
 import { createUiStore, useUi } from './uiState.ts'
@@ -22,13 +23,15 @@ function isGrid(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.classList.contains('grid-canvas')
 }
 
-/** Dev loader: `?layout=<name>` builds that layout on a fresh game (never saved). */
+/** Dev loaders (never saved): `?layout=<name>` builds that layout on a fresh game; `?shield=<points>&lockdown=1` forces the ledger stage. */
 function layoutFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('layout')
 }
 
 export default function App() {
-  const [store] = useState(() => createStore(DEFS, newGameState(DEFS, layoutFromUrl())))
+  const [store] = useState(() =>
+    createStore(DEFS, applyDevShield(newGameState(DEFS, layoutFromUrl()), window.location.search)),
+  )
   const [uiStore] = useState(() => createUiStore())
   const snap = useSnapshot(store)
   const ui = useUi(uiStore)
@@ -73,12 +76,14 @@ export default function App() {
 
   const ctx: Ctx = { store, ui: uiStore }
   return (
-    <main className="app">
-      <TopBar store={store} snap={snap} planet={active} />
-      <PlanetTabs snap={snap} active={active} ui={uiStore} />
+    <main className="app" data-planet={active}>
+      <TopBar store={store} snap={snap} planet={active}>
+        <PlanetTabs snap={snap} active={active} ui={uiStore} />
+      </TopBar>
       <div className="workspace">
-        <GridCanvas store={store} ui={uiStore} />
+        <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         <aside className="side">
+          <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
           <Inspector ctx={ctx} snap={snap} selectedId={ui.selectedId} planet={active} />
           <BuildPalette ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>

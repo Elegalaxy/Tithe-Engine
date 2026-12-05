@@ -18,7 +18,7 @@ import { createItemMotion } from './itemMotion.ts'
 import type { ItemMotion } from './itemMotion.ts'
 import type { PlanetId } from '../../sim/types.ts'
 
-export default function GridCanvas({ store, ui }: { store: GameStore; ui: UiStore }) {
+export default function GridCanvas({ store, ui, className }: { store: GameStore; ui: UiStore; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -127,7 +127,7 @@ export default function GridCanvas({ store, ui }: { store: GameStore; ui: UiStor
   }
 
   return (
-    <div className="grid-wrap" ref={wrapRef}>
+    <div className={className === undefined ? 'grid-wrap' : `grid-wrap ${className}`} ref={wrapRef}>
       <canvas
         ref={canvasRef}
         className="grid-canvas"

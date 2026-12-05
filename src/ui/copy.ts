@@ -1,0 +1,54 @@
+// Copy builders (UI_DESIGN section 5). Game voice: warm, plain, second person, no exclamation
+// marks. Assessors' voice (ledger toasts): formal, impersonal, passive, no "you", no
+// contractions. Step 20 wires these to sim events; here they are pure string builders.
+
+const ORDINAL = ['first', 'second', 'third', 'fourth'] as const
+const NUMBER_WORD = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const
+
+function ordinal(tier: number): string {
+  return ORDINAL[tier - 1] ?? `tier ${tier}`
+}
+
+function numberWord(n: number): string {
+  return NUMBER_WORD[n] ?? String(n)
+}
+
+/** Game: a seal was accepted at the altar. */
+export function sealOffered(offered: number, needed: number, tier = 1): string {
+  return `Seal offered. ${offered} of ${needed} toward the ${ordinal(tier)} tithe.`
+}
+
+/** Ledger: first warning (shield reached the notice threshold). */
+export function noticeOfArrears(planetName: string, points: number): string {
+  return `NOTICE OF ARREARS. The shield over ${planetName} stands at ${points}. Remittance is expected.`
+}
+
+/** Ledger: final warning before the levy line. */
+export function finalNotice(planetName: string, points: number): string {
+  return `FINAL NOTICE. At ${points}, a levy will be taken from the stores of ${planetName}.`
+}
+
+/** Ledger: the Cut. `nextIn` is a m:ss clock string. */
+export function levyTaken(qty: number, itemName: string, planetName: string, nextIn: string): string {
+  return `LEVY TAKEN. ${qty} ${itemName.toLowerCase()} removed from the stores of ${planetName}. Next levy in ${nextIn}.`
+}
+
+/** Ledger: lockdown begins. */
+export function lockdownOn(endsAtPoints: number): string {
+  return `LOCKDOWN. Shield exhausted. All output of the holding is halved until the account reaches ${endsAtPoints}.`
+}
+
+/** Ledger: lockdown ends. */
+export function lockdownLifted(points: number): string {
+  return `LOCKDOWN LIFTED. Account at ${points}. Output restored.`
+}
+
+/** Ledger: a tribute tier is complete. */
+export function tierComplete(tier: number, sealsRemitted: number, harnessTier: number, penSlots: number): string {
+  return `${ordinal(tier).toUpperCase()} TITHE RECEIVED IN FULL. ${sealsRemitted} seals remitted. Harness tier ${harnessTier} is permitted. ${numberWord(penSlots)} pen slots granted per world.`
+}
+
+/** Game: the ship reached a planet. */
+export function shipLanded(planetName: string): string {
+  return `The ship has reached ${planetName}. Spore beds are open for harnesses.`
+}

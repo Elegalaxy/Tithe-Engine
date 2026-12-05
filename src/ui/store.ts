@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react'
 import { LAYOUTS, LAYOUT_SETUP } from '../content/layouts.ts'
 import { applyCommand } from '../sim/commands.ts'
+import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import { applyLayout } from '../sim/layout.ts'
 import { runTicks } from '../sim/tick.ts'
@@ -197,4 +198,22 @@ export function newGameState(defs: Defs, layout: string | null, seed = 'tithe-en
 
 export function useSnapshot(store: GameStore): Snapshot {
   return useSyncExternalStore(store.subscribe, store.getSnapshot)
+}
+
+/**
+ * Dev loader: `?shield=<points>&lockdown=1` forces the shield (and marks Mire as reached, so
+ * the ledger leaves its grace stage) to test the ledger stages. UI layer only; never saved.
+ * Without a valid `shield` value the state is returned unchanged.
+ */
+export function applyDevShield(state: GameState, search: string): GameState {
+  const params = new URLSearchParams(search)
+  const raw = params.get('shield')
+  if (raw === null) return state
+  const points = Number(raw)
+  if (!Number.isFinite(points) || points < 0) return state
+  return {
+    ...state,
+    shield: { ...state.shield, units: Math.round(points * SHIELD_UNITS_PER_POINT), lockdown: params.get('lockdown') === '1' },
+    flags: { ...state.flags, landedOnMire: true },
+  }
 }

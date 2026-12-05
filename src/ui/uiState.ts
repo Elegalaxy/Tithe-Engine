@@ -10,7 +10,8 @@ import type { BuildingKind, Dir, PlanetId } from '../sim/types.ts'
 
 /** A building kind to place, or null (select mode). */
 export type Tool = BuildingKind | null
-export type Toast = { id: number; text: string; tone: 'bad' | 'info' }
+/** Game voice is the warm default; ledger voice is the Assessors' notice (shown longer). */
+export type Toast = { id: number; text: string; tone: 'bad' | 'info' | 'good'; voice: 'game' | 'ledger' }
 
 export type UiState = {
   activePlanet: PlanetId
@@ -26,6 +27,7 @@ export type UiState = {
 }
 
 export const TOAST_MS = 3200
+export const LEDGER_TOAST_MS = 6000
 
 export type UiStore = {
   get(): UiState
@@ -34,7 +36,7 @@ export type UiStore = {
   setCursor(cursor: Point | null, fromKeys: boolean): void
   /** Switch planet; selection, drag and cursor belong to a grid, so they are cleared. */
   setPlanet(planet: PlanetId): void
-  showToast(text: string, tone?: Toast['tone']): void
+  showToast(text: string, tone?: Toast['tone'], voice?: Toast['voice']): void
   dismissToast(): void
 }
 
@@ -79,13 +81,13 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
       if (planet === state.activePlanet) return
       commit({ ...state, activePlanet: planet, selectedId: null, drag: null, cursor: null, cursorFromKeys: false })
     },
-    showToast(text, tone = 'bad') {
+    showToast(text, tone = 'bad', voice = 'game') {
       toastId += 1
       const id = toastId
-      commit({ ...state, toast: { id, text, tone } })
+      commit({ ...state, toast: { id, text, tone, voice } })
       setTimer(() => {
         if (state.toast?.id === id) store.dismissToast()
-      }, TOAST_MS)
+      }, voice === 'ledger' ? LEDGER_TOAST_MS : TOAST_MS)
     },
     dismissToast() {
       if (state.toast !== null) commit({ ...state, toast: null })
