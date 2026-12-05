@@ -2,11 +2,12 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure, rig, unrig, topUp. Costs are paid from the planet's stock and
+// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
+import { essenceOf } from './creatures.ts'
 import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
 import type {
@@ -291,6 +292,45 @@ function topUp(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'topU
   return { state: next, result: { ok: true } }
 }
 
+/** buySlots: +slotBuyAmount slots for the next cost in slotBuyCosts, paid from the planet's stock. */
+function buySlots(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'buySlots' }>): ApplyOutcome {
+  if (!isPlanetId(cmd.planet)) return reject(state, cmd, 'invalid command')
+  const planet = state.planets[cmd.planet]
+  if (!planet.unlocked) return reject(state, cmd, 'planet locked')
+  const pen = defs.tuning.pen
+  if (planet.slotBuys >= pen.slotBuyCosts.length) return reject(state, cmd, 'no more slots to buy')
+  const cost = pen.slotBuyCosts[planet.slotBuys]
+  if ((planet.stock.ingot ?? 0) < cost) return reject(state, cmd, `need ${cost} ingot`)
+  const next = structuredClone(state)
+  const p = next.planets[cmd.planet]
+  p.stock.ingot = (p.stock.ingot ?? 0) - cost
+  p.slots += pen.slotBuyAmount
+  p.slotBuys += 1
+  next.events.push({ type: 'slotsBought', tick: next.tick, planet: cmd.planet, slots: p.slots })
+  return { state: next, result: { ok: true } }
+}
+
+/** retire: a penned creature is removed and its essenceOf value is added to the global essence. */
+function retire(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'retire' }>): ApplyOutcome {
+  const creature = Number.isInteger(cmd.creatureId) ? state.creatures.find((c) => c.id === cmd.creatureId) : undefined
+  if (creature === undefined) return reject(state, cmd, 'no such creature')
+  if (creature.rig !== null) return reject(state, cmd, 'creature is rigged')
+  const next = structuredClone(state)
+  const idx = next.creatures.findIndex((c) => c.id === cmd.creatureId)
+  const essence = essenceOf(creature, defs)
+  next.creatures.splice(idx, 1)
+  next.essence += essence
+  next.events.push({
+    type: 'retired',
+    tick: next.tick,
+    planet: creature.planet,
+    creatureId: creature.id,
+    species: creature.species,
+    essence,
+  })
+  return { state: next, result: { ok: true } }
+}
+
 export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyOutcome {
   if (typeof cmd !== 'object' || cmd === null) return reject(state, cmd, 'invalid command')
   switch (cmd.type) {
@@ -308,6 +348,10 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return unrig(state, cmd)
     case 'topUp':
       return topUp(state, defs, cmd)
+    case 'buySlots':
+      return buySlots(state, defs, cmd)
+    case 'retire':
+      return retire(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }

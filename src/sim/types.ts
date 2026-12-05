@@ -290,6 +290,8 @@ export type ShipState = {
 
 export type SimEvent =
   | { type: 'commandRejected'; tick: number; command: string; reason: string }
+  | { type: 'slotsBought'; tick: number; planet: PlanetId; slots: number }
+  | { type: 'retired'; tick: number; planet: PlanetId; creatureId: number; species: SpeciesId; essence: number }
   | { type: 'intake'; tick: number; planet: PlanetId; item: ItemId }
   | { type: 'dispensed'; tick: number; planet: PlanetId; item: ItemId }
   | { type: 'offered'; tick: number; item: ItemId }

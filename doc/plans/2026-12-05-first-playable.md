@@ -115,10 +115,11 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Progress: 2026-12-05 done. Processor logic in `src/sim/harness.ts` (+ configure/rig rules in `commands.ts`, `recipe` in LayoutCreature), layouts `ingotLine` and `fuelLine`; diet is now accepted only when a whole item fits (GAME_DESIGN 8.2). Typecheck, test, lint, build pass.
 
 ### Step 9: Pen, slots, trough, pen drops, retire, essence
-- Status: `todo`. Depends on: 8.
+- Status: `done`. Depends on: 8.
 - Files: `src/sim/pen.ts`, `pen.test.ts`, `commands.ts`, `tick.ts`.
 - Population (penned + rigged + eggs) <= slots per planet. `buySlots` +2 for 10, 20, 40 ingots. Trough refills to 10 from stock; each penned creature with feed <= max - 30000 eats 1. Pen drops every 200 ticks for penned harvesters regardless of hunger (D11). `retire` (penned only) adds `essenceOf` to global essence.
 - Acceptance: slot cap; trough feeds only penned creatures; soft-lock test (0 coal, dormant penned mole, empty trough: coal > 0 after 200 ticks, then trough revives it); retiring a 2/2/6 creature gives 9.
+- Progress: 2026-12-05 - done. `pen.ts` (populationOf, freeSlots, troughItem, stepTrough, stepPenDrops), `buySlots` and `retire` commands, tick hooks, events `slotsBought` and `retired`. Trough stays a per-planet number (one diet item per planet). Trough refills only while a penned creature lives on the planet.
 
 ### Step 10: Bait traps and catching
 - Status: `todo`. Depends on: 9.
