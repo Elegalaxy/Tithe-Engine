@@ -42,3 +42,187 @@ body {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- Top bar, speed control, planet tabs, grid (plan Step 17) ---- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.stat dt {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.stat dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.clock {
+  display: inline-block;
+  min-width: 5ch;
+}
+
+.stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.875rem;
+}
+
+.stock-name {
+  color: var(--text-muted);
+}
+
+.stock-qty {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.segmented {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--text-faint);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+
+.seg-btn {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--text-faint);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.seg-btn:first-child {
+  border-left: 0;
+}
+
+.seg-btn:hover:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.seg-btn:active:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.seg-btn[aria-pressed='true'] {
+  background: var(--info);
+  color: var(--surface);
+  font-weight: 700;
+  cursor: default;
+}
+
+.seg-btn:focus-visible {
+  outline-offset: -4px;
+}
+
+.planet-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.planet-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid var(--text-faint);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.planet-tab-name {
+  font-weight: 600;
+}
+
+.planet-tab-note {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.planet-tab:hover:not([aria-selected='true']):not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--text) 10%, var(--surface-raised));
+}
+
+.planet-tab:active:not([aria-selected='true']):not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--text) 18%, var(--surface-raised));
+}
+
+.planet-tab[aria-selected='true'] {
+  border-color: var(--info);
+  box-shadow: inset 0 -3px 0 var(--info);
+  cursor: default;
+}
+
+.planet-tab[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.grid-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+}
+
+.grid-canvas {
+  touch-action: none;
+  margin: auto;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--text-faint);
+}
+
+@media (max-width: 600px) {
+  .app {
+    padding: 8px 8px 12px;
+    gap: 8px;
+  }
+
+  .segmented {
+    margin-left: 0;
+  }
+}

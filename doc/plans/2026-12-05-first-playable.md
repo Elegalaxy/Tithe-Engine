@@ -154,7 +154,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 - Acceptance: save/load keeps `stateHash` incl. mid-trip ship, eggs, lockdown; saved-then-loaded run equals unsaved run; 10+ rejection cases, none throw.
 
 ### Step 17: Store, loop, canvas renderer, planet tabs
-- Status: `todo`. Depends on: 5 (UI track, parallel with 6-15).
+- Status: `done`. Progress 2026-12-05: store, loop, uiState, TopBar, PlanetTabs, GridCanvas, draw, itemMotion, format and tests added; `?layout=routingDemo` shows moving items, pause freezes them, no console errors at 1024 and 375 px; typecheck, test, lint, build pass. Depends on: 5 (UI track, parallel with 6-15).
 - Files: `src/ui/{store,loop,uiState,TopBar,PlanetTabs,App}.ts(x)`, `src/ui/canvas/{GridCanvas,draw,itemMotion}.ts(x)`, tests, `styles.css`. Copy KL store (useSyncExternalStore, notify throttled to 5/s), loop, GridCanvas, itemMotion, draw base. Active planet drawn with deposits, harness facing arrows, depot tiles; `default:` branches for unknown building kinds; pause/1x/2x/4x, Space pauses; `?layout=<name>` dev loader.
 - Verify `[browser]`: `?layout=routingDemo` shows moving items; pause freezes them.
 
