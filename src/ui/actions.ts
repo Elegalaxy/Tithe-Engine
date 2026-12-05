@@ -5,7 +5,7 @@
 
 import { buildingAt, inBounds } from '../sim/grid.ts'
 import type { Point } from '../sim/grid.ts'
-import type { BuildingKind, CommandResult, Dir, PlanetId } from '../sim/types.ts'
+import type { BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
 import { planBeltDrag, stepTile } from './canvas/input.ts'
 import type { HotkeyAction } from './hotkeys.ts'
@@ -44,7 +44,8 @@ export function selectTool(ctx: Ctx, tool: BuildingKind | null): void {
       return
     }
   }
-  ui.set({ tool, drag: null, selectedId: null })
+  // A tool is picked from the Build tab (or its hotkey): show that tab so the palette is visible.
+  ui.set({ tool, drag: null, selectedId: null, ...(tool === null ? {} : { sideTab: 'build' as const }) })
 }
 
 export function placeAt(ctx: Ctx, at: Point): boolean {
@@ -236,4 +237,59 @@ export function handleHotkey(ctx: Ctx, action: HotkeyAction, onGrid: boolean): b
     default:
       return false
   }
+}
+
+// ---------------------------------------------------------------- creatures, pen, traps (Step 19)
+
+/** Dispatch a creature or pen command; toast the sim's reason on a reject, or `done` on success. */
+function creatureCommand(ctx: Ctx, cmd: Command, done: string | null): boolean {
+  const ok = report(ctx, ctx.store.dispatch(cmd))
+  if (ok && done !== null) ctx.ui.showToast(done, 'good')
+  return ok
+}
+
+function creatureName(ctx: Ctx, id: number): string {
+  const c = ctx.store.getState().creatures.find((o) => o.id === id)
+  return c === undefined ? 'Creature' : (ctx.store.defs.species[c.species]?.name ?? c.species)
+}
+
+export function buySlotsAction(ctx: Ctx): boolean {
+  return creatureCommand(ctx, { type: 'buySlots', planet: planetOf(ctx) }, 'Pen slots bought')
+}
+
+export function buyTrapAction(ctx: Ctx): boolean {
+  return creatureCommand(ctx, { type: 'buyTrap', planet: planetOf(ctx) }, 'Trap bought')
+}
+
+export function setBaitAction(ctx: Ctx, trap: number, bait: ItemId | null): boolean {
+  return creatureCommand(ctx, { type: 'setTrapBait', planet: planetOf(ctx), trap, bait }, null)
+}
+
+export function breedAction(ctx: Ctx, a: number, b: number): boolean {
+  return creatureCommand(ctx, { type: 'breed', a, b }, `Egg laid by ${creatureName(ctx, a)} #${a} and #${b}`)
+}
+
+export function rigAction(ctx: Ctx, creatureId: number, at: Point): boolean {
+  const name = creatureName(ctx, creatureId)
+  return creatureCommand(ctx, { type: 'rig', creatureId, x: at.x, y: at.y }, `${name} #${creatureId} rigged`)
+}
+
+export function unrigAction(ctx: Ctx, creatureId: number): boolean {
+  return creatureCommand(ctx, { type: 'unrig', creatureId }, `${creatureName(ctx, creatureId)} #${creatureId} back in the pen`)
+}
+
+export function topUpAction(ctx: Ctx, creatureId: number): boolean {
+  return creatureCommand(ctx, { type: 'topUp', creatureId }, `${creatureName(ctx, creatureId)} #${creatureId} fed`)
+}
+
+export function retireAction(ctx: Ctx, creatureId: number): boolean {
+  const name = creatureName(ctx, creatureId)
+  const before = ctx.store.getState().essence
+  const ok = report(ctx, ctx.store.dispatch({ type: 'retire', creatureId }))
+  if (ok) ctx.ui.showToast(`${name} #${creatureId} retired: +${ctx.store.getState().essence - before} essence`, 'good')
+  return ok
+}
+
+export function setRecipeAction(ctx: Ctx, at: Point, recipe: RecipeId | null): boolean {
+  return creatureCommand(ctx, { type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, recipe }, null)
 }

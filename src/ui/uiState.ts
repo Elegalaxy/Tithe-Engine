@@ -13,6 +13,9 @@ export type Tool = BuildingKind | null
 /** Game voice is the warm default; ledger voice is the Assessors' notice (shown longer). */
 export type Toast = { id: number; text: string; tone: 'bad' | 'info' | 'good'; voice: 'game' | 'ledger' }
 
+/** Side panel tab (Step 19: Build and Pen; Ship and Stock follow in Step 20). */
+export type SideTab = 'build' | 'pen'
+
 export type UiState = {
   activePlanet: PlanetId
   tool: Tool
@@ -23,6 +26,7 @@ export type UiState = {
   cursorFromKeys: boolean
   drag: { from: Point } | null
   selectedId: number | null
+  sideTab: SideTab
   toast: Toast | null
 }
 
@@ -51,6 +55,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     cursorFromKeys: false,
     drag: null,
     selectedId: null,
+    sideTab: 'build',
     toast: null,
   }
   let toastId = 0

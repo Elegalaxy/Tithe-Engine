@@ -1,8 +1,8 @@
 // Inspector (plan Step 18): details of the selected building as key-value rows (kind, position,
 // facing, status as icon plus word, held items, why-row) plus config controls that send
 // `configure` commands, and Rotate / Remove buttons. Reads the throttled snapshot, so the
-// numbers refresh about 5 times a second. The harness part is a stub: creature details,
-// recipe select and top-up arrive in Step 19.
+// numbers refresh about 5 times a second. A harness adds the creature card, recipe select, buffers,
+// Top up and Unrig (`HarnessControls`, Step 19).
 
 import type { ReactNode } from 'react'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
@@ -13,6 +13,7 @@ import { itemIconName } from './art/shapes.ts'
 import type { IconName } from './art/shapes.ts'
 import { costText } from './canvas/input.ts'
 import { DIR_ARROW, dirName } from './format.ts'
+import HarnessControls from './HarnessControls.tsx'
 import Icon from './Icon.tsx'
 import { KIND_ICON } from './palette.ts'
 import type { Snapshot } from './store.ts'
@@ -146,7 +147,6 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
         <Row k="Holding">
           <Held defs={defs} items={heldItems(b)} />
         </Row>
-        {b.kind === 'harness' && <Row k="Creature">{b.creatureId === null ? 'None rigged' : `#${b.creatureId}`}</Row>}
       </dl>
       {why !== null && (
         <p className="why">
@@ -166,7 +166,7 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
       {b.kind === 'dispenser' && (
         <ItemSelect label="Dispenses" value={b.item} noneLabel="Nothing" defs={defs} onChange={(item) => configure({ item })} />
       )}
-      {b.kind === 'harness' && <p className="hint">Creature, recipe and feeding controls arrive with the pen panel.</p>}
+      {b.kind === 'harness' && <HarnessControls ctx={ctx} snap={snap} b={b} planet={planet} />}
       <div className="tool-row">
         <button type="button" className="btn tool-btn" onClick={() => rotateBuilding(ctx)}>
           <span className="btn-main">

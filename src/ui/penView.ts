@@ -1,0 +1,246 @@
+// Pure view helpers for the creature UI (plan Step 19): hunger and feed meter, pen slots and
+// trough, trap rows, eggs, breeding and rigging reasons, retire essence. No React, no DOM.
+// Reasons mirror the sim's own checks (commands.ts) so a button can be disabled with its reason
+// visible; whatever slips through is still shown from the command result (`result.reason`).
+
+import { FEED_UNITS_PER_ITEM, TICKS_PER_SECOND } from '../sim/constants.ts'
+import { essenceOf, hungerState } from '../sim/creatures.ts'
+import type { HungerState } from '../sim/creatures.ts'
+import { depositAt } from '../sim/grid.ts'
+import { freeSlots, populationOf, troughItem } from '../sim/pen.ts'
+import { baitSpecies, trapStatus } from '../sim/traps.ts'
+import type { TrapStatus } from '../sim/traps.ts'
+import type { Building, Creature, Defs, Egg, GameState, ItemId, PlanetId, Trap } from '../sim/types.ts'
+import { SHAPES } from './art/shapes.ts'
+import type { IconName } from './art/shapes.ts'
+import { FEED_SEGMENTS, feedSegments } from './canvas/visual.ts'
+
+/** The sim pays slot purchases in ingots (commands.ts buySlots). */
+const SLOT_ITEM: ItemId = 'ingot'
+
+type Tone = 'good' | 'warn' | 'muted'
+
+// ---------------------------------------------------------------- hunger
+
+export type HungerView = {
+  state: HungerState
+  /** Lit meter segments, 0..FEED_SEGMENTS (any food at all lights one). */
+  segments: number
+  total: number
+  word: 'Well-fed' | 'Hungry' | 'Dormant'
+  icon: IconName
+  tone: Tone
+}
+
+export function hungerView(feed: number, defs: Defs): HungerView {
+  const state = hungerState(feed, defs)
+  const segments = feedSegments(feed, defs)
+  switch (state) {
+    case 'wellFed':
+      return { state, segments, total: FEED_SEGMENTS, word: 'Well-fed', icon: 'wellFed', tone: 'good' }
+    case 'hungry':
+      return { state, segments, total: FEED_SEGMENTS, word: 'Hungry', icon: 'hungry', tone: 'warn' }
+    case 'dormant':
+      return { state, segments, total: FEED_SEGMENTS, word: 'Dormant', icon: 'dormant', tone: 'warn' }
+  }
+}
+
+/** Whole diet items the creature would take to fill its meter (ceil of the gap), 0 when full. */
+export function topUpItems(feed: number, defs: Defs): number {
+  const gap = defs.tuning.hunger.feedMaxUnits - feed
+  return gap <= 0 ? 0 : Math.ceil(gap / FEED_UNITS_PER_ITEM)
+}
+
+/** Why Top up is unavailable for this creature, or null. */
+export function topUpReason(state: GameState, defs: Defs, c: Creature): string | null {
+  if (c.feed >= defs.tuning.hunger.feedMaxUnits) return 'Meter is full'
+  const diet = defs.species[c.species]?.diet
+  if (diet === undefined) return 'Unknown species'
+  if ((state.planets[c.planet].stock[diet] ?? 0) <= 0) return `No ${itemName(defs, diet)} in stock`
+  return null
+}
+
+export function itemName(defs: Defs, id: ItemId): string {
+  return defs.items[id]?.name.toLowerCase() ?? id
+}
+
+/** Species glyph; unknown species fall back to the harness icon. */
+export function speciesIcon(id: string): IconName {
+  return id in SHAPES ? (id as IconName) : 'harness'
+}
+
+export function speciesName(defs: Defs, id: string): string {
+  return defs.species[id]?.name ?? id
+}
+
+/** Traits as pips: `value` of `max` lit, for the 1-10 trait rows. */
+export function pipRow(value: number, max: number): boolean[] {
+  return Array.from({ length: max }, (_, i) => i < value)
+}
+
+// ---------------------------------------------------------------- pen: slots and trough
+
+export type SlotsView = {
+  used: number
+  total: number
+  free: number
+  /** Next purchase, or null when every upgrade is bought. */
+  next: { amount: number; cost: number; item: ItemId } | null
+  /** Why Buy slots is unavailable, or null. */
+  reason: string | null
+}
+
+export function slotsView(state: GameState, defs: Defs, planet: PlanetId): SlotsView {
+  const p = state.planets[planet]
+  const pen = defs.tuning.pen
+  const used = populationOf(state, planet)
+  const base = { used, total: p.slots, free: freeSlots(state, planet) }
+  if (p.slotBuys >= pen.slotBuyCosts.length) return { ...base, next: null, reason: 'All slot upgrades bought' }
+  const cost = pen.slotBuyCosts[p.slotBuys]
+  const have = p.stock[SLOT_ITEM] ?? 0
+  const reason = have >= cost ? null : `Needs ${cost - have} more ${itemName(defs, SLOT_ITEM)}`
+  return { ...base, next: { amount: pen.slotBuyAmount, cost, item: SLOT_ITEM }, reason }
+}
+
+export type TroughView = { have: number; cap: number; item: ItemId | null }
+
+export function troughView(state: GameState, defs: Defs, planet: PlanetId): TroughView {
+  return { have: state.planets[planet].trough, cap: defs.tuning.pen.troughCap, item: troughItem(planet, defs) }
+}
+
+// ---------------------------------------------------------------- traps
+
+export type TrapView = {
+  index: number
+  status: TrapStatus
+  icon: IconName
+  tone: Tone
+  /** Short status word shown in the chip. */
+  word: string
+  /** One line explaining what the trap waits for (also the reason when stuck). */
+  note: string
+  /** 0..1 catch progress while armed or holding a catch. */
+  progress: number
+  /** Whole seconds until the catch, or null when not counting. */
+  secondsLeft: number | null
+  /** Species the current bait catches, if any. */
+  catches: string | null
+}
+
+export function trapView(state: GameState, defs: Defs, planet: PlanetId, trap: Trap, index: number): TrapView {
+  const status = trapStatus(state, defs, planet, trap)
+  const cfg = defs.tuning.trap
+  const catches = trap.bait === null ? null : baitSpecies(planet, trap.bait, defs)
+  const catchesName = catches === null ? null : speciesName(defs, catches)
+  const base = { index, status, catches: catchesName }
+  switch (status) {
+    case 'idle':
+      return { ...base, icon: 'empty', tone: 'muted', word: 'No bait', note: 'Pick a bait to start catching.', progress: 0, secondsLeft: null }
+    case 'waitingBait': {
+      const bait = trap.bait ?? ''
+      const missing = Math.max(0, cfg.baitCost - (state.planets[planet].stock[bait] ?? 0))
+      return {
+        ...base,
+        icon: 'clock',
+        tone: 'warn',
+        word: 'Needs bait',
+        note: missing > 0 ? `Needs ${missing} more ${itemName(defs, bait)} in stock.` : 'Baiting on the next tick.',
+        progress: 0,
+        secondsLeft: null,
+      }
+    }
+    case 'penFull':
+      return { ...base, icon: 'warning', tone: 'warn', word: 'Pen full', note: 'The catch is held until a slot is free.', progress: 1, secondsLeft: 0 }
+    case 'armed': {
+      const progress = Math.min(1, trap.progress / cfg.catchTicks)
+      const secondsLeft = Math.max(0, Math.ceil((cfg.catchTicks - trap.progress) / TICKS_PER_SECOND))
+      return { ...base, icon: 'trap', tone: 'good', word: 'Armed', note: 'Waiting for a catch.', progress, secondsLeft }
+    }
+  }
+}
+
+/** Why Buy trap is unavailable, or null. Costs are the planet-stock items in `extraTrapCost`. */
+export function buyTrapReason(state: GameState, defs: Defs, planet: PlanetId): string | null {
+  const stock = state.planets[planet].stock
+  for (const [item, qty] of Object.entries(defs.tuning.trap.extraTrapCost)) {
+    const have = stock[item] ?? 0
+    if (have < qty) return `Needs ${qty - have} more ${itemName(defs, item)}`
+  }
+  return null
+}
+
+// ---------------------------------------------------------------- eggs
+
+export type EggView = { id: number; species: string; progress: number; secondsLeft: number; traits: Egg['traits'] }
+
+export function eggView(state: GameState, defs: Defs, egg: Egg): EggView {
+  const total = defs.tuning.breeding.incubationTicks
+  const left = Math.max(0, egg.hatchTick - state.tick)
+  return {
+    id: egg.id,
+    species: speciesName(defs, egg.species),
+    progress: Math.max(0, Math.min(1, 1 - left / total)),
+    secondsLeft: Math.ceil(left / TICKS_PER_SECOND),
+    traits: egg.traits,
+  }
+}
+
+/** m:ss for a second count (countdowns). */
+export function secondsText(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// ---------------------------------------------------------------- creatures: lists, breed, rig, retire
+
+/** Penned creatures of a planet, in id order. */
+export function pennedOf(state: GameState, planet: PlanetId): Creature[] {
+  return state.creatures.filter((c) => c.planet === planet && c.rig === null)
+}
+
+/** Creatures of a planet (penned and rigged), in id order. */
+export function creaturesOf(state: GameState, planet: PlanetId): Creature[] {
+  return state.creatures.filter((c) => c.planet === planet)
+}
+
+/** Essence gained by retiring the creature (speed + yield + (11 - appetite)). */
+export function retireEssence(c: Creature, defs: Defs): number {
+  return essenceOf(c, defs)
+}
+
+/** Why parents `a` and `b` cannot breed right now, or null. Same checks and order as the sim. */
+export function breedReason(state: GameState, defs: Defs, a: Creature | undefined, b: Creature | undefined): string | null {
+  if (a === undefined || b === undefined) return 'Pick two creatures'
+  if (a.id === b.id) return 'Pick two different creatures'
+  if (a.species !== b.species) return 'Different species'
+  if (a.planet !== b.planet) return 'Different planets'
+  if (a.rig !== null || b.rig !== null) return 'Unrig the creature first'
+  const cost = defs.tuning.breeding.essenceCost
+  if (state.essence < cost) return `Needs ${cost - state.essence} more essence`
+  if (freeSlots(state, a.planet) === 0) return 'No free pen slot'
+  return null
+}
+
+/** Why `creature` cannot be rigged into `harness` (null harness = none picked), or null. */
+export function rigReason(state: GameState, defs: Defs, creature: Creature, harness: Building | undefined): string | null {
+  if (creature.rig !== null) return 'Already rigged'
+  if (harness === undefined || harness.kind !== 'harness') return 'Select an empty harness on the grid'
+  if (harness.creatureId !== null) return 'That harness is occupied'
+  const species = defs.species[creature.species]
+  if (species === undefined) return 'Unknown species'
+  const deposit = depositAt(state.planets[creature.planet], harness.x, harness.y)
+  if (species.role === 'processor') return deposit === null ? null : 'Processors cannot work a deposit'
+  if (deposit === null) return 'A harvester needs a deposit'
+  if (!species.penDrops.includes(deposit)) return `${species.name} cannot work ${itemName(defs, deposit)}`
+  return null
+}
+
+/** Penned creatures that could go into this empty harness, with no reason (the Inspector list). */
+export function rigCandidates(state: GameState, defs: Defs, planet: PlanetId, harness: Building): Creature[] {
+  return pennedOf(state, planet).filter((c) => rigReason(state, defs, c, harness) === null)
+}
+
+/** The recipe ids a rigged creature's harness can be set to (empty for a harvester). */
+export function recipeChoices(defs: Defs, creature: Creature): string[] {
+  return defs.species[creature.species]?.recipes ?? []
+}

@@ -24,6 +24,8 @@ function capitalize(text: string): string {
 export function reasonText(reason: string, defs: Defs): string {
   const afford = /^cannot afford: missing (\d+) (.+)$/.exec(reason)
   if (afford !== null) return `Needs ${afford[1]} more ${itemName(defs, afford[2])}`
+  const need = /^need (\d+) (.+)$/.exec(reason)
+  if (need !== null) return `Needs ${need[1]} ${itemName(defs, need[2])}`
   const only = /^(\w+) only on (.+)$/.exec(reason)
   if (only !== null) {
     const names = only[2].split(', ').map((p) => planetName(defs, p))
@@ -42,6 +44,22 @@ export function reasonText(reason: string, defs: Defs): string {
       return 'Nothing there'
     case 'invalid command':
       return 'Invalid action'
+    case 'no free slot':
+      return 'No free pen slot'
+    case 'no more slots to buy':
+      return 'All slot upgrades bought'
+    case 'creature is rigged':
+      return 'Unrig the creature first'
+    case 'meter full':
+      return 'Meter is full'
+    case 'harness occupied':
+      return 'That harness is occupied'
+    case 'harvester needs a deposit':
+      return 'A harvester needs a deposit'
+    case 'processor cannot work a deposit':
+      return 'Processors cannot work a deposit'
+    case 'species cannot run that recipe':
+      return 'This creature cannot run that recipe'
     default:
       return capitalize(reason)
   }

@@ -1,0 +1,195 @@
+// Pen panel (plan Step 19): slots `used / total` with Buy slots, trough `have / cap`, essence, the
+// trap rows with Buy trap, the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
+// the Breed picker and the eggs with countdowns. Rig from here uses the empty harness currently
+// selected on the grid; the harness Inspector offers the same from the other side.
+
+import type { Building, Creature, PlanetId } from '../sim/types.ts'
+import { buySlotsAction, buyTrapAction, retireAction, rigAction, topUpAction, unrigAction } from './actions.ts'
+import type { Ctx } from './actions.ts'
+import { itemIconName } from './art/shapes.ts'
+import ActionButton from './ActionButton.tsx'
+import BreedPicker from './BreedPicker.tsx'
+import CreatureCard from './CreatureCard.tsx'
+import Icon from './Icon.tsx'
+import { buyTrapReason, creaturesOf, eggView, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
+import RetireButton from './RetireButton.tsx'
+import type { Snapshot } from './store.ts'
+import TrapRow from './TrapRow.tsx'
+
+function PenCreature({ ctx, snap, c, harness }: { ctx: Ctx; snap: Snapshot; c: Creature; harness: Building | undefined }) {
+  const { defs } = ctx.store
+  const rigged = c.rig !== null
+  const rigWhy = rigReason(snap.state, defs, c, harness)
+  const feedWhy = topUpReason(snap.state, defs, c)
+  const diet = defs.species[c.species]?.diet ?? ''
+  const rigPlace = rigged ? snap.state.planets[c.planet].buildings.find((b) => b.id === c.rig) : undefined
+  return (
+    <li className="pen-item">
+      <CreatureCard defs={defs} creature={c}>
+        <p className="creature-where">
+          <Icon name={rigged ? 'rig' : 'empty'} size={14} />
+          {rigged ? (
+            <>
+              Rigged at <span className="num">{rigPlace === undefined ? '?' : `${rigPlace.x}, ${rigPlace.y}`}</span>
+            </>
+          ) : (
+            'In the pen'
+          )}
+        </p>
+        <div className="creature-btns">
+          {rigged ? (
+            <ActionButton ctx={ctx} icon="unrig" label="Unrig" reason={null} onAct={() => unrigAction(ctx, c.id)} />
+          ) : (
+            <ActionButton
+              ctx={ctx}
+              icon="rig"
+              label="Rig"
+              sub={rigWhy === null && harness !== undefined ? `Into ${harness.x}, ${harness.y}` : undefined}
+              reason={rigWhy}
+              onAct={() => harness !== undefined && rigAction(ctx, c.id, { x: harness.x, y: harness.y })}
+            />
+          )}
+          <ActionButton
+            ctx={ctx}
+            icon="topUp"
+            label="Top up"
+            sub={feedWhy === null ? `${topUpItems(c.feed, defs)} ${defs.items[diet]?.name.toLowerCase() ?? diet}` : undefined}
+            reason={feedWhy}
+            onAct={() => topUpAction(ctx, c.id)}
+          />
+          <RetireButton
+            essence={retireEssence(c, defs)}
+            reason={rigged ? 'Unrig the creature first' : null}
+            onConfirm={() => retireAction(ctx, c.id)}
+          />
+        </div>
+        {(rigWhy !== null && !rigged) || feedWhy !== null ? (
+          <p className="pal-reason">
+            <Icon name="warning" size={14} /> {[!rigged ? rigWhy : null, feedWhy].filter((x) => x !== null).join(' · ')}
+          </p>
+        ) : null}
+      </CreatureCard>
+    </li>
+  )
+}
+
+export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; selectedId: number | null }) {
+  const { defs } = ctx.store
+  const p = snap.state.planets[planet]
+  const slots = slotsView(snap.state, defs, planet)
+  const trough = troughView(snap.state, defs, planet)
+  const trapWhy = buyTrapReason(snap.state, defs, planet)
+  const trapCost = Object.entries(defs.tuning.trap.extraTrapCost)
+    .map(([item, qty]) => `${qty} ${defs.items[item]?.name.toLowerCase() ?? item}`)
+    .join(', ')
+  const creatures = creaturesOf(snap.state, planet)
+  const harness = selectedId === null ? undefined : p.buildings.find((b) => b.id === selectedId)
+  const eggs = p.eggs.map((e) => eggView(snap.state, defs, e))
+  return (
+    <>
+      <section className="panel" aria-label="Pen">
+        <h2 className="panel-title">Pen</h2>
+        <dl className="kv">
+          <div className="kv-row">
+            <dt>Slots used</dt>
+            <dd>
+              <span className="num">
+                {slots.used} / {slots.total}
+              </span>
+            </dd>
+          </div>
+          <div className="kv-row">
+            <dt>Trough</dt>
+            <dd>
+              {trough.item !== null && <Icon name={itemIconName(trough.item)} size={14} />}{' '}
+              <span className="num">
+                {trough.have} / {trough.cap}
+              </span>
+            </dd>
+          </div>
+          <div className="kv-row">
+            <dt>Essence</dt>
+            <dd>
+              <Icon name="essence" size={14} /> <span className="num">{snap.state.essence}</span>
+            </dd>
+          </div>
+        </dl>
+        <ActionButton
+          ctx={ctx}
+          icon="plus"
+          label={slots.next === null ? 'Buy slots' : `Buy ${slots.next.amount} slots`}
+          sub={slots.next === null ? undefined : `${slots.next.cost} ${defs.items[slots.next.item]?.name.toLowerCase() ?? slots.next.item}`}
+          reason={slots.reason}
+          onAct={() => buySlotsAction(ctx)}
+        />
+        <p className="pal-reason">
+          {slots.reason !== null && (
+            <>
+              <Icon name="warning" size={14} /> {slots.reason}
+            </>
+          )}
+        </p>
+      </section>
+
+      <section className="panel" aria-label="Traps">
+        <h2 className="panel-title">Traps</h2>
+        <ul className="trap-list">
+          {p.traps.map((t, i) => (
+            <TrapRow key={i} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} />
+          ))}
+        </ul>
+        {p.traps.length === 0 && <p className="empty-note">No traps yet. Buy one to start catching creatures.</p>}
+        <ActionButton ctx={ctx} icon="trap" label="Buy trap" sub={trapCost} reason={trapWhy} onAct={() => buyTrapAction(ctx)} />
+        <p className="pal-reason">
+          {trapWhy !== null && (
+            <>
+              <Icon name="warning" size={14} /> {trapWhy}
+            </>
+          )}
+        </p>
+      </section>
+
+      <section className="panel" aria-label="Creatures">
+        <h2 className="panel-title">
+          Creatures <span className="num panel-count">{creatures.length}</span>
+        </h2>
+        {creatures.length === 0 ? (
+          <p className="empty-note">No creatures yet. Set bait in a trap and wait for a catch.</p>
+        ) : (
+          <ul className="pen-list">
+            {creatures.map((c) => (
+              <PenCreature key={c.id} ctx={ctx} snap={snap} c={c} harness={harness} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <BreedPicker ctx={ctx} snap={snap} planet={planet} />
+
+      <section className="panel" aria-label="Eggs">
+        <h2 className="panel-title">
+          Eggs <span className="num panel-count">{eggs.length}</span>
+        </h2>
+        {eggs.length === 0 ? (
+          <p className="empty-note">No eggs. Breed two creatures to lay one.</p>
+        ) : (
+          <ul className="egg-list">
+            {eggs.map((e) => (
+              <li key={e.id} className="egg">
+                <div className="trap-head">
+                  <span className="trap-title">
+                    <Icon name="egg" size={18} /> {e.species} egg
+                  </span>
+                  <span className="num egg-time">{secondsText(e.secondsLeft)}</span>
+                </div>
+                <div className="progress" role="progressbar" aria-label={`${e.species} egg hatching`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(e.progress * 100)}>
+                  <span className="progress-fill" style={{ width: `${Math.round(e.progress * 100)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}

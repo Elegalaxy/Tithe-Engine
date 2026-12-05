@@ -183,9 +183,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 ### Step 19: Creature inspector, pen panel, traps, breeding UI
 - UI style: use UI_DESIGN (`.panel`, `.chip`, meter classes, species `<Icon>`s; Retire uses the two-step destructive confirm). The canvas hunger badge is done in 18b-2.
-- Status: `todo`. Depends on: 11 and 18.
+- Status: `done`. Depends on: 11 and 18.
 - Files: `PenPanel`, `CreatureCard`, `TrapRow`, `BreedPicker`, `Inspector`, `SidePanel`, `sideTabs`, `penView` + test, `canvas/draw.ts`. Creature card: species glyph, speed/yield/appetite as 1-10 pips with "Appetite (lower is better)", feed meter with state icon and word. Pen panel: slots `5/8`, buy slots, trough `7/10`, trap rows, creature list with Rig/Retire (confirm), Breed picker (cost 8, disabled reason), eggs with countdowns. Harness inspector: card, recipe select, buffer pips, Top up, Unrig. Canvas hunger badge on rigged creatures.
 - Verify `[browser]`: catch, rig a mole on a seam, coal reaches the intake.
+- Progress: 2026-12-06: done. Side tabs Build|Pen (`SidePanel`, `sideTab` in uiState), `PenPanel`, `TrapRow`, `BreedPicker`, `CreatureCard`, `RetireButton` (two-step confirm), `HarnessControls` in the Inspector, pure `penView.ts` + test; new sim reasons added to `reasonText`. The canvas hunger badge already existed (18b-2), so `draw.ts` is untouched. Browser-checked at 1200 and 375 px: baits, catches, retire, breed, rig, unrig. Not hand-checked: buying slots and traps with ingots, recipe select, Mire tab.
 
 ### Step 20: Stock, ship, shield and tribute UI, toasts
 - UI style: ShieldBar extends `ShieldLedger` (cut countdown, drain/min); event toasts via `copy.ts` with `voice: 'ledger'` for shield/cut/lockdown/tier; Stock/Ship panels use KV rows, `compact()`, progress meter.

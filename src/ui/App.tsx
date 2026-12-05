@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { DEFS } from '../content/index.ts'
 import { handleHotkey, confirmAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
-import BuildPalette from './BuildPalette.tsx'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { debugLog } from './debug.ts'
 import { interpretKey, spaceAction } from './hotkeys.ts'
@@ -10,6 +9,7 @@ import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
 import ShieldLedger from './ShieldLedger.tsx'
+import SidePanel from './SidePanel.tsx'
 import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState, useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
 import TopBar from './TopBar.tsx'
@@ -90,7 +90,7 @@ export default function App() {
         <aside className="side">
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
           <Inspector ctx={ctx} snap={snap} selectedId={ui.selectedId} planet={active} />
-          <BuildPalette ctx={ctx} snap={snap} ui={ui} planet={active} />
+          <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>
       </div>
       <Toast toast={ui.toast} />

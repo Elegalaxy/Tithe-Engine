@@ -1,0 +1,138 @@
+// Harness part of the Inspector (plan Step 19): the rigged creature's card, the recipe select for
+// species with a choice, buffer pips (inputs and output), Top up and Unrig. An empty harness lists
+// the penned creatures that can work it, each with a Rig button.
+
+import type { Building, PlanetId } from '../sim/types.ts'
+import { rigAction, setRecipeAction, topUpAction, unrigAction } from './actions.ts'
+import type { Ctx } from './actions.ts'
+import ActionButton from './ActionButton.tsx'
+import { itemIconName } from './art/shapes.ts'
+import CreatureCard from './CreatureCard.tsx'
+import Icon from './Icon.tsx'
+import { hungerView, pennedOf, pipRow, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
+import type { Snapshot } from './store.ts'
+
+type Harness = Extract<Building, { kind: 'harness' }>
+
+function BufferRow({ label, icon, have, max }: { label: string; icon: ReturnType<typeof itemIconName>; have: number; max: number }) {
+  return (
+    <div className="kv-row">
+      <dt>
+        <Icon name={icon} size={14} /> {label}
+      </dt>
+      <dd>
+        <span className="pips" aria-hidden="true">
+          {pipRow(Math.min(have, max), max).map((on, i) => (
+            <span key={i} className={on ? 'pip pip-wide is-on' : 'pip pip-wide'} />
+          ))}
+        </span>{' '}
+        <span className="num">
+          {have} / {max}
+        </span>
+      </dd>
+    </div>
+  )
+}
+
+export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; snap: Snapshot; b: Harness; planet: PlanetId }) {
+  const { defs } = ctx.store
+  const creature = b.creatureId === null ? undefined : snap.state.creatures.find((c) => c.id === b.creatureId)
+  const at = { x: b.x, y: b.y }
+  if (creature === undefined) {
+    const candidates = rigCandidates(snap.state, defs, planet, b)
+    const pennedCount = pennedOf(snap.state, planet).length
+    return (
+      <div className="harness-controls">
+        <h3 className="sub-title">Rig a creature</h3>
+        {candidates.length === 0 ? (
+          <p className="empty-note">
+            {pennedCount === 0
+              ? 'No creatures in the pen. Catch one with a trap (Pen tab).'
+              : 'No penned creature can work this tile. Harvesters need a deposit; processors need a plain tile.'}
+          </p>
+        ) : (
+          <ul className="rig-list">
+            {candidates.map((c) => {
+              const h = hungerView(c.feed, defs)
+              return (
+                <li key={c.id} className="rig-item">
+                  <span className="rig-name">
+                    <Icon name={speciesIcon(c.species)} size={18} />
+                    <span>
+                      {speciesName(defs, c.species)} <span className="creature-id num">#{c.id}</span>
+                      <span className="rig-traits num">
+                        S{c.speed} Y{c.yield} A{c.appetite} · {h.word}
+                      </span>
+                    </span>
+                  </span>
+                  <ActionButton ctx={ctx} icon="rig" label="Rig" reason={null} onAct={() => rigAction(ctx, c.id, at)} />
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    )
+  }
+  const species = defs.species[creature.species]
+  const recipes = recipeChoices(defs, creature)
+  const recipe = b.recipe === null ? undefined : defs.recipes[b.recipe]
+  const batches = defs.tuning.harness.inputBatches[b.tier - 1] ?? 1
+  const cap = defs.tuning.harness.harvesterOutputCap
+  const feedWhy = topUpReason(snap.state, defs, creature)
+  const diet = species?.diet ?? ''
+  return (
+    <div className="harness-controls">
+      <CreatureCard defs={defs} creature={creature}>
+        <div className="creature-btns">
+          <ActionButton
+            ctx={ctx}
+            icon="topUp"
+            label="Top up"
+            sub={feedWhy === null ? `${topUpItems(creature.feed, defs)} ${defs.items[diet]?.name.toLowerCase() ?? diet}` : undefined}
+            reason={feedWhy}
+            onAct={() => topUpAction(ctx, creature.id)}
+          />
+          <ActionButton ctx={ctx} icon="unrig" label="Unrig" sub="Back to the pen" reason={null} onAct={() => unrigAction(ctx, creature.id)} />
+        </div>
+        <p className="pal-reason">
+          {feedWhy !== null && (
+            <>
+              <Icon name="warning" size={14} /> {feedWhy}
+            </>
+          )}
+        </p>
+      </CreatureCard>
+      {recipes.length > 1 && (
+        <label className="field">
+          <span className="field-label">Recipe</span>
+          <select className="select" value={b.recipe ?? ''} onChange={(e) => setRecipeAction(ctx, at, e.target.value === '' ? null : e.target.value)}>
+            <option value="">No recipe</option>
+            {recipes.map((id) => (
+              <option key={id} value={id}>
+                {defs.recipes[id]?.name ?? id}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {recipes.length === 1 && (
+        <dl className="kv">
+          <div className="kv-row">
+            <dt>Recipe</dt>
+            <dd>{defs.recipes[recipes[0]]?.name ?? recipes[0]} (automatic)</dd>
+          </div>
+        </dl>
+      )}
+      {(recipe !== undefined || species?.role === 'harvester') && (
+        <dl className="kv" aria-label="Buffers">
+          {recipe !== undefined &&
+            Object.entries(recipe.inputs).map(([item, qty]) => (
+              <BufferRow key={item} label={`In: ${defs.items[item]?.name ?? item}`} icon={itemIconName(item)} have={b.input[item] ?? 0} max={qty * batches} />
+            ))}
+          <BufferRow label="Output" icon="belt" have={b.output.length} max={cap} />
+        </dl>
+      )}
+    </div>
+  )
+}
