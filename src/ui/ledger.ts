@@ -3,7 +3,8 @@
 // levy (below the cut line) and lockdown (`state.shield.lockdown`, which wins over the
 // points). Thresholds come from `defs.tuning.shield`; nothing is hard-coded here.
 
-import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
+import { SHIELD_UNITS_PER_POINT, TICKS_PER_SECOND } from '../sim/constants.ts'
+import { shieldDrainPerTick } from '../sim/shield.ts'
 import type { Defs, GameState } from '../sim/types.ts'
 
 export type LedgerStage = 'grace' | 'standing' | 'notice' | 'levy' | 'lockdown'
@@ -34,8 +35,27 @@ export function tributeProgress(state: GameState, defs: Defs): { offered: number
   return { offered: state.tribute.offered, needed: tier?.needed ?? 0 }
 }
 
-/** Stamp words per stage, in the Assessors' voice. */
-export function stampText(stage: LedgerStage, defs: Defs): string {
+/** Shield points lost per minute at the current tribute tier (0 during grace). */
+export function drainPerMinute(state: GameState, defs: Defs): number {
+  return (shieldDrainPerTick(state, defs) * TICKS_PER_SECOND * 60) / SHIELD_UNITS_PER_POINT
+}
+
+/** Ticks until the next cut while the shield is below the cut line (and the account is live), else null. */
+export function nextLevyTicks(state: GameState, defs: Defs): number | null {
+  const cfg = defs.tuning.shield
+  if (!cfg.enabled || !state.flags.landedOnMire) return null
+  if (shieldPoints(state) >= cfg.cutBelowPoints) return null
+  return Math.max(0, cfg.cutIntervalTicks - state.shield.cutTimer)
+}
+
+/** Drain as text: "-1/min", "-1.5/min", or "no drain" in grace. */
+export function drainText(perMinute: number): string {
+  if (perMinute <= 0) return 'no drain'
+  return `-${Math.round(perMinute * 10) / 10}/min`
+}
+
+/** Stamp words per stage, in the Assessors' voice. `nextLevy` (a clock text) is appended in the levy stage. */
+export function stampText(stage: LedgerStage, defs: Defs, nextLevy: string | null = null): string {
   switch (stage) {
     case 'grace':
       return 'GRACE - NO LEVY UNTIL MIRE IS REACHED'
@@ -44,7 +64,7 @@ export function stampText(stage: LedgerStage, defs: Defs): string {
     case 'notice':
       return 'NOTICE OF ARREARS'
     case 'levy':
-      return 'LEVY IN FORCE'
+      return nextLevy === null ? 'LEVY IN FORCE' : `LEVY IN FORCE - NEXT IN ${nextLevy}`
     case 'lockdown':
       return `LOCKDOWN - ALL OUTPUT HALVED UNTIL ${defs.tuning.shield.lockdownEndsAtPoints}`
   }

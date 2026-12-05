@@ -3,8 +3,9 @@
 // - React reads `getSnapshot()` through useSyncExternalStore. The snapshot object is only
 //   replaced when subscribers are notified, which is throttled to 5 times a second for
 //   tick updates; commands and speed changes publish immediately.
-// - `state.events` only holds the last tick's events after `advance(n)`; nothing here
-//   relies on event history.
+// - `state.events` only holds the last tick's events after `advance(n)`, so `advance` collects
+//   every tick's events through `runTicks`' callback and hands them to `subscribeEvents`
+//   listeners (event toasts), once per batch.
 
 import { useSyncExternalStore } from 'react'
 import { LAYOUTS, LAYOUT_SETUP } from '../content/layouts.ts'
@@ -13,7 +14,7 @@ import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import { applyLayout } from '../sim/layout.ts'
 import { runTicks } from '../sim/tick.ts'
-import type { Command, CommandResult, Defs, GameState, PlanetId } from '../sim/types.ts'
+import type { Command, CommandResult, Defs, GameState, PlanetId, SimEvent } from '../sim/types.ts'
 import { debugLog } from './debug.ts'
 import { applyGroup, EMPTY_HISTORY, inverseOf, isUndoable, labelFor, pushUndo, redoLast, undoLast } from './undo.ts'
 import type { History, StepOutcome } from './undo.ts'
@@ -33,6 +34,8 @@ export type GameStore = {
   /** Referentially stable between notifications (for useSyncExternalStore). */
   getSnapshot(): Snapshot
   subscribe(listener: () => void): () => void
+  /** Sim events of every tick run by `advance`, in order, once per batch (never for commands). */
+  subscribeEvents(listener: (events: SimEvent[]) => void): () => void
   /** One command. Build commands (place, remove, rotate, configure) become one undo entry. */
   dispatch(cmd: Command): CommandResult
   /** Several commands as ONE action and ONE undo entry; all-or-nothing. */
@@ -90,6 +93,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
   })
   let snapshot: Snapshot = { state, speed, undo: undoView() }
   const listeners = new Set<() => void>()
+  const eventListeners = new Set<(events: SimEvent[]) => void>()
   const publish = (): void => {
     snapshot = { state, speed, undo: undoView() }
     for (const l of [...listeners]) l()
@@ -107,6 +111,10 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+    subscribeEvents(listener) {
+      eventListeners.add(listener)
+      return () => eventListeners.delete(listener)
     },
     dispatch(cmd) {
       const inverse = isUndoable(cmd) ? inverseOf(state, cmd) : null
@@ -175,8 +183,10 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
     },
     advance(n) {
       if (n <= 0) return
-      state = runTicks(state, defs, n)
+      const batch: SimEvent[] = []
+      state = runTicks(state, defs, n, (events) => batch.push(...events))
       throttle.fire()
+      if (batch.length > 0) for (const l of [...eventListeners]) l(batch)
     },
   }
   return store

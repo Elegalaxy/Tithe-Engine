@@ -191,9 +191,10 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 ### Step 20: Stock, ship, shield and tribute UI, toasts
 - UI style: ShieldBar extends `ShieldLedger` (cut countdown, drain/min); event toasts via `copy.ts` with `voice: 'ledger'` for shield/cut/lockdown/tier; Stock/Ship panels use KV rows, `compact()`, progress meter.
-- Status: `todo`. Depends on: 13 and 19.
+- Status: `done`. Depends on: 13 and 19.
 - Files: `StockPanel`, `ShipPanel`, `ShieldBar`, `TopBar`, `toasts`, `format`, `shipView` + tests. Stock table with right-aligned numbers and net per minute from flow; ship panel (location, timer bar, cargo `23/40`, fuel needed vs available, Repair with cost and disabled reason, manifest steppers); shield bar 0-100 with markers at 50, 25, 10, drain per minute, grace badge, lockdown badge, tribute `12/25`; toasts from events (caught, hatched, cut with item and qty, shield warnings, landed, tier 1 complete); Mire tab locked until landing (D8).
 - Verify `[browser]` with `?layout=emberStarter`.
+- Progress: 2026-12-06: done. Side tabs Build|Pen|Ship|Stock; `ShipPanel` (repair cost and reason, timer bar, cargo, fuel, trips, manifest steppers with an Add item select and warnings), `StockPanel` (stock table, net per minute from `flow`, Assessors' account card), `ShieldLedger` shows drain per minute and the next-levy countdown, `EndOverlay` (tier-1 summary, Continue sends `dismissEnd`), `toasts.ts` (events to toasts, Assessors' voice for shield, cut, lockdown, tier), `store.subscribeEvents` (events of every tick in a batch, since `state.events` keeps only the last tick), pure `shipView`, `stockView`, `endView` with tests. The net column shows a dash until Step 15 fills `flow`. Browser-checked at 1200 and 375 px: repair, quota typing, launch, landing, cut, lockdown, tier-1 overlay. Not hand-checked: a levy toast while the ship toast fires in the same batch (unit-tested only), screen-reader reading of the manifest steppers.
 
 ### Step 21: Save/load UI, offline welcome back, settings
 - UI style: WelcomeBack is a game-voice `<dialog>`; corrupt-save notice uses the error state.

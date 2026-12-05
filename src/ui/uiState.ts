@@ -13,8 +13,8 @@ export type Tool = BuildingKind | null
 /** Game voice is the warm default; ledger voice is the Assessors' notice (shown longer). */
 export type Toast = { id: number; text: string; tone: 'bad' | 'info' | 'good'; voice: 'game' | 'ledger' }
 
-/** Side panel tab (Step 19: Build and Pen; Ship and Stock follow in Step 20). */
-export type SideTab = 'build' | 'pen'
+/** Side panel tab (Build and Pen from Step 19; Ship and Stock from Step 20). */
+export type SideTab = 'build' | 'pen' | 'ship' | 'stock'
 
 export type UiState = {
   activePlanet: PlanetId

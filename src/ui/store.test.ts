@@ -104,3 +104,21 @@ describe('store', () => {
     expect(store.getSpeed()).toBe(2)
   })
 })
+
+describe('subscribeEvents', () => {
+  it('delivers the events of every tick in a batch, once per advance', () => {
+    const s = newGameState(DEFS, null)
+    s.ship.repaired = true
+    s.planets.ember.stock.fuel = 10
+    s.ship.timer = DEFS.tuning.ship.dockWaitTicks - 1
+    const store = createStore(DEFS, s)
+    const batches: string[][] = []
+    const stop = store.subscribeEvents((events) => batches.push(events.map((e) => e.type)))
+    store.advance(DEFS.tuning.ship.dockWaitTicks + 5)
+    expect(batches.length).toBe(1)
+    expect(batches[0]).toContain('shipLaunched')
+    stop()
+    store.advance(5)
+    expect(batches.length).toBe(1)
+  })
+})

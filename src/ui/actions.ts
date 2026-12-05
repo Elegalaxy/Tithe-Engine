@@ -293,3 +293,19 @@ export function retireAction(ctx: Ctx, creatureId: number): boolean {
 export function setRecipeAction(ctx: Ctx, at: Point, recipe: RecipeId | null): boolean {
   return creatureCommand(ctx, { type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, recipe }, null)
 }
+
+// ---------------------------------------------------------------- ship, manifest, end (Step 20)
+
+export function repairShipAction(ctx: Ctx): boolean {
+  return creatureCommand(ctx, { type: 'repairShip' }, 'Ship repaired. It will fly its route by itself.')
+}
+
+/** Set the quota of `item` loaded at `from`; the sim's reason is toasted when it refuses. */
+export function setManifestAction(ctx: Ctx, from: PlanetId, item: ItemId, qty: number): boolean {
+  return creatureCommand(ctx, { type: 'setManifest', from, item, qty }, null)
+}
+
+/** Continue past the tier-1 end summary. */
+export function dismissEndAction(ctx: Ctx): boolean {
+  return creatureCommand(ctx, { type: 'dismissEnd' }, null)
+}

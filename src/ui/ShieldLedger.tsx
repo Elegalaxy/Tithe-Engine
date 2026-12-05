@@ -7,7 +7,8 @@
 import { useState } from 'react'
 import type { IconName } from './art/shapes.ts'
 import Icon from './Icon.tsx'
-import { ledgerStage, noticeBelowPoints, shieldPoints, stampShort, stampText, tributeProgress } from './ledger.ts'
+import { drainPerMinute, drainText, ledgerStage, nextLevyTicks, noticeBelowPoints, shieldPoints, stampShort, stampText, tributeProgress } from './ledger.ts'
+import { clockText } from './format.ts'
 import type { LedgerStage } from './ledger.ts'
 import type { GameStore, Snapshot } from './store.ts'
 
@@ -31,6 +32,9 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
   const notice = noticeBelowPoints(defs)
   const lockEnd = defs.tuning.shield.lockdownEndsAtPoints
   const { offered, needed } = tributeProgress(state, defs)
+  const levyTicks = nextLevyTicks(state, defs)
+  const nextLevy = levyTicks === null ? null : clockText(levyTicks)
+  const drain = drainText(drainPerMinute(state, defs))
   const hatchTo = stage === 'lockdown' ? lockEnd : stage === 'levy' ? cut : 0
   const ticks = [notice, cut, lockEnd]
   const emphasised = stage === 'notice' ? notice : stage === 'lockdown' ? lockEnd : stage === 'levy' ? cut : null
@@ -56,7 +60,12 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
         </span>
       </button>
       <div className="ledger-body" id="ledger-body">
-        <p className="ledger-head">The Assessors &middot; Account of {planetName}</p>
+        <p className="ledger-head">
+          <span className="ledger-title">The Assessors &middot; Account of {planetName}</span>
+          <span className="ledger-drain num" title="Shield points lost per minute">
+            {drain}
+          </span>
+        </p>
         <div className="ledger-row">
           <span className="ledger-value num">{points}</span>
           <div className="ledger-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={points} aria-label="Shield">
@@ -79,7 +88,7 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
         <div className="ledger-foot">
           <span className="ledger-stamp">
             <Icon name={STAMP_ICON[stage]} size={16} />
-            <span>{stampText(stage, defs)}</span>
+            <span>{stampText(stage, defs, nextLevy)}</span>
           </span>
           <span className="ledger-tribute num">
             {offered} / {needed} seals

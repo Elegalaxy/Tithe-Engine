@@ -4,6 +4,7 @@ import { handleHotkey, confirmAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { debugLog } from './debug.ts'
+import EndOverlay from './EndOverlay.tsx'
 import { interpretKey, spaceAction } from './hotkeys.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
@@ -12,6 +13,7 @@ import ShieldLedger from './ShieldLedger.tsx'
 import SidePanel from './SidePanel.tsx'
 import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState, useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
+import { pickToast } from './toasts.ts'
 import TopBar from './TopBar.tsx'
 import { createUiStore, useUi } from './uiState.ts'
 
@@ -46,6 +48,11 @@ export default function App() {
   useEffect(() => {
     debugLog('[ui]', 'app mounted')
     const stop = startLoop(store)
+    // Event toasts: one per batch of ticks (the highest priority; the Assessors' notices win).
+    const stopEvents = store.subscribeEvents((events) => {
+      const t = pickToast(events, store.defs)
+      if (t !== null) uiStore.showToast(t.text, t.tone, t.voice)
+    })
     const ctx: Ctx = { store, ui: uiStore }
     // Keys. Space is "pause" everywhere, except on the focused grid with a tool active,
     // where it places (like Enter). Default is prevented on keydown and keyup so a focused
@@ -74,6 +81,7 @@ export default function App() {
     window.addEventListener('keyup', onKeyUp)
     return () => {
       stop()
+      stopEvents()
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
@@ -93,6 +101,7 @@ export default function App() {
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>
       </div>
+      <EndOverlay ctx={ctx} snap={snap} />
       <Toast toast={ui.toast} />
     </main>
   )
