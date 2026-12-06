@@ -44,3 +44,69 @@ export function parseArgs(argv: readonly string[], layouts: readonly string[]): 
   if (minutes === undefined) return bad('--minutes is required')
   return { ok: true, options: { layout, seed, minutes } }
 }
+
+// ---------------------------------------------------------------- scripted player (plan Step 23)
+
+export const SEEDS_MAX = 200
+
+export type PlayerCliOptions = {
+  seed: string
+  /** null = a single run; a number = batch of that many seeds. */
+  seeds: number | null
+  minutes: number
+  json: boolean
+  sets: string[]
+}
+
+export type PlayerParseResult = { ok: true; options: PlayerCliOptions } | { ok: false; error: string }
+
+const badPlayer = (error: string): PlayerParseResult => ({ ok: false, error })
+
+/** Parses the arguments of `--player` mode. `defaults` come from tuning.harnessTiers (passed in: this file stays pure). */
+export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: number; seeds: number }): PlayerParseResult {
+  let seed: string | undefined
+  let seeds: number | null = null
+  let minutes = defaults.minutes
+  let json = false
+  const sets: string[] = []
+  let player = false
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--player') {
+      player = true
+      continue
+    }
+    if (arg === '--json') {
+      json = true
+      continue
+    }
+    if (arg !== '--seed' && arg !== '--seeds' && arg !== '--minutes' && arg !== '--set') {
+      return badPlayer(`unknown flag ${JSON.stringify(arg)} in --player mode`)
+    }
+    const value = argv[i + 1]
+    if (value === undefined || value.startsWith('--')) return badPlayer(`${arg} requires a value`)
+    i += 1
+    if (arg === '--seed') {
+      if (value.length === 0) return badPlayer('--seed must not be empty')
+      seed = value
+    } else if (arg === '--seeds') {
+      if (!/^[1-9][0-9]*$/.test(value) || Number(value) > SEEDS_MAX) {
+        return badPlayer(`--seeds must be an integer from 1 to ${SEEDS_MAX}, received ${JSON.stringify(value)}`)
+      }
+      seeds = Number(value)
+    } else if (arg === '--minutes') {
+      if (!/^[1-9][0-9]*$/.test(value) || Number(value) > MINUTES_MAX) {
+        return badPlayer(`--minutes must be an integer from 1 to ${MINUTES_MAX}, received ${JSON.stringify(value)}`)
+      }
+      minutes = Number(value)
+    } else {
+      sets.push(value)
+    }
+  }
+  if (!player) return badPlayer('--player is required')
+  if (seed === undefined) {
+    if (seeds === null) return badPlayer('--seed is required (or give --seeds for a batch)')
+    seed = 'journey'
+  }
+  return { ok: true, options: { seed, seeds, minutes, json, sets } }
+}

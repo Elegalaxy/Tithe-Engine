@@ -4,11 +4,19 @@
 
 import { DEFS } from '../content/index.ts'
 import { USAGE, parseArgs } from './args.ts'
+import { playerCommand } from './journey.ts'
 import { formatRun, layoutNames, runMinutes } from './run.ts'
 
 function fail(message: string): never {
   process.stderr.write(`error: ${message}\n${USAGE}\n`)
   process.exit(1)
+}
+
+if (process.argv.includes('--player')) {
+  const out = playerCommand(process.argv.slice(2), DEFS)
+  if (out.exitCode === 1) fail(out.lines.join(' ').replace(/^error: /, ''))
+  for (const line of out.lines) console.log(line)
+  process.exit(out.exitCode)
 }
 
 const parsed = parseArgs(process.argv.slice(2), layoutNames())

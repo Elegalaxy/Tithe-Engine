@@ -1,0 +1,231 @@
+// Journey batch runner and report formatting for the scripted player (plan Step 23).
+// Pure: no console, no process, no clock. `playerCommand` turns CLI arguments into the lines to
+// print plus an exit code, so cli.ts only prints and exits and the whole path is unit-testable.
+//   single run : --player --seed <s> [--minutes <n>]   timeline, final stock, shield, diagnostics
+//   batch run  : --player --seeds <n> [--seed <base>]  seeds <base>-1 .. <base>-n, percentiles per milestone
+//   --json     : one JSON document instead of text lines
+//   --set path=value : override a tuning number for this run (balance sweeps, plan Step 24)
+// Exit codes: 0 every run reached tier 1, 1 bad arguments, 2 at least one run did not finish
+// (stalled in a named phase, or ran out of minutes).
+
+import { parsePlayerArgs } from './args.ts'
+import type { PlayerCliOptions } from './args.ts'
+import { MILESTONE_IDS, PHASES, clock, runPlayer } from './player.ts'
+import type { MilestoneId, PhaseId, PlayerResult } from './player.ts'
+import type { Defs, ItemId } from '../sim/types.ts'
+
+/** Pacing targets from GAME_DESIGN section 12 (active human play), shown next to the measured times. */
+export const MILESTONE_INFO: Record<MilestoneId, { label: string; target: string }> = {
+  firstCatch: { label: 'first catch', target: '~1 min' },
+  firstLine: { label: 'first harvest in stock', target: 'first line 5-8 min' },
+  firstIngot: { label: 'first ingot', target: '' },
+  shipRepaired: { label: 'ship repaired', target: '' },
+  firstLaunch: { label: 'first launch', target: '~30 min' },
+  landedOnMire: { label: 'landed on Mire', target: '' },
+  firstWoven: { label: 'first cloth woven', target: '' },
+  clothHome: { label: 'cloth reaches Ember', target: '' },
+  firstSeal: { label: 'first seal', target: '~50 min' },
+  tier1: { label: 'tier 1 complete', target: '65-75 min' },
+}
+
+export type MilestoneSummary = {
+  id: MilestoneId
+  reached: number
+  /** Minutes; null when no run reached it. */
+  p10: number | null
+  median: number | null
+  p90: number | null
+}
+
+export type JourneySummary = {
+  seeds: number
+  completed: number
+  stalled: { seed: string; phase: PhaseId; reason: string; waitingFor: string[] }[]
+  milestones: MilestoneSummary[]
+  shieldMin: { p10: number; median: number; p90: number }
+  lockdownMinutesTotal: number
+  rejectedTotal: number
+}
+
+export type Journey = { results: PlayerResult[]; summary: JourneySummary }
+
+/** Nearest-rank percentile of an ascending list (p in 0..100). */
+export function percentile(sorted: readonly number[], p: number): number {
+  if (sorted.length === 0) return Number.NaN
+  const rank = Math.max(1, Math.ceil((p / 100) * sorted.length))
+  return sorted[Math.min(sorted.length, rank) - 1]
+}
+
+const minutesOf = (tick: number): number => Math.round((tick / 600) * 10) / 10
+
+function summarize(results: PlayerResult[]): JourneySummary {
+  const milestones: MilestoneSummary[] = MILESTONE_IDS.map((id) => {
+    const times = results
+      .map((r) => r.timeline[id])
+      .filter((t): t is number => t !== null)
+      .map(minutesOf)
+      .sort((a, b) => a - b)
+    return {
+      id,
+      reached: times.length,
+      p10: times.length === 0 ? null : percentile(times, 10),
+      median: times.length === 0 ? null : percentile(times, 50),
+      p90: times.length === 0 ? null : percentile(times, 90),
+    }
+  })
+  const shields = results.map((r) => Math.round(r.shield.min * 10) / 10).sort((a, b) => a - b)
+  return {
+    seeds: results.length,
+    completed: results.filter((r) => r.completed).length,
+    stalled: results.flatMap((r) =>
+      r.stalled === null ? [] : [{ seed: r.seed, phase: r.stalled.phase, reason: r.stalled.reason, waitingFor: r.stalled.waitingFor }],
+    ),
+    milestones,
+    shieldMin: { p10: percentile(shields, 10), median: percentile(shields, 50), p90: percentile(shields, 90) },
+    lockdownMinutesTotal: results.reduce((n, r) => n + r.lockdownMinutes, 0),
+    rejectedTotal: results.reduce((n, r) => n + r.rejected.length, 0),
+  }
+}
+
+/** Seeds `<base>-1` .. `<base>-<count>`; deterministic, so a batch is reproducible. */
+export function journeySeeds(base: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `${base}-${i + 1}`)
+}
+
+export function runJourney(defs: Defs, opts: { seed: string; seeds: number; minutes: number }): Journey {
+  const results = journeySeeds(opts.seed, opts.seeds).map((seed) => runPlayer(defs, { seed, minutes: opts.minutes }))
+  return { results, summary: summarize(results) }
+}
+
+// ---------------------------------------------------------------- tuning overrides
+
+/**
+ * A copy of `defs` with numbers in `defs.tuning` replaced. Each entry is `path=value`, e.g.
+ * `shield.sealShieldPoints=3` or `ship.repairCost.ingot=30`; the path must already exist and the
+ * value must have the same type (number or boolean). The harness build cost is mirrored into the
+ * building definition, as content/buildings.ts does. Throws a readable error on a bad entry.
+ */
+export function applyOverrides(defs: Defs, sets: readonly string[]): Defs {
+  if (sets.length === 0) return defs
+  const tuning = structuredClone(defs.tuning)
+  for (const entry of sets) {
+    const eq = entry.indexOf('=')
+    if (eq <= 0) throw new Error(`--set expects path=value, received ${JSON.stringify(entry)}`)
+    const path = entry.slice(0, eq).split('.')
+    const raw = entry.slice(eq + 1)
+    let node: unknown = tuning
+    for (const key of path.slice(0, -1)) {
+      node = typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[key] : undefined
+    }
+    const last = path[path.length - 1]
+    const holder = node as Record<string, unknown> | undefined
+    if (typeof holder !== 'object' || holder === null || !(last in holder)) {
+      throw new Error(`--set: no tuning number at ${JSON.stringify(entry.slice(0, eq))}`)
+    }
+    const current = holder[last]
+    if (typeof current === 'boolean') {
+      if (raw !== 'true' && raw !== 'false') throw new Error(`--set ${entry.slice(0, eq)}: expected true or false`)
+      holder[last] = raw === 'true'
+    } else if (typeof current === 'number') {
+      const n = Number(raw)
+      if (raw.trim() === '' || !Number.isFinite(n)) throw new Error(`--set ${entry.slice(0, eq)}: expected a number, received ${JSON.stringify(raw)}`)
+      holder[last] = n
+    } else {
+      throw new Error(`--set: ${JSON.stringify(entry.slice(0, eq))} is not a number or boolean`)
+    }
+  }
+  const harness = defs.buildings.harness
+  return {
+    ...defs,
+    tuning,
+    buildings: {
+      ...defs.buildings,
+      harness: { ...harness, cost: { ember: { ...tuning.harness.buildCost.ember }, mire: { ...tuning.harness.buildCost.mire } } },
+    },
+  }
+}
+
+// ---------------------------------------------------------------- formatting
+
+const mm = (tick: number | null): string => (tick === null ? '--:--' : clock(tick))
+const fix = (n: number | null, digits = 1): string => (n === null ? '-' : n.toFixed(digits))
+
+function stockText(stock: Record<ItemId, number>, order: ItemId[]): string {
+  const ids = [...order.filter((id) => id in stock), ...Object.keys(stock).filter((id) => !order.includes(id)).sort()]
+  return `{${ids.map((id) => `${id}:${stock[id]}`).join(',')}}`
+}
+
+export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): string[] {
+  const out: string[] = [`[player] seed=${r.seed} cap=${minutes} min, one decision every 2 s of game time`]
+  for (const id of MILESTONE_IDS) {
+    const info = MILESTONE_INFO[id]
+    const t = r.timeline[id]
+    const target = info.target === '' ? '' : `   (design: ${info.target})`
+    out.push(`[player] ${mm(t)}  ${info.label}${t === null ? '  NOT REACHED' : ''}${target}`)
+  }
+  out.push(`[player] stock ember${stockText(r.stock.ember, defs.itemOrder)} mire${stockText(r.stock.mire, defs.itemOrder)}`)
+  out.push(`[player] shield min=${fix(r.shield.min)} avg=${fix(r.shield.avg)} final=${fix(r.shield.final)} lockdown=${fix(r.lockdownMinutes)} min`)
+  out.push(`[player] seals=${r.seals} trips=${r.trips} creatures=${r.creatures} commands=${r.commands} rejected=${r.rejected.length}`)
+  for (const line of r.rejected.slice(0, 10)) out.push(`[player] REJECTED ${line}`)
+  const d = r.diagnostics
+  const phases = PHASES.filter((p) => d.phaseMinutes[p.id] > 0).map((p) => `${p.id} ${fix(d.phaseMinutes[p.id])}`)
+  out.push(`[player] phase minutes: ${phases.join(', ')}`)
+  const h = d.harnessMinutes
+  out.push(
+    `[player] harness minutes: ok ${fix(h.ok)}, starved ${fix(h.idle)}, blocked ${fix(h.blocked)}, dormant ${fix(h.dormant)}, empty ${fix(h.empty)}`,
+  )
+  const stations = Object.entries(d.stationMinutes).map(([id, m]) => `${id} ok ${fix(m.ok)}/starved ${fix(m.idle)}/blocked ${fix(m.blocked)}/dormant ${fix(m.dormant)}`)
+  out.push(`[player] stations: ${stations.join('; ')}`)
+  out.push(
+    `[player] idle: ${d.idleSteps}/${d.steps} decision steps without a command; ship without fuel ${fix(d.shipNoFuelMinutes)} min; trap waiting for bait ${fix(d.trapWaitingBaitMinutes)} min; trap waiting for a pen slot ${fix(d.trapPenFullMinutes)} min`,
+  )
+  if (r.completed) out.push(`[player] RESULT tier 1 complete at ${clock(r.endTick)}`)
+  else if (r.stalled !== null) {
+    const why = r.stalled.reason === 'phaseBudget' ? 'phase time budget exceeded' : 'minutes cap reached'
+    out.push(`[player] RESULT STALLED in phase ${r.stalled.phase} at ${clock(r.stalled.atTick)} (${why}); waiting for: ${r.stalled.waitingFor.join('; ') || 'nothing the player could name'}`)
+  }
+  out.push(`[player] stateHash=${r.hash}`)
+  return out
+}
+
+export function formatJourney(j: Journey, opts: { seed: string; minutes: number }): string[] {
+  const s = j.summary
+  const out: string[] = [`[journey] seeds=${s.seeds} base=${opts.seed} cap=${opts.minutes} min: reached tier 1 in ${s.completed}/${s.seeds}`]
+  out.push('[journey] minutes   milestone                reached   p10   median   p90   design target')
+  for (const m of s.milestones) {
+    const info = MILESTONE_INFO[m.id]
+    out.push(
+      `[journey] ${info.label.padEnd(26)}${`${m.reached}/${s.seeds}`.padStart(7)}${fix(m.p10).padStart(8)}${fix(m.median).padStart(8)}${fix(m.p90).padStart(8)}   ${info.target}`,
+    )
+  }
+  out.push(`[journey] shield minimum (points): p10=${fix(s.shieldMin.p10)} median=${fix(s.shieldMin.median)} p90=${fix(s.shieldMin.p90)}; lockdown minutes total ${fix(s.lockdownMinutesTotal)}; rejected commands ${s.rejectedTotal}`)
+  for (const st of s.stalled) {
+    out.push(`[journey] STALLED seed=${st.seed} phase=${st.phase} (${st.reason}); waiting for: ${st.waitingFor.join('; ') || 'nothing the player could name'}`)
+  }
+  return out
+}
+
+// ---------------------------------------------------------------- CLI entry (pure)
+
+export type CommandOutput = { lines: string[]; exitCode: number }
+
+/** Runs `--player` mode for the CLI. `argv` is process.argv.slice(2). */
+export function playerCommand(argv: readonly string[], defs: Defs): CommandOutput {
+  const parsed = parsePlayerArgs(argv, { minutes: defs.tuning.harnessTiers.maxMinutes, seeds: defs.tuning.harnessTiers.journeySeeds })
+  if (!parsed.ok) return { lines: [`error: ${parsed.error}`], exitCode: 1 }
+  const o: PlayerCliOptions = parsed.options
+  let effective: Defs
+  try {
+    effective = applyOverrides(defs, o.sets)
+  } catch (e) {
+    return { lines: [`error: ${e instanceof Error ? e.message : String(e)}`], exitCode: 1 }
+  }
+  if (o.seeds === null) {
+    const r = runPlayer(effective, { seed: o.seed, minutes: o.minutes })
+    const lines = o.json ? [JSON.stringify(r)] : formatPlayer(r, effective, o.minutes)
+    return { lines, exitCode: r.completed ? 0 : 2 }
+  }
+  const j = runJourney(effective, { seed: o.seed, seeds: o.seeds, minutes: o.minutes })
+  const lines = o.json ? [JSON.stringify({ summary: j.summary, results: j.results })] : formatJourney(j, o)
+  return { lines, exitCode: j.summary.completed === j.summary.seeds ? 0 : 2 }
+}
