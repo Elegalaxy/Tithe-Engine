@@ -1,23 +1,32 @@
 # Handoff
 
 ## Last Updated By
-Claude Code, 2026-12-05
+Claude Code, 2026-12-06
 
 ## Current Goal
-Build the first playable per `doc/plans/2026-12-05-first-playable.md`. Done: Steps 0-10, 17, 18, 18b-1, 18b-2. Remaining: sim track 11-16, UI track 19-22, then 23-25.
+First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 are done (Pages live at https://elegalaxy.github.io/Tithe-Engine/). Only Step 24 (balance pass for the `(T)` numbers) remains. There is also a tutorial draft in the plan, blocked until the base game is finished.
 
 ## Recent Changes
-- `origin/main` at `e21d889`: Step 9 (pen, slots, trough, pen drops, retire), Step 10 (`src/sim/traps.ts`: `stepTraps`, `trapStatus`, `baitItems`, commands `setTrapBait` and `buyTrap`), Step 18b-1 (Living Machine skin, ledger strip, icons, contrast test), Step 18b-2 (procedural canvas drawing in `src/ui/canvas/{draw,layers,visual}.ts`, top bar one row at 1200 px).
-- Dev URL params: `?layout=<name>`, `?shield=<points>&lockdown=1`, `?planet=mire`.
-- Checks at e21d889: typecheck, lint, build pass; 271 tests in 26 files.
+- `origin/main` at `a732056`: Steps 10-16 (traps, breeding, ship, shield/tribute/cut/lockdown/tier-1 end, harness tier 2, flow + offline catch-up `applyOffline`, `src/persist/save.ts`), UI Steps 19-22 (pen/creature/trap/breed UI, ship/stock/account panels, event toasts, end receipt, hint bar, help overlay), Step 21 (autosave, welcome-back dialog, hidden-tab catch-up, settings/export/import/reset), Step 23 (scripted player `npm run sim -- --player --seed a`, batch `--seeds n`), Step 25 (Pages deploy workflow).
+- Checks at a732056: typecheck, lint, build pass; 546 tests in 44 files.
+- Dev URL params: `?layout=<name>` (incl. `emberStarter`), `?shield=<points>&lockdown=1`, `?planet=mire`; any dev param disables load/autosave.
 
 ## Active Decisions / Constraints
-- GAME_DESIGN is closed out; open items are in section 16 (mostly tuning). D1-D12 in section 15. D7 (tier-scaled offline drain) awaits the user's confirmation.
+- GAME_DESIGN is closed out; open items in section 16 (mostly tuning). D1-D12 in section 15. D7 (tier-scaled offline drain, `shieldDrainPermille` [150,100,75]) awaits the user's confirmation.
 - A rejected command returns the original state with the event in `result.event` (state hash unchanged).
-- Trap status is derived (`trapStatus`), not stored, to keep the initial-state hash. Changing bait on an armed trap disarms it and refunds the bait.
-- Style: everything procedural, no images, no new dependencies or fonts. The Assessors' UI uses the cold ledger style; the world uses the organic one.
-- Parallel tracks (sim 11-15, UI 19+) touch separate files; use separate worktrees under `../Tithe-Engine-worktrees/`.
-- Not yet hand-verified: reduced-motion freeze, belt rib animation, small-caps off Windows, screen-reader behaviour of the ledger bar, side of the tier 2 harness second nozzle (a guess).
+- Save format is strict: adding any `GameState` field needs a `SAVE_VERSION` bump plus a migration (`MIGRATIONS` in `src/persist/save.ts`), or old saves are rejected.
+- Style: everything procedural, no images, no new deps or fonts. Assessors' UI = cold ledger style; world = organic.
+- Worktrees under `../Tithe-Engine-worktrees/`; none are open. A stale folder `step-19-creature-ui` may remain on disk (not registered in git; delete by hand).
+
+## Step 24 findings (from the scripted player, 20 seeds)
+- A perfect bot reaches tier 1 at about 23.5 game minutes versus the design target of 65-75 (first launch 11 vs ~30, first seal 22 vs ~50).
+- Economy overproduces (Ember ends with ~289 coal, ~189 ingot unused); shield never drops below ~91, so cut and lockdown are never exercised.
+- Ship is the pacing bottleneck (2 trips for tier 1; default manifest waits the full 60 s dock timer).
+- Soft-lock risk: rigging the first mole on an ore vein before a coal mole drains coal to 0. Beetle bait (ore) is drained by smelter dispensers.
+- Not modelled by the bot: breeding, retiring, buying slots/traps, human delay.
+
+## Not hand-verified
+Reduced-motion, belt ribs, small-caps off Windows, screen readers, 1024/768 px widths, real hidden-tab return, file-picker import and download, hint steps 4-7 live, tier 2 nozzle drawing on the right side.
 
 ## Exact Next Step
-Run Step 11 (breeding and eggs; hook after `stepTraps` in `stepPlanet`) on the sim track, and Step 19 (creature inspector, pen panel, trap and breeding UI; needs Steps 10 and 11 APIs) after it.
+Step 24: send the pacing gap to the planner (slow the economy, deepen the chain, or retarget section 12), get the user's decision, then tune `src/content` numbers using `--player --seeds`. Then the tutorial plan.
