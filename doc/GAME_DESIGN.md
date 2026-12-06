@@ -173,7 +173,17 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-05]**; thresh
 | ~50 min | First seal |
 | ~65–75 min | Tier-1 tribute complete; shield still near 65 |
 
-Estimates from the design review, to be checked with the harness. **[PROVISIONAL]**
+Estimates from the design review. **[PROVISIONAL]**
+
+**Retargeted 2026-12-06 (user decision).** The scripted player (`npm run sim -- --player`, 20 seeds) is a perfect, reaction-free bot: it reaches tier 1 at about 23.5 min (first launch 11, first seal 22). The table above is the **casual-player pace** (a human learning the game, reading panels, breeding, buying slots and traps, away from the keyboard at times); the bot's times are the **floor**. We do not slow the economy to make the bot match. Balance checks therefore use bands, not the table alone:
+
+| Milestone | Bot floor (harness) | Casual target (human) |
+| --- | --- | --- |
+| First launch | 10-13 min | ~30 min |
+| First seal | 20-24 min | ~50 min |
+| Tier 1 | 22-25 min | 65-75 min |
+
+A run that a sound player can finish below the floor is a bug in the economy; the casual column is checked by hand-play and later telemetry, not by the harness. Shield pressure (the cut and lockdown) is human-paced: the bot never drops below ~91, a casual player at ~70 min should sit near 65 (section 11).
 
 ## 13. Lore
 
