@@ -1042,11 +1042,8 @@ kbd {
   .stock {
     order: 4;
     flex: 0 0 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-right: 24px;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    flex-wrap: wrap; /* two rows: every item (incl. Fuel and Seal) stays visible, nothing hides off-screen */
+    overflow-x: visible;
   }
 
   .stock-chip {
