@@ -139,7 +139,7 @@ Coal feeds every Ember creature and spores every Mire creature. Mire is fixed; s
 
 - One ship, one repeating route; creatures cannot ride it. **[CONFIRMED]**
 - Repair before first launch: 40 ingots + 20 coal. Capacity 40 items, 120 s each way. Fuel 4 per round trip, burned when leaving Ember; the ship only refuels on Ember. **[PROVISIONAL (T)]**
-- Leaves when full or after 60 s at the dock. Manifest: per-direction item quotas, default "all cloth" Mire to Ember, plus the bait coal the other way. Loading and unloading go through planet stock. **[PROVISIONAL]**
+- Leaves as soon as the hold meets every quota of the manifest for that planet, when it is full, or after 60 s at the dock, whichever comes first. An empty manifest (no quotas) never counts as met: the ship waits the 60 s and leaves empty. A quota the stock cannot fill waits for the timer. Manifest: per-direction item quotas, default "all cloth" Mire to Ember, plus the bait coal the other way. Loading and unloading go through planet stock. **[PROVISIONAL]**
 - Fleets and multiple routes are **[LATER]**.
 
 ## 11. Tribute and shield
@@ -206,7 +206,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
 - **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% and its buffers go to planet stock.
 - **D4** Traps live in the pen panel, not on the grid. Each has a bait setting and auto-repeats while bait is in stock and a pen slot is free.
-- **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40.
+- **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
 - **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving.
 - **D8** The Mire tab is visible but locked until the first landing.

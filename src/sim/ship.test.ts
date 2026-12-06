@@ -164,19 +164,58 @@ describe('the route', () => {
 
   it('carries the default manifest to Mire and cloth home to Ember stock', () => {
     const s0 = repaired({ fuel: 8, coal: 30, ingot: 20 }, { cloth: 50 })
-    let s = runTicks(s0, DEFS, 600)
+    // Quotas met on the first docked tick: the ship loads and leaves at once (Step 24b), not after 600.
+    let s = runTicks(s0, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
     expect(s.ship.cargo).toEqual({ coal: 10, ingot: 8 })
     expect(s.planets.ember.stock.coal).toBe(20)
     expect(s.planets.ember.stock.ingot).toBe(12)
-    s = runTicks(s, DEFS, 1200)
-    expect(s.ship.cargo).toEqual({})
-    expect(s.planets.mire.stock).toEqual({ coal: 10, ingot: 8, cloth: 50 })
-    s = runTicks(s, DEFS, 600)
-    expect(s.ship.cargo).toEqual({ cloth: 40 })
-    expect(s.planets.mire.stock.cloth).toBe(10)
+    s = runTicks(s, DEFS, 1201) // 1200 ticks of flight, then the loading tick
+    expect(s.ship.cargo).toEqual({ cloth: 40 }) // landed, unloaded, and 40 cloth (full hold) left Mire at once
+    expect(s.ship.at).toBe('toEmber')
+    expect(s.planets.mire.stock).toEqual({ coal: 10, ingot: 8, cloth: 10 })
     s = runTicks(s, DEFS, 1200)
     expect(s.planets.ember.stock.cloth).toBe(40)
     expect(s.ship.at).toBe('ember')
+  })
+
+  it('leaves early only when every quota of the manifest is met', () => {
+    // Coal 10 is short (5 in stock): waits for the timer.
+    let s = repaired({ fuel: 8, coal: 5, ingot: 20 })
+    s = runTicks(s, DEFS, 599)
+    expect(s.ship.at).toBe('ember')
+    expect(shipStatus(s, DEFS)).toBe('docked')
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
+    // Coal arrives during the wait: leaves on the tick the last quota is met.
+    s = repaired({ fuel: 8, coal: 5, ingot: 20 })
+    s = runTicks(s, DEFS, 100)
+    expect(s.ship.at).toBe('ember')
+    s.planets.ember.stock.coal = 5
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
+    expect(s.ship.cargo).toEqual({ coal: 10, ingot: 8 })
+  })
+
+  it('an empty manifest waits the whole dock timer and leaves empty', () => {
+    let s = repaired({ fuel: 8, coal: 30, ingot: 20 })
+    s = applyCommand(s, DEFS, { type: 'setManifest', from: 'ember', item: 'coal', qty: 0 }).state
+    s = applyCommand(s, DEFS, { type: 'setManifest', from: 'ember', item: 'ingot', qty: 0 }).state
+    s = runTicks(s, DEFS, 599)
+    expect(s.ship.at).toBe('ember')
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
+    expect(cargoTotal(s)).toBe(0)
+  })
+
+  it('met quotas without fuel report noFuel and leave once fuel arrives', () => {
+    let s = repaired({ fuel: 3, coal: 30, ingot: 20 })
+    s = runTicks(s, DEFS, 5)
+    expect(s.ship.at).toBe('ember')
+    expect(shipStatus(s, DEFS)).toBe('noFuel')
+    s.planets.ember.stock.fuel = 4
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
   })
 
   it('loads stock that arrives during the dock wait, and never exceeds capacity or the quota', () => {

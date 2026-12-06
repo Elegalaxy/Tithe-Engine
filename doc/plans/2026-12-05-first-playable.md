@@ -218,8 +218,21 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 ### Step 24: Balance pass for the (T) numbers
 - Status: `in progress`. Depends on: 23. 2026-12-06: user chose to RETARGET pace: GAME_DESIGN section 12 now treats the table as casual-player pace and the bot's ~23.5 min tier 1 as the floor (no economy slowdown). Remaining work is the targeted fixes below, not a pacing sweep.
-- Remaining: (a) DONE 2026-12-06 opening soft-lock (coal relief, D11); (b) DONE 2026-12-06 beetle bait reserve; (c) default manifest waits the full 60 s dock; (d) mutation odds (+1 every 3-4 breeds) are unmeasured because the bot never breeds; (e) overproduction (~289 coal, ~189 ingot idle) is acceptable only if casual pace consumes it, so re-check by hand.
+- Remaining: (a) DONE 2026-12-06 opening soft-lock (coal relief, D11); (b) DONE 2026-12-06 beetle bait reserve; (c) DONE 2026-12-06 early ship departure; (d) DONE 2026-12-06 mutation odds measured and raised to 35%; (e) overproduction (~289 coal, ~189 ingot idle) is acceptable only if casual pace consumes it, so re-check by hand.
 - Progress: 2026-12-06 Step 24a: (a) root cause: rigged creatures never drop, so a lone mole rigged on ore with 0 coal had no source (penned-drop recovery of D11 needs a penned mole). Fix `stepRelief` in `src/sim/pen.ts` (content `pen.reliefTicks` 20 s): +1 diet item when the planet has a creature, stock and trough hold none and no fed rigged harvester works that deposit. (b) root cause: the trap steps before dispensers but a hungry smelter dispenser takes each ore as it arrives, so stock never reaches 3; fix `baitReserved` (`src/sim/traps.ts`, used in `stepDispenser`): non-diet bait is held while a trap waits and stock <= baitCost. Tests `src/harness/earlygame.test.ts`. Golden hash unchanged; bot medians unchanged within 0.1 min (tier 1 23.5).
+- Progress: 2026-12-06 Step 24b: (c) `quotasMet` in `src/sim/ship.ts`: the ship leaves when the hold meets every quota of the manifest for that planet (at least one quota > 0), or is full, or the 60 s timer ends; an empty manifest still waits the timer and leaves empty; unmet quota waits the timer; `shipStatus` reports `noFuel` as soon as quotas are met without fuel. No new state field, no save change. Golden hash unchanged. Tests: `ship.test.ts` (early departure, short stock, empty manifest, noFuel), `run.test.ts` emberStarter fuel 8 -> 4 (a second trip has already left by minute 6). (d) `src/harness/breedStats.ts` (`npm run sim -- --breed-stats [--seeds n] [--set path=value]`, 1000 breeds per seed, real `rollTraits`; `breeding.ts` gained `rollTraits`, same draw order). At 20% the any-trait beat rate is 1 per 5.6 breeds (aim 3-4): changed `tuning.breeding.mutationPct` 20 -> 35 (design section 7 first), now 1 per 3.5. Bot never breeds, so its run changes only through (c). UI copy to follow up: `shipView.ts` label 'Leaves (or when full) in' should say it also leaves once the manifest is loaded.
+
+### Measurements (Step 24b)
+- Bot, 20 seeds, tier 1 median (p10/p90) minutes: before 23.5 (22.6/24.4), after 22.7 (21.8/23.4). First launch 11.3 -> 10.3 (the ship waited 60 s after repair), landed 13.3 -> 12.3, cloth home 22.1 -> 21.1, first seal 22.2 -> 21.2. Shield min p10/median/p90 90.9/91.3/91.9, 0 rejected, 0 lockdown.
+- Breeding, 20 seeds x 1000 breeds (wild pairs):
+
+| mutationPct | mutated traits/breed | net change/breed | any child trait beats best parent | breeds per beat | lineage breeds per +1 (one trait) |
+|---|---|---|---|---|---|
+| 20 (before) | 0.60 | 0.056 | 17.9% | 5.58 | 10.84 |
+| 30 | 0.89 | 0.101 | 25.6% | 3.91 | 7.40 |
+| 35 (now) | 1.04 | 0.075 | 28.9% | 3.46 | 6.53 |
+| 40 | 1.20 | 0.103 | 33.0% | 3.03 | 5.79 |
+
 - Sweep cycle times, feed bases, seal shield value, fuel per trip, offline 2 h / 50% rule, mutation odds (aim +1 every 3-4 breeds). Record before/after tables in a Measurements section here. Change `GAME_DESIGN.md` first, then `tuning.ts`/`species.ts`; update golden hash on purpose. Only `[PROVISIONAL]` numbers change; `[CONFIRMED]` changes (D7, 15% drain) go to the user.
 - Acceptance: medians in section 12 bands, offline assertion holds, all tests pass.
 

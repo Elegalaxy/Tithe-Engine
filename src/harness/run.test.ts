@@ -57,7 +57,8 @@ describe('runMinutes', () => {
     expect(s.ship.trips).toBe(1)
     expect(s.flags.landedOnMire).toBe(true)
     expect(s.planets.ember.stock.cloth).toBe(40)
-    expect(s.planets.ember.stock.fuel).toBe(8)
+    // Step 24b: the ship leaves once the manifest is met, so by minute 6 the second trip has left (-4 fuel).
+    expect(s.planets.ember.stock.fuel).toBe(4)
   })
 
   it('ingotLine: the mole feeds the smelt beetle; 31 ingots in 3000 ticks', () => {

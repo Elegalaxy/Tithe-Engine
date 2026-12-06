@@ -6,8 +6,9 @@
 //   - Arrival: all cargo goes into the destination planet's stock. The first arrival on Mire sets
 //     `flags.landedOnMire`, unlocks Mire and sets milestone `landedOnMire`.
 //   - Docked, every tick: load per the manifest of this planet (item order, each item up to its
-//     quota in cargo, never above capacity, from this planet's stock). Leave when cargo is full or
-//     the dock wait is over. Leaving Ember burns `fuelPerTrip` fuel from Ember stock; without it the
+//     quota in cargo, never above capacity, from this planet's stock). Leave when cargo is full, every
+//     quota of this planet's manifest is met (at least one quota > 0; an empty manifest never counts as
+//     met and waits the dock timer), or the dock wait is over. Leaving Ember burns `fuelPerTrip` fuel from Ember stock; without it the
 //     ship waits (status `noFuel`). Leaving Mire is free. First departure sets milestone `firstLaunch`.
 // Status is derived (`shipStatus`), not stored, so the ShipState shape and stateHash stay unchanged.
 
@@ -20,6 +21,18 @@ export function cargoTotal(state: GameState): number {
   let n = 0
   for (const qty of Object.values(state.ship.cargo)) n += qty
   return n
+}
+
+/** True when the manifest of `at` has at least one quota and the hold meets every quota. */
+export function quotasMet(state: GameState, at: PlanetId): boolean {
+  const quotas = state.ship.manifest[at]
+  let any = false
+  for (const [item, quota] of Object.entries(quotas)) {
+    if (quota <= 0) continue
+    any = true
+    if ((state.ship.cargo[item] ?? 0) < quota) return false
+  }
+  return any
 }
 
 function isDocked(at: GameState['ship']['at']): at is PlanetId {
@@ -37,7 +50,7 @@ export function shipStatus(state: GameState, defs: Defs): ShipStatus {
   if (!ship.repaired) return 'unrepaired'
   if (!isDocked(ship.at)) return 'traveling'
   const cfg = defs.tuning.ship
-  const ready = cargoTotal(state) >= cfg.capacity || ship.timer >= cfg.dockWaitTicks
+  const ready = cargoTotal(state) >= cfg.capacity || ship.timer >= cfg.dockWaitTicks || quotasMet(state, ship.at)
   if (ready && (state.planets[ship.at].stock[cfg.fuelItem] ?? 0) < fuelNeeded(ship.at, defs)) return 'noFuel'
   return 'docked'
 }
@@ -106,7 +119,7 @@ export function stepShip(state: GameState, defs: Defs): void {
   const at = ship.at
   if (ship.timer < cfg.dockWaitTicks) ship.timer += 1
   load(state, defs, at)
-  if (cargoTotal(state) < cfg.capacity && ship.timer < cfg.dockWaitTicks) return
+  if (cargoTotal(state) < cfg.capacity && ship.timer < cfg.dockWaitTicks && !quotasMet(state, at)) return
   if ((state.planets[at].stock[cfg.fuelItem] ?? 0) < fuelNeeded(at, defs)) return
   depart(state, defs, at)
 }

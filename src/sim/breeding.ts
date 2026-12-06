@@ -15,23 +15,27 @@ function clampTrait(value: number, defs: Defs): number {
   return Math.min(defs.tuning.traits.max, Math.max(defs.tuning.traits.min, value))
 }
 
-/** Roll an egg's traits from two parents on the given stream (the 'breed' stream). */
-export function breedTraits(
-  stream: RngStream,
-  a: Pick<Creature, 'speed' | 'yield' | 'appetite'>,
-  b: Pick<Creature, 'speed' | 'yield' | 'appetite'>,
-  defs: Defs,
-): Traits {
+type Parent = Pick<Creature, 'speed' | 'yield' | 'appetite'>
+
+/** Like `breedTraits`, also counting how many traits had their mutation roll fire (clamped or not). */
+export function rollTraits(stream: RngStream, a: Parent, b: Parent, defs: Defs): { traits: Traits; mutated: number } {
   const cfg = defs.tuning.breeding
-  const out: Traits = { speed: 0, yield: 0, appetite: 0 }
+  const traits: Traits = { speed: 0, yield: 0, appetite: 0 }
+  let mutated = 0
   for (const key of TRAIT_KEYS) {
     let value = nextInt(stream, 0, 1) === 0 ? a[key] : b[key]
     if (nextInt(stream, 0, 99) < cfg.mutationPct) {
       value += nextInt(stream, 0, 1) === 0 ? -cfg.mutationStep : cfg.mutationStep
+      mutated += 1
     }
-    out[key] = clampTrait(value, defs)
+    traits[key] = clampTrait(value, defs)
   }
-  return out
+  return { traits, mutated }
+}
+
+/** Roll an egg's traits from two parents on the given stream (the 'breed' stream). */
+export function breedTraits(stream: RngStream, a: Parent, b: Parent, defs: Defs): Traits {
+  return rollTraits(stream, a, b, defs).traits
 }
 
 /** Hatch every due egg of the planet into a penned creature. Mutates `state`. */

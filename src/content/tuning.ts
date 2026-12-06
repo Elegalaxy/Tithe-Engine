@@ -53,11 +53,11 @@ export const TUNING: Tuning = {
     baitCost: 3,
     extraTrapCost: { ingot: 5 },
   },
-  // GAME_DESIGN 7: 8 essence, 90 s incubation, 20% chance of +-1 per trait (D12).
+  // GAME_DESIGN 7: 8 essence, 90 s incubation, 35% chance of +-1 per trait (D12).
   breeding: {
     essenceCost: 8,
     incubationTicks: 90 * SECOND,
-    mutationPct: 20,
+    mutationPct: 35,
     mutationStep: 1,
   },
   // GAME_DESIGN 8.1 and 8.3: belt holds 2 items, half-tile step every 3 ticks; dispenser every 3 ticks (plan Step 4).
