@@ -1,5 +1,7 @@
 // Argument parsing for the harness CLI (plan Step 5). Pure: returns a result instead of
 // exiting, so validation is unit-testable. cli.ts prints the error and exits with code 1.
+// `--player` mode also takes `--policy floor|casual` (default floor): floor is the perfect bot,
+// casual adds human-like imperfections (see player.ts).
 
 export const USAGE = [
   'usage: npm run sim -- --layout <name> --seed <text> --minutes <1-600>',
@@ -49,8 +51,12 @@ export function parseArgs(argv: readonly string[], layouts: readonly string[]): 
 
 export const SEEDS_MAX = 200
 
+export const POLICIES = ['floor', 'casual'] as const
+export type Policy = (typeof POLICIES)[number]
+
 export type PlayerCliOptions = {
   seed: string
+  policy: Policy
   /** null = a single run; a number = batch of that many seeds. */
   seeds: number | null
   minutes: number
@@ -70,6 +76,7 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
   let json = false
   const sets: string[] = []
   let player = false
+  let policy: Policy = 'floor'
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--player') {
@@ -80,7 +87,7 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
       json = true
       continue
     }
-    if (arg !== '--seed' && arg !== '--seeds' && arg !== '--minutes' && arg !== '--set') {
+    if (arg !== '--seed' && arg !== '--seeds' && arg !== '--minutes' && arg !== '--set' && arg !== '--policy') {
       return badPlayer(`unknown flag ${JSON.stringify(arg)} in --player mode`)
     }
     const value = argv[i + 1]
@@ -89,6 +96,11 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
     if (arg === '--seed') {
       if (value.length === 0) return badPlayer('--seed must not be empty')
       seed = value
+    } else if (arg === '--policy') {
+      if (!(POLICIES as readonly string[]).includes(value)) {
+        return badPlayer(`--policy must be one of ${POLICIES.join(', ')}, received ${JSON.stringify(value)}`)
+      }
+      policy = value as Policy
     } else if (arg === '--seeds') {
       if (!/^[1-9][0-9]*$/.test(value) || Number(value) > SEEDS_MAX) {
         return badPlayer(`--seeds must be an integer from 1 to ${SEEDS_MAX}, received ${JSON.stringify(value)}`)
@@ -108,5 +120,5 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
     if (seeds === null) return badPlayer('--seed is required (or give --seeds for a batch)')
     seed = 'journey'
   }
-  return { ok: true, options: { seed, seeds, minutes, json, sets } }
+  return { ok: true, options: { seed, policy, seeds, minutes, json, sets } }
 }

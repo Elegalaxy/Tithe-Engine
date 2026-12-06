@@ -1,4 +1,4 @@
-// Tests for the journey batch, overrides, formatting and the player CLI path (plan Step 23).
+// Tests for the journey batch, overrides, formatting and the player CLI path (plan Step 23), including --policy.
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { parsePlayerArgs } from './args.ts'
@@ -21,11 +21,11 @@ describe('parsePlayerArgs', () => {
   it('parses single and batch runs', () => {
     expect(parsePlayerArgs(['--player', '--seed', 's', '--minutes', '30'], D)).toEqual({
       ok: true,
-      options: { seed: 's', seeds: null, minutes: 30, json: false, sets: [] },
+      options: { seed: 's', policy: 'floor', seeds: null, minutes: 30, json: false, sets: [] },
     })
     expect(parsePlayerArgs(['--player', '--seeds', '5', '--json', '--set', 'a.b=1'], D)).toEqual({
       ok: true,
-      options: { seed: 'journey', seeds: 5, minutes: 150, json: true, sets: ['a.b=1'] },
+      options: { seed: 'journey', policy: 'floor', seeds: 5, minutes: 150, json: true, sets: ['a.b=1'] },
     })
   })
   it('rejects bad input', () => {
@@ -78,6 +78,11 @@ describe('runJourney and playerCommand', { timeout: 30000 }, () => {
     expect(capped.exitCode).toBe(2)
     expect(capped.lines.join('\n')).toContain('STALLED in phase')
     expect(playerCommand(['--player'], DEFS).exitCode).toBe(1)
+    expect(playerCommand(['--player', '--seed', 'a', '--policy', 'nope'], DEFS).exitCode).toBe(1)
+    const casual = playerCommand(['--player', '--seed', 'a', '--policy', 'casual', '--minutes', '60'], DEFS)
+    expect(casual.exitCode).toBe(0)
+    expect(casual.lines.join('\n')).toContain('policy=casual')
+    expect(ok.lines.join('\n')).toContain('policy=floor')
     expect(playerCommand(['--player', '--seed', 'a', '--set', 'zzz=1'], DEFS).exitCode).toBe(1)
   })
 })

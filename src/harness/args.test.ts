@@ -2,7 +2,7 @@
 // failure the CLI turns into exit code 1.
 
 import { describe, expect, it } from 'vitest'
-import { parseArgs } from './args.ts'
+import { parseArgs, parsePlayerArgs } from './args.ts'
 import { layoutNames } from './run.ts'
 
 const parse = (...argv: string[]) => parseArgs(argv, layoutNames())
@@ -46,5 +46,29 @@ describe('parseArgs', () => {
   it('rejects an empty seed and unknown flags', () => {
     expect(errorOf('--layout', 'beltDemo', '--seed', '', '--minutes', '1')).toContain('--seed must not be empty')
     expect(errorOf('--bogus')).toContain('unknown flag')
+  })
+})
+
+describe('parsePlayerArgs --policy', () => {
+  const D = { minutes: 150, seeds: 20 }
+  it('defaults to floor and accepts floor and casual', () => {
+    const base = ['--player', '--seed', 's']
+    const policyOf = (...extra: string[]) => {
+      const r = parsePlayerArgs([...base, ...extra], D)
+      if (!r.ok) throw new Error(r.error)
+      return r.options.policy
+    }
+    expect(policyOf()).toBe('floor')
+    expect(policyOf('--policy', 'floor')).toBe('floor')
+    expect(policyOf('--policy', 'casual')).toBe('casual')
+  })
+  it('rejects an unknown or missing policy value', () => {
+    const err = (...a: string[]) => {
+      const r = parsePlayerArgs(['--player', '--seed', 's', ...a], D)
+      if (r.ok) throw new Error('expected error')
+      return r.error
+    }
+    expect(err('--policy', 'perfect')).toContain('--policy must be one of floor, casual')
+    expect(err('--policy')).toContain('requires a value')
   })
 })

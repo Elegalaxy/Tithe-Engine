@@ -4,12 +4,13 @@
 //   single run : --player --seed <s> [--minutes <n>]   timeline, final stock, shield, diagnostics
 //   batch run  : --player --seeds <n> [--seed <base>]  seeds <base>-1 .. <base>-n, percentiles per milestone
 //   --json     : one JSON document instead of text lines
+//   --policy floor|casual : the perfect bot (default) or the casual player with human imperfections
 //   --set path=value : override a tuning number for this run (balance sweeps, plan Step 24)
 // Exit codes: 0 every run reached tier 1, 1 bad arguments, 2 at least one run did not finish
 // (stalled in a named phase, or ran out of minutes).
 
 import { parsePlayerArgs } from './args.ts'
-import type { PlayerCliOptions } from './args.ts'
+import type { PlayerCliOptions, Policy } from './args.ts'
 import { MILESTONE_IDS, PHASES, clock, runPlayer } from './player.ts'
 import type { MilestoneId, PhaseId, PlayerResult } from './player.ts'
 import type { Defs, ItemId } from '../sim/types.ts'
@@ -37,7 +38,10 @@ export type MilestoneSummary = {
   p90: number | null
 }
 
+export type CountSummary = { p10: number; median: number; p90: number }
+
 export type JourneySummary = {
+  policy: Policy
   seeds: number
   completed: number
   stalled: { seed: string; phase: PhaseId; reason: string; waitingFor: string[] }[]
@@ -45,6 +49,8 @@ export type JourneySummary = {
   shieldMin: { p10: number; median: number; p90: number }
   lockdownMinutesTotal: number
   rejectedTotal: number
+  /** Casual policy only: what the player did per run (null for the floor policy). */
+  casualCounts: Record<'breeds' | 'retired' | 'swaps' | 'slotsBought' | 'trapsBought' | 'rejected', CountSummary> | null
 }
 
 export type Journey = { results: PlayerResult[]; summary: JourneySummary }
@@ -58,7 +64,12 @@ export function percentile(sorted: readonly number[], p: number): number {
 
 const minutesOf = (tick: number): number => Math.round((tick / 600) * 10) / 10
 
-function summarize(results: PlayerResult[]): JourneySummary {
+function countSummary(values: number[]): CountSummary {
+  const sorted = values.slice().sort((a, b) => a - b)
+  return { p10: percentile(sorted, 10), median: percentile(sorted, 50), p90: percentile(sorted, 90) }
+}
+
+function summarize(results: PlayerResult[], policy: Policy): JourneySummary {
   const milestones: MilestoneSummary[] = MILESTONE_IDS.map((id) => {
     const times = results
       .map((r) => r.timeline[id])
@@ -74,7 +85,19 @@ function summarize(results: PlayerResult[]): JourneySummary {
     }
   })
   const shields = results.map((r) => Math.round(r.shield.min * 10) / 10).sort((a, b) => a - b)
+  const casualCounts =
+    policy === 'floor'
+      ? null
+      : {
+          breeds: countSummary(results.map((r) => r.casual?.breeds ?? 0)),
+          retired: countSummary(results.map((r) => r.casual?.retired ?? 0)),
+          swaps: countSummary(results.map((r) => r.casual?.swaps ?? 0)),
+          slotsBought: countSummary(results.map((r) => r.casual?.slotsBought ?? 0)),
+          trapsBought: countSummary(results.map((r) => r.casual?.trapsBought ?? 0)),
+          rejected: countSummary(results.map((r) => r.rejected.length)),
+        }
   return {
+    policy,
     seeds: results.length,
     completed: results.filter((r) => r.completed).length,
     stalled: results.flatMap((r) =>
@@ -84,6 +107,7 @@ function summarize(results: PlayerResult[]): JourneySummary {
     shieldMin: { p10: percentile(shields, 10), median: percentile(shields, 50), p90: percentile(shields, 90) },
     lockdownMinutesTotal: results.reduce((n, r) => n + r.lockdownMinutes, 0),
     rejectedTotal: results.reduce((n, r) => n + r.rejected.length, 0),
+    casualCounts,
   }
 }
 
@@ -92,9 +116,10 @@ export function journeySeeds(base: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => `${base}-${i + 1}`)
 }
 
-export function runJourney(defs: Defs, opts: { seed: string; seeds: number; minutes: number }): Journey {
-  const results = journeySeeds(opts.seed, opts.seeds).map((seed) => runPlayer(defs, { seed, minutes: opts.minutes }))
-  return { results, summary: summarize(results) }
+export function runJourney(defs: Defs, opts: { seed: string; seeds: number; minutes: number; policy?: Policy }): Journey {
+  const policy = opts.policy ?? 'floor'
+  const results = journeySeeds(opts.seed, opts.seeds).map((seed) => runPlayer(defs, { seed, minutes: opts.minutes, policy }))
+  return { results, summary: summarize(results, policy) }
 }
 
 // ---------------------------------------------------------------- tuning overrides
@@ -156,7 +181,7 @@ function stockText(stock: Record<ItemId, number>, order: ItemId[]): string {
 }
 
 export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): string[] {
-  const out: string[] = [`[player] seed=${r.seed} cap=${minutes} min, one decision every 2 s of game time`]
+  const out: string[] = [`[player] policy=${r.policy} seed=${r.seed} cap=${minutes} min, one decision every 2 s of game time`]
   for (const id of MILESTONE_IDS) {
     const info = MILESTONE_INFO[id]
     const t = r.timeline[id]
@@ -166,6 +191,10 @@ export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): stri
   out.push(`[player] stock ember${stockText(r.stock.ember, defs.itemOrder)} mire${stockText(r.stock.mire, defs.itemOrder)}`)
   out.push(`[player] shield min=${fix(r.shield.min)} avg=${fix(r.shield.avg)} final=${fix(r.shield.final)} lockdown=${fix(r.lockdownMinutes)} min`)
   out.push(`[player] seals=${r.seals} trips=${r.trips} creatures=${r.creatures} commands=${r.commands} rejected=${r.rejected.length}`)
+  if (r.casual !== null) {
+    const c = r.casual
+    out.push(`[player] casual: breeds=${c.breeds} retired=${c.retired} swaps=${c.swaps} slotsBought=${c.slotsBought} trapsBought=${c.trapsBought} rejected=${r.rejected.length}`)
+  }
   for (const line of r.rejected.slice(0, 10)) out.push(`[player] REJECTED ${line}`)
   const d = r.diagnostics
   const phases = PHASES.filter((p) => d.phaseMinutes[p.id] > 0).map((p) => `${p.id} ${fix(d.phaseMinutes[p.id])}`)
@@ -190,7 +219,7 @@ export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): stri
 
 export function formatJourney(j: Journey, opts: { seed: string; minutes: number }): string[] {
   const s = j.summary
-  const out: string[] = [`[journey] seeds=${s.seeds} base=${opts.seed} cap=${opts.minutes} min: reached tier 1 in ${s.completed}/${s.seeds}`]
+  const out: string[] = [`[journey] policy=${s.policy} seeds=${s.seeds} base=${opts.seed} cap=${opts.minutes} min: reached tier 1 in ${s.completed}/${s.seeds}`]
   out.push('[journey] minutes   milestone                reached   p10   median   p90   design target')
   for (const m of s.milestones) {
     const info = MILESTONE_INFO[m.id]
@@ -199,6 +228,11 @@ export function formatJourney(j: Journey, opts: { seed: string; minutes: number 
     )
   }
   out.push(`[journey] shield minimum (points): p10=${fix(s.shieldMin.p10)} median=${fix(s.shieldMin.median)} p90=${fix(s.shieldMin.p90)}; lockdown minutes total ${fix(s.lockdownMinutesTotal)}; rejected commands ${s.rejectedTotal}`)
+  if (s.casualCounts !== null) {
+    for (const [name, c] of Object.entries(s.casualCounts)) {
+      out.push(`[journey] casual ${name.padEnd(12)} p10=${fix(c.p10, 0)} median=${fix(c.median, 0)} p90=${fix(c.p90, 0)}`)
+    }
+  }
   for (const st of s.stalled) {
     out.push(`[journey] STALLED seed=${st.seed} phase=${st.phase} (${st.reason}); waiting for: ${st.waitingFor.join('; ') || 'nothing the player could name'}`)
   }
@@ -221,11 +255,11 @@ export function playerCommand(argv: readonly string[], defs: Defs): CommandOutpu
     return { lines: [`error: ${e instanceof Error ? e.message : String(e)}`], exitCode: 1 }
   }
   if (o.seeds === null) {
-    const r = runPlayer(effective, { seed: o.seed, minutes: o.minutes })
+    const r = runPlayer(effective, { seed: o.seed, minutes: o.minutes, policy: o.policy })
     const lines = o.json ? [JSON.stringify(r)] : formatPlayer(r, effective, o.minutes)
     return { lines, exitCode: r.completed ? 0 : 2 }
   }
-  const j = runJourney(effective, { seed: o.seed, seeds: o.seeds, minutes: o.minutes })
+  const j = runJourney(effective, { seed: o.seed, seeds: o.seeds, minutes: o.minutes, policy: o.policy })
   const lines = o.json ? [JSON.stringify({ summary: j.summary, results: j.results })] : formatJourney(j, o)
   return { lines, exitCode: j.summary.completed === j.summary.seeds ? 0 : 2 }
 }

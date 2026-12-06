@@ -233,6 +233,21 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 | 35 (now) | 1.04 | 0.075 | 28.9% | 3.46 | 6.53 |
 | 40 | 1.20 | 0.103 | 33.0% | 3.03 | 5.79 |
 
+### Casual bot (Step 24c, measurement only; no game numbers changed)
+- Progress: 2026-12-06 Step 24c: `npm run sim -- --player --policy casual [--seed s] [--seeds n]` (default `--policy floor`, unchanged: tier 1 median 22.7, golden hash untouched). Casual = same phases plus: acts every 10-30 s, notices a new phase / repair chance / unbaited trap 20-60 s late, 3 min away every ~12 min, builds in swapped order half the time, rigs the best penned creature 70% of the time, buys slots and traps when ingots exceed the price by 10, and (once every station is rigged) catches a surplus creature, retires clearly worse ones, breeds the two best (max 6) and swaps in a clearly better child. All numbers are in the `CASUAL` object in `src/harness/player.ts`. Not modelled: hand-feeding, harness upgrades, reading hints, any command the sim lacks.
+- 20 seeds, minutes (p10 / median / p90), 20/20 reached tier 1, 0 rejected commands, 0 lockdown:
+
+| milestone | floor | casual | section 12 casual column |
+|---|---|---|---|
+| first launch | 9.6 / 10.3 / 10.9 | 16.9 / 20.4 / 26.2 | ~30 |
+| landed on Mire | 11.6 / 12.3 / 12.9 | 18.9 / 22.4 / 28.2 | |
+| first cloth woven | 14.8 / 15.5 / 16.0 | 25.6 / 29.9 / 34.0 | |
+| cloth reaches Ember | 20.1 / 21.1 / 21.6 | 28.8 / 36.0 / 38.4 | |
+| first seal | 20.2 / 21.2 / 21.7 | 28.9 / 36.1 / 38.5 | ~50 |
+| tier 1 | 21.8 / 22.7 / 23.4 | 34.3 / 37.9 / 41.1 | 65-75 |
+
+- Casual actions per run (p10 / median / p90): breeds 0 / 1 / 2, retired 1 / 2 / 3, rig swaps 1 / 2 / 3, slots bought 2 / 2 / 2, traps bought 2 / 2 / 2, rejected 0 / 0 / 0. Casual shield minimum 85.9 median. Finding: the casual bot is only about 1.7x slower than the perfect bot, so tier 1 lands near 38 min against the 65-75 target; reaction delay is not what separates the columns. Breeding opens only after every station is rigged (about minute 30), too late to matter. Also: a casual swap that rigs an ore mole before the first coal mole soft-locks the opening (reproduced), so the bot never swaps the coal mole.
+
 - Sweep cycle times, feed bases, seal shield value, fuel per trip, offline 2 h / 50% rule, mutation odds (aim +1 every 3-4 breeds). Record before/after tables in a Measurements section here. Change `GAME_DESIGN.md` first, then `tuning.ts`/`species.ts`; update golden hash on purpose. Only `[PROVISIONAL]` numbers change; `[CONFIRMED]` changes (D7, 15% drain) go to the user.
 - Acceptance: medians in section 12 bands, offline assertion holds, all tests pass.
 

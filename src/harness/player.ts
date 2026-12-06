@@ -14,6 +14,18 @@
 // A phase has a time budget. If it is exceeded the run stops and reports the phase it is stuck in
 // and what it is waiting for, so a broken policy (or a broken design) fails loudly, not silently.
 //
+// Policies. 'floor' (default) is the perfect bot described above and must stay byte-for-byte the same.
+// 'casual' runs the same phase logic with human-like imperfections, all deterministic: a tiny seeded
+// PRNG local to this file (derived from the run seed; the sim's streams are never touched) decides the
+// jitter. A casual player (a) only acts every 10-30 s, (b) notices a new phase, a new repair chance or an
+// unbaited trap 20-60 s late, (c) goes away for a few minutes every ~12 min, (d) builds in a slightly
+// different order half the time and rigs the best penned creature only ~70% of the time, (e) buys pen
+// slots and traps when ingots exceed the cost by a margin, and (f) once every station is rigged, catches
+// a surplus creature, retires clearly worse penned ones for essence, breeds the two best of a species
+// (max CASUAL.maxBreeds) and rigs a clearly better child. Every number of that behaviour is in CASUAL.
+// Left out (needs commands or knowledge a casual player would not use): reading the layout from a
+// guide, upgrading harnesses, hand-feeding with topUp on a schedule, reacting to toasts or the hint bar.
+//
 // Layout (stock-centric; every harness is fed by dispensers pulling from planet stock and every
 // output goes through an Intake back into stock, so the player never has to route a mixed belt):
 //   Harvester station: harness (1,y) facing east on a deposit, feed dispenser (0,y) into its back,
@@ -22,6 +34,7 @@
 //     optional side dispensers at (x,y-1) facing south and (x,y+1) facing north, sink at (x+1,y)
 //     (an intake, or the altar for the stamp station).
 
+import type { Policy } from './args.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
@@ -59,6 +72,44 @@ const FUEL_LOW = 8
 const FUEL_HIGH = 14
 /** A held dispenser resumes only when stock exceeds the saved-for cost by this much. */
 const HOLD_MARGIN = 4
+
+/**
+ * Casual-player behaviour. Every value here is a PLAYER CHOICE (how a human plays), not a game number;
+ * game numbers stay in src/content. Used only when the policy is 'casual'.
+ */
+export const CASUAL = {
+  /** Seconds between two sessions of action: drawn uniformly in [min, max] after each one (player choice). */
+  actGapSec: [10, 30],
+  /** Seconds before the player notices something new (next phase, repair affordable, trap unbaited) (player choice). */
+  noticeSec: [20, 60],
+  /** Game minute of the first break; later breaks come about every `awayEveryMin` of play (player choice). */
+  firstAwayMin: 10,
+  awayEveryMin: 12,
+  /** Fraction of jitter on the time between breaks (player choice). */
+  awayJitter: 0.25,
+  /** Minutes of each break, with no command issued (player choice). */
+  awayLenMin: 3,
+  /** Chance per decision to swap the order of the first two stations still to build (player choice). */
+  buildSwapChance: 0.5,
+  /** Chance to rig the best penned creature, else the first penned one (player choice). */
+  rigBestChance: 0.7,
+  /** Ingots above the price that must be in stock before buying a slot or trap (player choice). */
+  purchaseMargin: 10,
+  /** Pen-slot purchases per planet and trap count per planet the player stops at (player choice). */
+  slotBuyCap: 2,
+  trapCap: 4,
+  /** Breeding: the most breeds in a run, penned creatures of the breed species the player aims to hold (player choice). */
+  maxBreeds: 6,
+  surplusPenned: 3,
+  /** A penned creature this many score points below its species' best is retired for essence (player choice). */
+  retireGap: 2,
+  /** A penned creature this many points better than a rigged one replaces it (player choice). */
+  swapGap: 2,
+  /** Which species the player breeds on each planet (player choice). */
+  breedSpecies: { ember: 'beetle', mire: 'grub' } as Record<PlanetId, SpeciesId>,
+  /** Phase time budgets are multiplied by this, since a casual player is slow on purpose (harness setting). */
+  budgetScale: 3,
+}
 
 const E: Dir = 1
 const S: Dir = 2
@@ -243,6 +294,9 @@ export type Diagnostics = {
 
 export type PlayerResult = {
   seed: string
+  policy: Policy
+  /** What the casual player did on top of the floor duties; null for the floor policy. */
+  casual: CasualCounts | null
   /** Tier 1 reached. */
   completed: boolean
   endTick: number
@@ -278,6 +332,58 @@ type Run = {
   clothAboard: boolean
   kitManifestSet: boolean
   leanManifestSet: boolean
+  /** null for the floor policy. */
+  casual: CasualCtx | null
+}
+
+export type CasualCounts = { breeds: number; retired: number; swaps: number; slotsBought: number; trapsBought: number }
+
+type CasualCtx = {
+  rand: () => number
+  counts: CasualCounts
+  /** The phase the player believes it is in (lags the real one by a notice delay). */
+  perceived: PhaseId
+  truePhase: PhaseId
+  phaseNoticeAt: number
+  nextActAt: number
+  nextAwayAt: number
+  awayUntil: number
+  /** Per need: tick it first became true and the notice delay drawn for it. */
+  since: Record<string, { at: number; delay: number }>
+}
+
+/** Small deterministic PRNG (mulberry32) seeded from text; local to the harness. */
+function seededRand(text: string): () => number {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  let a = h >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function between(c: CasualCtx, range: readonly number[]): number {
+  return range[0] + c.rand() * (range[1] - range[0])
+}
+
+/**
+ * Floor: returns `need` unchanged. Casual: true only once `need` has held for a notice delay (the
+ * player looks at the screen late). A need that stops being true is forgotten.
+ */
+function noticed(run: Run, key: string, need: boolean): boolean {
+  const c = run.casual
+  if (c === null) return need
+  if (!need) {
+    delete c.since[key]
+    return false
+  }
+  const tick = run.state.tick
+  const seen = (c.since[key] ??= { at: tick, delay: Math.round(between(c, CASUAL.noticeSec) * TICKS_PER_SECOND) })
+  return tick - seen.at >= seen.delay
 }
 
 export function clock(tick: number): string {
@@ -318,6 +424,14 @@ function score(c: Creature): number {
   return c.speed * 2 + c.yield - c.appetite
 }
 
+/** A casual player rigs the best penned creature only some of the time, else the first one it sees. */
+function pickPenned(run: Run, planet: PlanetId, species: SpeciesId): Creature | undefined {
+  const best = bestPenned(run.state, planet, species)
+  if (run.casual === null || best === undefined) return best
+  if (run.casual.rand() < CASUAL.rigBestChance) return best
+  return run.state.creatures.find((c) => c.planet === planet && c.species === species && c.rig === null)
+}
+
 function bestPenned(state: GameState, planet: PlanetId, species: SpeciesId): Creature | undefined {
   let best: Creature | undefined
   for (const c of state.creatures) {
@@ -349,6 +463,7 @@ function tendTraps(run: Run, wanted: Station[]): void {
     const planet = run.state.planets[pid]
     if (!planet.unlocked) continue
     const demand = missingSpecies(run.state, pid, wanted)
+    if (run.casual !== null) demand.push(...surplusDemand(run, pid, demand.length))
     const baitCost = defs.tuning.trap.baitCost
     const stock = { ...planet.stock }
     const choice: (string | null)[] = planet.traps.map(() => null)
@@ -372,7 +487,7 @@ function tendTraps(run: Run, wanted: Station[]): void {
       choice[i] = bait
     })
     planet.traps.forEach((trap, i) => {
-      if (trap.bait !== choice[i]) issue(run, { type: 'setTrapBait', planet: pid, trap: i, bait: choice[i] })
+      if (noticed(run, `trap:${pid}:${i}`, trap.bait !== choice[i])) issue(run, { type: 'setTrapBait', planet: pid, trap: i, bait: choice[i] })
     })
     // A trap that cannot pay its bait makes the consumer dispensers hold that item back until it can.
     for (const bait of choice) {
@@ -404,7 +519,7 @@ function ensureSupport(run: Run, st: Station): void {
 function ensureRigged(run: Run, st: Station): void {
   const h = harnessAt(run.state.planets[st.planet], st.x, st.y)
   if (h === undefined || h.creatureId !== null) return
-  const c = bestPenned(run.state, st.planet, st.species)
+  const c = pickPenned(run, st.planet, st.species)
   if (c === undefined) {
     run.waiting.push(`creature ${st.species} for ${st.id}`)
     return
@@ -489,7 +604,7 @@ function tendShip(run: Run): void {
     const coal = stockOf(s, 'ember', 'coal')
     const fuel = stockOf(s, 'ember', fuelItem)
     const need = run.defs.tuning.ship.fuelPerTrip
-    if (ingots >= REPAIR_INGOT_STOCK && coal >= REPAIR_COAL_STOCK && fuel >= need) {
+    if (noticed(run, 'repair', ingots >= REPAIR_INGOT_STOCK && coal >= REPAIR_COAL_STOCK && fuel >= need)) {
       issue(run, { type: 'repairShip' })
     } else if (harnessAt(s.planets.ember, STATIONS.smelt1.x, STATIONS.smelt1.y) !== undefined) {
       const missing: string[] = []
@@ -517,16 +632,153 @@ function tendFeeding(run: Run): void {
   }
 }
 
+// ---------------------------------------------------------------- casual-only duties
+
+/** Every station of the finished plan is built and rigged (the line is up, so the player starts to fiddle). */
+function allRigged(run: Run): boolean {
+  if (!run.state.flags.landedOnMire) return false
+  return wantsOf('done', run.state).every((st) => harnessAt(run.state.planets[st.planet], st.x, st.y)?.creatureId != null)
+}
+
+const pennedOf = (state: GameState, planet: PlanetId, species: SpeciesId): Creature[] =>
+  state.creatures.filter((c) => c.planet === planet && c.species === species && c.rig === null).sort((a, b) => score(b) - score(a) || a.id - b.id)
+
+/** Extra catches the casual player wants on `planet`: one more of the breed species while it holds too few. */
+function surplusDemand(run: Run, planet: PlanetId, demanded: number): SpeciesId[] {
+  const c = run.casual
+  const species = CASUAL.breedSpecies[planet]
+  if (c === null || species === undefined || c.counts.breeds >= CASUAL.maxBreeds || !allRigged(run)) return []
+  const room = freeSlots(run.state, planet) - demanded - 1
+  if (room < 1 || pennedOf(run.state, planet, species).length >= CASUAL.surplusPenned) return []
+  return [species]
+}
+
+/** The pen is full while a station still lacks its creature (stray catches took the slots). */
+function penJammed(run: Run, planet: PlanetId): boolean {
+  return freeSlots(run.state, planet) === 0 && missingSpecies(run.state, planet, wantsOf('done', run.state)).length > 0
+}
+
+/** A jammed pen: retire a stray penned creature of a species the stations do not need (it also gives essence). */
+function tendClutter(run: Run): void {
+  const c = run.casual
+  if (c === null) return
+  for (const pid of ['ember', 'mire'] as const) {
+    if (!run.state.planets[pid].unlocked || !penJammed(run, pid)) continue
+    const missing = missingSpecies(run.state, pid, wantsOf('done', run.state))
+    const stray = run.state.creatures
+      .filter((o) => o.planet === pid && o.rig === null && !missing.includes(o.species))
+      .sort((a, b) => score(a) - score(b) || a.id - b.id)[0]
+    if (stray !== undefined && issue(run, { type: 'retire', creatureId: stray.id })) c.counts.retired += 1
+  }
+}
+
+/** Buy pen slots (when the pen is nearly full) and traps once ingots exceed the price by a margin. */
+function tendPurchases(run: Run): void {
+  const c = run.casual
+  const s = run.state
+  if (c === null || !s.ship.repaired || !s.flags.landedOnMire) return // never starve the repair or the Mire kit
+  const planet = s.planets.ember
+  const ingots = planet.stock.ingot ?? 0
+  const saved = run.saving.ember?.ingot ?? 0
+  const slotCost = run.defs.tuning.pen.slotBuyCosts[planet.slotBuys]
+  if (slotCost !== undefined && planet.slotBuys < CASUAL.slotBuyCap && freeSlots(s, 'ember') < 2 && (allRigged(run) || penJammed(run, 'ember'))
+    && noticed(run, 'buySlots', ingots >= slotCost + CASUAL.purchaseMargin + saved)) {
+    if (issue(run, { type: 'buySlots', planet: 'ember' })) c.counts.slotsBought += 1
+    return
+  }
+  const trapCost = run.defs.tuning.trap.extraTrapCost.ingot ?? 0
+  if (planet.traps.length < CASUAL.trapCap && noticed(run, 'buyTrap', ingots >= trapCost + CASUAL.purchaseMargin + saved)) {
+    if (issue(run, { type: 'buyTrap', planet: 'ember' })) c.counts.trapsBought += 1
+  }
+}
+
+/** Retire clearly worse penned creatures for essence, breed the two best, rig a clearly better child. */
+function tendBreeding(run: Run): void {
+  const c = run.casual
+  if (c === null || !allRigged(run)) return
+  const cfg = run.defs.tuning.breeding
+  for (const pid of ['ember', 'mire'] as const) {
+    const planet = run.state.planets[pid]
+    const species = CASUAL.breedSpecies[pid]
+    if (!planet.unlocked || species === undefined) continue
+    const penned = pennedOf(run.state, pid, species)
+    const bestAll = Math.max(...run.state.creatures.filter((o) => o.planet === pid && o.species === species).map(score))
+    // 1. a better penned creature replaces the worst rigged one (one swap per visit)
+    const rigged = run.state.creatures.filter((o) => o.planet === pid && o.species === species && o.rig !== null).sort((a, b) => score(a) - score(b))
+    if (penned.length > 0 && rigged.length > 0 && score(penned[0]) >= score(rigged[0]) + CASUAL.swapGap) {
+      const spot = Object.values(STATIONS).find((st) => st.planet === pid && harnessAt(planet, st.x, st.y)?.creatureId === rigged[0].id)
+      if (spot !== undefined && issue(run, { type: 'unrig', creatureId: rigged[0].id })) {
+        if (issue(run, { type: 'rig', creatureId: penned[0].id, x: spot.x, y: spot.y })) c.counts.swaps += 1
+        continue
+      }
+    }
+    // 2. essence: retire the worst penned creature when it is clearly worse, or when essence is short
+    const worst = penned[penned.length - 1]
+    if (c.counts.breeds < CASUAL.maxBreeds && penned.length > 2 && (score(worst) <= bestAll - CASUAL.retireGap || run.state.essence < cfg.essenceCost)) {
+      if (issue(run, { type: 'retire', creatureId: worst.id })) c.counts.retired += 1
+      continue
+    }
+    // 3. breed the two best, one egg at a time
+    if (c.counts.breeds < CASUAL.maxBreeds && penned.length >= 2 && planet.eggs.length === 0 && run.state.essence >= cfg.essenceCost && freeSlots(run.state, pid) >= 1) {
+      if (issue(run, { type: 'breed', a: penned[0].id, b: penned[1].id })) c.counts.breeds += 1
+    }
+  }
+}
+
+/** Casual: sometimes build the second unbuilt station of a planet before the first. */
+function reorder(run: Run, wanted: Station[]): Station[] {
+  const c = run.casual
+  if (c === null || c.rand() >= CASUAL.buildSwapChance) return wanted
+  const open = wanted.map((st, i) => ({ st, i })).filter(({ st }) => harnessAt(run.state.planets[st.planet], st.x, st.y) === undefined)
+  if (open.length < 2 || open[0].st.planet !== open[1].st.planet) return wanted
+  // Rigging an ore mole before the first coal mole can soft-lock the opening (Step 24 finding); a guide would warn the player.
+  if (open[0].st.id === 'coalMole1') return wanted
+  const out = wanted.slice()
+  out[open[0].i] = open[1].st
+  out[open[1].i] = open[0].st
+  return out
+}
+
 /** One decision step: every duty in order, for the given phase. */
 export function act(run: Run, phase: PhaseId): void {
   run.waiting = []
   run.saving = {}
-  const wanted = wantsOf(phase, run.state)
+  const wanted = reorder(run, wantsOf(phase, run.state))
   tendTraps(run, wanted)
   tendStations(run, wanted)
   tendHolds(run, wanted)
   tendShip(run)
   tendFeeding(run)
+  if (run.casual !== null) {
+    tendClutter(run)
+    tendPurchases(run)
+    tendBreeding(run)
+  }
+}
+
+/**
+ * Casual wrapper around `act`: the player sees the phase late, is away for a few minutes now and
+ * then, and only looks at the game every 10-30 s. Returns without a command in all other steps.
+ */
+function casualStep(run: Run, truePhase: PhaseId): void {
+  const c = run.casual
+  if (c === null) return
+  const tick = run.state.tick
+  if (truePhase !== c.truePhase) {
+    c.truePhase = truePhase
+    c.phaseNoticeAt = tick + Math.round(between(c, CASUAL.noticeSec) * TICKS_PER_SECOND)
+  }
+  if (tick >= c.phaseNoticeAt) c.perceived = c.truePhase
+  if (tick < c.awayUntil) return
+  if (tick >= c.nextAwayAt) {
+    c.awayUntil = tick + CASUAL.awayLenMin * TICKS_PER_MINUTE
+    const jitter = 1 + (c.rand() * 2 - 1) * CASUAL.awayJitter
+    c.nextAwayAt = c.awayUntil + Math.round(CASUAL.awayEveryMin * TICKS_PER_MINUTE * jitter)
+    return
+  }
+  if (tick < c.nextActAt) return
+  c.nextActAt = tick + Math.round(between(c, CASUAL.actGapSec) * TICKS_PER_SECOND)
+  act(run, c.perceived)
 }
 
 // ---------------------------------------------------------------- the loop
@@ -535,7 +787,7 @@ function zeroStatus(): HarnessStatusMinutes {
   return { ok: 0, idle: 0, blocked: 0, dormant: 0, empty: 0, noRecipe: 0 }
 }
 
-export type PlayerOptions = { seed: string; minutes: number }
+export type PlayerOptions = { seed: string; minutes: number; policy?: Policy }
 
 /** Plays one game. Never throws on a sim refusal; refusals are listed in `rejected`. */
 export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
@@ -551,6 +803,22 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     clothAboard: false,
     kitManifestSet: false,
     leanManifestSet: false,
+    casual: null,
+  }
+  const policy: Policy = opts.policy ?? 'floor'
+  if (policy === 'casual') {
+    const rand = seededRand(`${opts.seed}|casual`)
+    run.casual = {
+      rand,
+      counts: { breeds: 0, retired: 0, swaps: 0, slotsBought: 0, trapsBought: 0 },
+      perceived: 'opening',
+      truePhase: 'opening',
+      phaseNoticeAt: 0,
+      nextActAt: 0,
+      nextAwayAt: Math.round(CASUAL.firstAwayMin * TICKS_PER_MINUTE * (1 + (rand() * 2 - 1) * CASUAL.awayJitter)),
+      awayUntil: 0,
+      since: {},
+    }
   }
   const maxTicks = opts.minutes * TICKS_PER_MINUTE
   const stepMin = STEP_TICKS / TICKS_PER_MINUTE
@@ -584,7 +852,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
 
   for (;;) {
     run.stepCommands = 0
-    act(run, phase)
+    if (run.casual === null) act(run, phase)
+    else casualStep(run, phase)
     if (run.stepCommands === 0) diag.idleSteps += 1
     diag.steps += 1
     if (run.state.tick >= maxTicks) {
@@ -609,9 +878,9 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
       phaseStart = run.state.tick
     }
     if (phase === 'done') break
-    const budget = PHASES.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY
+    const budget = (PHASES.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY) * (run.casual === null ? 1 : CASUAL.budgetScale)
     if (run.state.tick - phaseStart > budget * TICKS_PER_MINUTE) {
-      act(run, phase) // refresh `waiting` for the report
+      act(run, run.casual === null ? phase : run.casual.perceived) // refresh `waiting` for the report
       stalled = { phase, atTick: run.state.tick, reason: 'phaseBudget', waitingFor: run.waiting }
       break
     }
@@ -632,6 +901,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   }
   return {
     seed: opts.seed,
+    policy,
+    casual: run.casual === null ? null : { ...run.casual.counts },
     completed: run.state.flags.tier1Complete,
     endTick: run.state.tick,
     stalled: run.state.flags.tier1Complete ? null : stalled,

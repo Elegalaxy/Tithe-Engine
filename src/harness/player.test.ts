@@ -1,6 +1,6 @@
-// Tests for the scripted player (plan Step 23): it reaches tier 1 on several seeds without a
+// Tests for the scripted player (plan Step 23, casual policy Step 24c): it reaches tier 1 on several seeds without a
 // refused command, is deterministic, reports the phase it is stuck in, and stays free of
-// Date and Math.random.
+// Date and Math.random. The casual policy is deterministic, reaches tier 1 and is slower than the floor bot.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
@@ -63,5 +63,27 @@ describe('runPlayer', { timeout: 30000 }, () => {
       expect(code, file).not.toMatch(/Math\s*\.\s*random/)
       expect(code, file).not.toMatch(/performance\s*\.\s*now/)
     }
+  })
+})
+
+describe('casual policy', { timeout: 20000 }, () => {
+  it('is deterministic: same seed twice gives the same result, another seed differs', () => {
+    const a = runPlayer(DEFS, { seed: 'x', minutes: 40, policy: 'casual' })
+    const b = runPlayer(DEFS, { seed: 'x', minutes: 40, policy: 'casual' })
+    expect(b).toEqual(a)
+    expect(a.policy).toBe('casual')
+    expect(runPlayer(DEFS, { seed: 'y', minutes: 40, policy: 'casual' }).hash).not.toBe(a.hash)
+  })
+
+  it('reaches tier 1 within 150 minutes with no rejected command, slower than the floor bot', () => {
+    const casual = runPlayer(DEFS, { seed: 'b', minutes: 150, policy: 'casual' })
+    const floor = runPlayer(DEFS, { seed: 'b', minutes: 150 })
+    expect(floor.policy).toBe('floor')
+    expect(floor.casual).toBeNull()
+    expect(casual.rejected).toEqual([])
+    expect(casual.completed).toBe(true)
+    expect(casual.casual?.slotsBought).toBeGreaterThan(0)
+    expect(casual.timeline.tier1!).toBeGreaterThan(floor.timeline.tier1! * 1.2)
+    expect(casual.timeline.firstLaunch!).toBeGreaterThan(floor.timeline.firstLaunch!)
   })
 })
