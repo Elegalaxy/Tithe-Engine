@@ -165,26 +165,20 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-05]**; thresh
 
 ## 12. Pacing target (active play, 1×)
 
-| Time | Milestone |
-| --- | --- |
-| ~1 min | First catch |
-| ~5–8 min | First line running |
-| ~15 min | First breed |
-| ~30 min | First launch |
-| ~50 min | First seal |
-| ~65–75 min | Tier-1 tribute complete; shield still near 65 |
+**Retargeted 2026-12-06 (user decision, second pass).** The first table below was a design-review estimate. Two scripted players (`npm run sim -- --player [--policy casual] --seeds 20`) measured the real economy, and we do not slow it to match the old estimate. The targets are now the measured pace of a casual player, with the perfect bot as the floor. **[PROVISIONAL]**
 
-Estimates from the design review. **[PROVISIONAL]**
-
-**Retargeted 2026-12-06 (user decision).** The scripted player (`npm run sim -- --player`, 20 seeds) is a perfect, reaction-free bot: it reaches tier 1 at about 23.5 min (first launch 11, first seal 22). The table above is the **casual-player pace** (a human learning the game, reading panels, breeding, buying slots and traps, away from the keyboard at times); the bot's times are the **floor**. We do not slow the economy to make the bot match. Balance checks therefore use bands, not the table alone:
-
-| Milestone | Bot floor (harness) | Casual target (human) |
+| Milestone | Bot floor (`--policy floor`) | Casual target (`--policy casual`, median; p10-p90) |
 | --- | --- | --- |
-| First launch | 10-13 min | ~30 min |
-| First seal | 20-24 min | ~50 min |
-| Tier 1 | 22-25 min | 65-75 min |
+| First catch | ~1 min | ~1 min |
+| First line running (first ingot) | ~6 min | 6-8 min |
+| First launch | 10-13 min | ~20 min (17-26) |
+| First seal | 20-24 min | ~36 min (29-39) |
+| Tier-1 tribute complete | 22-25 min | ~38 min (34-41) |
 
-A run that a sound player can finish below the floor is a bug in the economy; the casual column is checked by hand-play and later telemetry, not by the harness. Shield pressure (the cut and lockdown) is human-paced: the bot never drops below ~91, a casual player at ~70 min should sit near 65 (section 11).
+- A run that a sound player can finish below the floor is a bug in the economy.
+- The casual bot is still an optimist (it never misreads a panel, and it breeds little). A real first-time human is expected to land 1.2-1.8x above the casual column; the first hand-play session sets whether that is acceptable. The old estimate (first launch ~30, first seal ~50, tier 1 65-75 min) stays as the **human upper bound**, not a target to tune towards.
+- First breed: the casual bot breeds late (median 1 breed per run, about minute 30) because essence comes only from retiring creatures. A human is expected to breed by ~15-30 min; **[OPEN]** until hand-play.
+- Shield pressure: both bots keep the shield high (floor min ~91, casual min ~86), so the cut and lockdown are not exercised before tier 1. Pressure comes from a slower human, long idle gaps and later tiers. **[OPEN]** whether tier 1 should bite sooner (section 16).
 
 ## 13. Lore
 
@@ -218,6 +212,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 ## 16. Open questions
 
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
+- Shield pressure before tier 1 (section 12): bots never drop below ~86, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
 - Tribute tiers 2+: recipes and unlocks are sketches only.
 - Planet 3 and scanning rules.
 - When creatures and bloodlines may travel by ship.

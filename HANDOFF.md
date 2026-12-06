@@ -13,7 +13,7 @@ First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 d
 
 ## Pacing numbers (20 seeds, median minutes)
 - Floor bot: first launch 10.3, first seal 21.2, tier 1 22.7.
-- Casual bot: first launch 20.4, first seal 36.1, tier 1 37.9 (p10 34.3, p90 41.1). Section 12 casual column is 30 / 50 / 65-75, so casual is still ~1.7x too fast.
+- Casual bot: first launch 20.4, first seal 36.1, tier 1 37.9 (p10 34.3, p90 41.1). Section 12 was retargeted 2026-12-06 to these casual-bot numbers (old 30 / 50 / 65-75 is now the human upper bound).
 - Casual bot barely breeds (median 1) because breeding needs essence from retiring and a full pen.
 
 ## Active Decisions / Constraints
@@ -27,4 +27,4 @@ First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 d
 Reduced-motion, belt ribs, small-caps off Windows, screen readers, 1024/768 px widths, real hidden-tab return, file-picker import/download, hint steps 4-7 live, tier 2 nozzle side.
 
 ## Exact Next Step
-Decide whether the ~1.7x casual-pace gap needs an economy change (slow or deepen the chain) or a retarget of section 12 to the casual bot; investigate the ore-before-coal soft-lock; then hand-play check for overproduction (e).
+Investigate the ore-before-coal soft-lock; then hand-play check for overproduction (e).
