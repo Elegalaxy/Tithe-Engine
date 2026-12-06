@@ -7,7 +7,7 @@
 // Pen drops: every penDropTicks each penned harvester adds one item to stock, cycling species.penDrops,
 // whatever its hunger (D11: recovery from a no-coal soft-lock). Processors drop nothing.
 // Relief (D11, Step 24a): rigged creatures never drop, so a lone mole rigged on ore can leave the planet with
-// no diet item and nobody to make it. Then 1 diet item arrives every pen.reliefTicks (see stepRelief; the field is optional, omitted = off).
+// no diet item and nobody to make it. Then reliefAmount diet items arrive every pen.reliefTicks (see stepRelief; the field is optional, omitted = off).
 
 import { depositAt } from './grid.ts'
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
@@ -72,14 +72,14 @@ export function stepPenDrops(state: GameState, defs: Defs, planet: PlanetState):
 }
 
 /**
- * Coal relief: when stock and trough hold none of the planet's diet item and no fed, rigged harvester works a
- * deposit of that item, add 1 to stock every pen.reliefTicks (derived from the tick, no state). Stops by itself.
+ * Coal relief: when stock holds none (the trough hoards relief coal, so it is ignored) of the planet's diet item and no fed, rigged harvester works a
+ * deposit of that item, add pen.reliefAmount (default 1) to stock every pen.reliefTicks (derived from the tick, no state). Stops by itself.
  */
 export function stepRelief(state: GameState, defs: Defs, planet: PlanetState): void {
   const every = defs.tuning.pen?.reliefTicks
   if (every === undefined || every <= 0 || state.tick % every !== 0) return
   const item = troughItem(planet.id, defs)
-  if (item === null || (planet.stock[item] ?? 0) > 0 || planet.trough > 0) return
+  if (item === null || (planet.stock[item] ?? 0) > 0) return
   let owned = false
   for (const c of state.creatures) {
     if (c.planet !== planet.id) continue
@@ -88,5 +88,5 @@ export function stepRelief(state: GameState, defs: Defs, planet: PlanetState): v
     const b = planet.buildings.find((o) => o.id === c.rig)
     if (b !== undefined && depositAt(planet, b.x, b.y) === item) return
   }
-  if (owned) planet.stock[item] = 1
+  if (owned) planet.stock[item] = defs.tuning.pen?.reliefAmount ?? 1
 }

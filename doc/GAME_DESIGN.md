@@ -87,7 +87,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ## 6. Catching
 
 - Bait traps first: the bait item decides the species. **[CONFIRMED]** 60 s per catch, 3 bait items. 2 free traps on Ember, 1 on Mire, more cost 5 ingots each. **[PROVISIONAL]**
-- Bait reserve: a dispenser does not draw a non-diet bait item (ore) from stock while a trap waits for it and stock is at most the bait cost, so a hungry smelter cannot keep a beetle trap from ever arming. Diet items (coal) are never held back. **[PROVISIONAL]** (Step 24a)
+- Bait reserve: a dispenser does not draw a non-diet bait item (ore) from stock while a trap waits for it and stock is at most the bait cost, so a hungry smelter cannot keep a beetle trap from ever arming. Diet items (coal) are never held back. **[PROVISIONAL]** (Step 24a, batch size Step 24d)
 - An active throw for rare creatures is **[LATER]**.
 
 ## 7. Breeding
@@ -165,20 +165,20 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-05]**; thresh
 
 ## 12. Pacing target (active play, 1×)
 
-**Retargeted 2026-12-06 (user decision, second pass).** The first table below was a design-review estimate. Two scripted players (`npm run sim -- --player [--policy casual] --seeds 20`) measured the real economy, and we do not slow it to match the old estimate. The targets are now the measured pace of a casual player, with the perfect bot as the floor. **[PROVISIONAL]**
+**Retargeted 2026-12-06 (user decision, second pass).** The first table below was a design-review estimate. Two scripted players (`npm run sim -- --player [--policy casual] --seeds 20`) measured the real economy, and we do not slow it to match the old estimate. The targets are now the measured pace of a casual player, with the perfect bot as the floor. **[PROVISIONAL]** Casual numbers re-measured after the Step 24d coal-relief fix (it removed a 90-minute opening stall some casual runs hit, which also shortened the median).
 
 | Milestone | Bot floor (`--policy floor`) | Casual target (`--policy casual`, median; p10-p90) |
 | --- | --- | --- |
 | First catch | ~1 min | ~1 min |
 | First line running (first ingot) | ~6 min | 6-8 min |
-| First launch | 10-13 min | ~20 min (17-26) |
-| First seal | 20-24 min | ~36 min (29-39) |
-| Tier-1 tribute complete | 22-25 min | ~38 min (34-41) |
+| First launch | 10-13 min | ~15 min (13.5-16) |
+| First seal | 20-24 min | ~26 min (24.6-27) |
+| Tier-1 tribute complete | 22-25 min | ~31 min (27-32) |
 
 - A run that a sound player can finish below the floor is a bug in the economy.
-- The casual bot is still an optimist (it never misreads a panel, and it breeds little). A real first-time human is expected to land 1.2-1.8x above the casual column; the first hand-play session sets whether that is acceptable. The old estimate (first launch ~30, first seal ~50, tier 1 65-75 min) stays as the **human upper bound**, not a target to tune towards.
+- The casual bot is still an optimist (it never misreads a panel, and it breeds little). A real first-time human is expected to land 1.5-2.5x above the casual column; the first hand-play session sets whether that is acceptable. The old estimate (first launch ~30, first seal ~50, tier 1 65-75 min) stays as the **human upper bound**, not a target to tune towards.
 - First breed: the casual bot breeds late (median 1 breed per run, about minute 30) because essence comes only from retiring creatures. A human is expected to breed by ~15-30 min; **[OPEN]** until hand-play.
-- Shield pressure: both bots keep the shield high (floor min ~91, casual min ~86), so the cut and lockdown are not exercised before tier 1. Pressure comes from a slower human, long idle gaps and later tiers. **[OPEN]** whether tier 1 should bite sooner (section 16).
+- Shield pressure: both bots keep the shield high (floor min ~91, casual min ~91), so the cut and lockdown are not exercised before tier 1. Pressure comes from a slower human, long idle gaps and later tiers. **[OPEN]** whether tier 1 should bite sooner (section 16).
 
 ## 13. Lore
 
@@ -206,13 +206,13 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - **D8** The Mire tab is visible but locked until the first landing.
 - **D9** A tab hidden for more than 60 s is treated as offline catch-up on return (content number).
 - **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Only harnesses can go on deposits.
-- **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant". It does not help when the only mole is rigged (rigged creatures do not drop), so there is a second net: **coal relief** **[PROVISIONAL]** (Step 24a). On a planet that has a creature, whose stock and trough hold none of its diet item and where no rigged harvester that is still fed works a deposit of that item, 1 diet item is added to stock every pen-drop interval (20 s). It stops by itself once a coal (spore) harvester works or stock is above 0. Never a game over, nothing is taken from the player.
+- **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant". It does not help when the only mole is rigged (rigged creatures do not drop), so there is a second net: **coal relief** **[PROVISIONAL]** (Step 24a, batch size Step 24d). On a planet that has a creature, whose stock holds none of its diet item (the trough is ignored: it hoards relief coal and kept the stock at 0) and where no rigged harvester that is still fed works a deposit of that item, `pen.reliefAmount` (8) diet items are added to stock every pen-drop interval (20 s) while that holds, enough for one harness (4) plus trap bait (3), because the rigged mole's own feed dispenser ate a single item at once (Step 24d, found by the casual bot). It stops by itself once a coal (spore) harvester works or stock is above 0. Never a game over, nothing is taken from the player.
 - **D12** Parents are not locked during incubation; the egg's traits are rolled when breeding starts.
 
 ## 16. Open questions
 
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
-- Shield pressure before tier 1 (section 12): bots never drop below ~86, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
+- Shield pressure before tier 1 (section 12): bots never drop below ~90, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
 - Tribute tiers 2+: recipes and unlocks are sketches only.
 - Planet 3 and scanning rules.
 - When creatures and bloodlines may travel by ship.

@@ -277,3 +277,5 @@ Always kept: belts, harnesses, breeding, the altar.
 ## 10. Optional follow-ups (not in the steps)
 
 Ship hold-at-dock toggle, active-throw catch, diet mutation, per-harness throughput stats, selection copy/paste, auto-rig suggestion.
+
+- 2026-12-06 Step 24d: opening soft-lock fixed in the game (not just avoided by the bot). Cause: relief coal went to the trough and the rigged mole's dispenser, so stock never reached the 7 coal a coal mole needs. `pen.reliefAmount` 8 per relief and relief ignores the trough. Floor timeline unchanged (tier 1 median 22.7); casual median tier 1 30.8 (p10 27.3, p90 32.3), first launch 14.9, first seal 26.0. Regression test in `earlygame.test.ts`.

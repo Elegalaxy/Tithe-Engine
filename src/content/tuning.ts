@@ -45,6 +45,7 @@ export const TUNING: Tuning = {
     troughCap: 10,
     penDropTicks: 20 * SECOND,
     reliefTicks: 20 * SECOND,
+    reliefAmount: 8,
     essenceAppetiteBase: 11,
   },
   // GAME_DESIGN 6: 60 s per catch, 3 bait items, extra traps cost 5 ingots (D4).

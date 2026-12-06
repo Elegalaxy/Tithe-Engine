@@ -107,6 +107,8 @@ export type Tuning = {
     penDropTicks: number
     /** Coal relief interval (pen.ts stepRelief, GAME_DESIGN D11). Omitted or 0 turns relief off. */
     reliefTicks?: number
+    /** Diet items a relief delivers at once (default 1); must cover a harness plus bait so a dispenser cannot eat it all. */
+    reliefAmount?: number
     /** Retire essence = speed + yield + (essenceAppetiteBase - appetite). */
     essenceAppetiteBase: number
   }

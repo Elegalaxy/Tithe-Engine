@@ -39,6 +39,16 @@ describe('opening soft-lock', () => {
     expect(ore40 - ore20).toBeGreaterThan(5)
   })
 
+  it('relief coal reaches stock in a batch big enough for a harness plus bait, despite the rigged mole and trough (Step 24d)', () => {
+    let s = rigFirstMoleOnOre()
+    let peak = 0
+    for (let i = 0; i < 40; i += 1) {
+      s = runTicks(s, DEFS, 600)
+      peak = Math.max(peak, s.planets.ember.stock.coal ?? 0)
+    }
+    expect(peak).toBeGreaterThanOrEqual(7)
+  })
+
   it('relief stays off while a fed mole works a coal seam', () => {
     let s = rigFirstMoleOnOre()
     s = send(s, { type: 'unrig', creatureId: s.creatures[0].id })
