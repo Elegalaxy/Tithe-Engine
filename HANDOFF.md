@@ -27,4 +27,4 @@ First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 d
 Reduced-motion, belt ribs, small-caps off Windows, screen readers, 1024/768 px widths, real hidden-tab return, file-picker import/download, hint steps 4-7 live, tier 2 nozzle side.
 
 ## Exact Next Step
-Investigate the ore-before-coal soft-lock; then hand-play check for overproduction (e).
+Hand-play check for overproduction (e).
