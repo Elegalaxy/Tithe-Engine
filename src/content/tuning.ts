@@ -38,12 +38,13 @@ export const TUNING: Tuning = {
     upgradeEssence: 5,
     harvesterOutputCap: 2,
   },
-  // GAME_DESIGN 5.4: +2 slots for 10, 20, 40 ingots; trough holds 10; pen drop every 20 s (D2, D11); essence formula.
+  // GAME_DESIGN 5.4: +2 slots for 10, 20, 40 ingots; trough holds 10; pen drop every 20 s (D2, D11); coal relief every 20 s (D11, Step 24a); essence formula.
   pen: {
     slotBuyAmount: 2,
     slotBuyCosts: [10, 20, 40],
     troughCap: 10,
     penDropTicks: 20 * SECOND,
+    reliefTicks: 20 * SECOND,
     essenceAppetiteBase: 11,
   },
   // GAME_DESIGN 6: 60 s per catch, 3 bait items, extra traps cost 5 ingots (D4).

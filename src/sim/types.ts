@@ -105,6 +105,8 @@ export type Tuning = {
     slotBuyCosts: number[]
     troughCap: number
     penDropTicks: number
+    /** Coal relief interval (pen.ts stepRelief, GAME_DESIGN D11). Omitted or 0 turns relief off. */
+    reliefTicks?: number
     /** Retire essence = speed + yield + (essenceAppetiteBase - appetite). */
     essenceAppetiteBase: number
   }

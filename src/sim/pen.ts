@@ -6,7 +6,10 @@
 // has room for a whole item eats one. Rigged creatures never eat from it.
 // Pen drops: every penDropTicks each penned harvester adds one item to stock, cycling species.penDrops,
 // whatever its hunger (D11: recovery from a no-coal soft-lock). Processors drop nothing.
+// Relief (D11, Step 24a): rigged creatures never drop, so a lone mole rigged on ore can leave the planet with
+// no diet item and nobody to make it. Then 1 diet item arrives every pen.reliefTicks (see stepRelief; the field is optional, omitted = off).
 
+import { depositAt } from './grid.ts'
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
 import type { Creature, Defs, GameState, ItemId, PlanetId, PlanetState } from './types.ts'
 
@@ -66,4 +69,24 @@ export function stepPenDrops(state: GameState, defs: Defs, planet: PlanetState):
     c.dropIndex = (c.dropIndex + 1) % sp.penDrops.length
     planet.stock[item] = (planet.stock[item] ?? 0) + 1
   }
+}
+
+/**
+ * Coal relief: when stock and trough hold none of the planet's diet item and no fed, rigged harvester works a
+ * deposit of that item, add 1 to stock every pen.reliefTicks (derived from the tick, no state). Stops by itself.
+ */
+export function stepRelief(state: GameState, defs: Defs, planet: PlanetState): void {
+  const every = defs.tuning.pen?.reliefTicks
+  if (every === undefined || every <= 0 || state.tick % every !== 0) return
+  const item = troughItem(planet.id, defs)
+  if (item === null || (planet.stock[item] ?? 0) > 0 || planet.trough > 0) return
+  let owned = false
+  for (const c of state.creatures) {
+    if (c.planet !== planet.id) continue
+    owned = true
+    if (c.rig === null || c.feed <= 0 || defs.species[c.species]?.role !== 'harvester') continue
+    const b = planet.buildings.find((o) => o.id === c.rig)
+    if (b !== undefined && depositAt(planet, b.x, b.y) === item) return
+  }
+  if (owned) planet.stock[item] = 1
 }

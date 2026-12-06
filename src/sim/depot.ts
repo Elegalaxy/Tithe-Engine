@@ -3,12 +3,13 @@
 //     The first harness-made item (`made`) sets the `firstLine` milestone.
 //   Dispenser: counts its cooldown down; at 0, if an item is set, stock > 0 and the front tile
 //     accepts, it takes 1 from stock and pushes it (emits `dispensed`), then waits
-//     tuning.logistics.dispenserIntervalTicks. Otherwise it retries next tick (status `blocked`/`empty`).
+//     tuning.logistics.dispenserIntervalTicks. It also holds (`blocked`) while a trap waits for its bait item (traps.ts baitReserved). Otherwise it retries next tick (status `blocked`/`empty`).
 //   Altar (Ember only): accepts only items whose def has tributeTier <= the current tribute tier
 //     (the seal); adds to tribute.offered and offeredTotal; emits `offered`. Each seal also adds shield (shield.ts).
 
 import { buildingAt, neighbor } from './grid.ts'
 import { addTribute } from './shield.ts'
+import { baitReserved } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
 
@@ -65,6 +66,10 @@ export function stepDispenser(
   }
   if (b.item === null || (planet.stock[b.item] ?? 0) <= 0) {
     b.status = 'empty'
+    return
+  }
+  if (baitReserved(planet, defs, b.item)) {
+    b.status = 'blocked'
     return
   }
   const n = neighbor(b.x, b.y, b.dir)

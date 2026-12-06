@@ -87,6 +87,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ## 6. Catching
 
 - Bait traps first: the bait item decides the species. **[CONFIRMED]** 60 s per catch, 3 bait items. 2 free traps on Ember, 1 on Mire, more cost 5 ingots each. **[PROVISIONAL]**
+- Bait reserve: a dispenser does not draw a non-diet bait item (ore) from stock while a trap waits for it and stock is at most the bait cost, so a hungry smelter cannot keep a beetle trap from ever arming. Diet items (coal) are never held back. **[PROVISIONAL]** (Step 24a)
 - An active throw for rare creatures is **[LATER]**.
 
 ## 7. Breeding
@@ -211,7 +212,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - **D8** The Mire tab is visible but locked until the first landing.
 - **D9** A tab hidden for more than 60 s is treated as offline catch-up on return (content number).
 - **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Only harnesses can go on deposits.
-- **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant".
+- **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant". It does not help when the only mole is rigged (rigged creatures do not drop), so there is a second net: **coal relief** **[PROVISIONAL]** (Step 24a). On a planet that has a creature, whose stock and trough hold none of its diet item and where no rigged harvester that is still fed works a deposit of that item, 1 diet item is added to stock every pen-drop interval (20 s). It stops by itself once a coal (spore) harvester works or stock is above 0. Never a game over, nothing is taken from the player.
 - **D12** Parents are not locked during incubation; the egg's traits are rolled when breeding starts.
 
 ## 16. Open questions

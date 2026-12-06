@@ -4,6 +4,9 @@
 // of the species whose `bait` is the trap's bait on this planet (the 'catch' stream), pens it with
 // a full meter, and disarms; the next tick it re-arms if bait is still in stock (D4 auto-repeat).
 // With no free slot the trap holds the finished catch (progress stays at catchTicks) until one frees.
+// Bait reserve: a dispenser does not take a non-diet bait item (ore) out of stock while a trap is waiting for it
+// and stock is at or below `baitCost`, so a hungry smelter cannot keep stock under the cost forever.
+// Diet items (coal) are never held back: feeding creatures comes first, and holding could stop a mole for good.
 // Status is derived (`trapStatus`), not stored, so the Trap shape and stateHash stay unchanged.
 
 import { rollWild } from './creatures.ts'
@@ -74,4 +77,11 @@ export function stepTraps(state: GameState, defs: Defs, planet: PlanetState): vo
       state.events.push({ type: 'milestone', tick: state.tick, id: 'firstCatch' })
     }
   }
+}
+
+/** True when a dispenser must leave `item` in stock for a waiting trap (see the header). */
+export function baitReserved(planet: PlanetState, defs: Defs, item: ItemId): boolean {
+  if (!planet.traps.some((t) => t.bait === item && !t.armed)) return false
+  if (Object.values(defs.species).some((sp) => sp.diet === item)) return false
+  return (planet.stock[item] ?? 0) <= defs.tuning.trap.baitCost
 }
