@@ -7,6 +7,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Point } from '../sim/grid.ts'
 import type { BuildingKind, Dir, PlanetId } from '../sim/types.ts'
+import type { WelcomeView } from './offlineView.ts'
+import type { LoadProblem } from './session.ts'
 
 /** A building kind to place, or null (select mode). */
 export type Tool = BuildingKind | null
@@ -15,6 +17,20 @@ export type Toast = { id: number; text: string; tone: 'bad' | 'info' | 'good'; v
 
 /** Side panel tab (Build and Pen from Step 19; Ship and Stock from Step 20). */
 export type SideTab = 'build' | 'pen' | 'ship' | 'stock'
+
+/** What the settings dialog and the save warning show (Step 21). Never part of the game save. */
+export type SaveStatus = {
+  /** Autosave is running. */
+  autosave: boolean
+  /** Why it is off (dev session, load problem, no storage), or null while on. */
+  offReason: string | null
+  /** Epoch ms of the last successful save this session, or null. */
+  lastSavedMs: number | null
+  /** The last save attempt failed with this reason (cleared by the next success). */
+  failure: string | null
+}
+
+export const INITIAL_SAVE_STATUS: SaveStatus = { autosave: false, offReason: null, lastSavedMs: null, failure: null }
 
 export type UiState = {
   activePlanet: PlanetId
@@ -32,6 +48,13 @@ export type UiState = {
   helpOpen: boolean
   /** First-run hints switched off (loaded from `prefs`, never saved with the game). */
   hintsOff: boolean
+  /** Settings and save dialog open (Step 21). */
+  settingsOpen: boolean
+  /** A welcome-back report waiting to be shown (deferred while another dialog is open). */
+  welcome: WelcomeView | null
+  /** The stored save could not be used; the notice stays until the player picks a way forward. */
+  problem: LoadProblem | null
+  save: SaveStatus
 }
 
 export const TOAST_MS = 3200
@@ -63,6 +86,10 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     toast: null,
     helpOpen: false,
     hintsOff: false,
+    settingsOpen: false,
+    welcome: null,
+    problem: null,
+    save: INITIAL_SAVE_STATUS,
   }
   let toastId = 0
   const listeners = new Set<() => void>()

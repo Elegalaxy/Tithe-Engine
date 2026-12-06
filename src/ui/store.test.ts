@@ -122,3 +122,20 @@ describe('subscribeEvents', () => {
     expect(batches.length).toBe(1)
   })
 })
+
+describe('subscribeCommands (Step 21)', () => {
+  it('fires after accepted commands only, never for ticks or rejected commands', () => {
+    const store = createStore(DEFS, newGameState(DEFS, null, 'cmd-hook'))
+    let n = 0
+    const stop = store.subscribeCommands(() => (n += 1))
+    store.advance(5)
+    expect(n).toBe(0)
+    expect(store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 99, bait: null }).ok).toBe(false)
+    expect(n).toBe(0)
+    expect(store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'coal' }).ok).toBe(true)
+    expect(n).toBe(1)
+    stop()
+    store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 0, bait: null })
+    expect(n).toBe(1)
+  })
+})

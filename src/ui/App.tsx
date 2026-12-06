@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { DEFS } from '../content/index.ts'
 import { handleHotkey, confirmAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
+import { bootBrowser } from './boot.ts'
 import { debugLog } from './debug.ts'
 import EndOverlay from './EndOverlay.tsx'
 import HelpOverlay from './HelpOverlay.tsx'
@@ -11,14 +11,16 @@ import { interpretKey, spaceAction } from './hotkeys.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
-import { loadPrefs } from './prefs.ts'
 import ShieldLedger from './ShieldLedger.tsx'
+import SaveNotice from './SaveNotice.tsx'
+import SettingsMenu from './SettingsMenu.tsx'
 import SidePanel from './SidePanel.tsx'
-import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState, useSnapshot } from './store.ts'
+import { useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
 import { pickToast } from './toasts.ts'
 import TopBar from './TopBar.tsx'
-import { createUiStore, useUi } from './uiState.ts'
+import { useUi } from './uiState.ts'
+import WelcomeBack from './WelcomeBack.tsx'
 
 function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
@@ -32,22 +34,9 @@ function isGrid(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.classList.contains('grid-canvas')
 }
 
-/** Dev loaders (never saved): `?layout=<name>` builds that layout on a fresh game; `?shield=<points>&lockdown=1` forces the ledger stage; `?planet=mire` unlocks Mire and opens its tab. */
-function layoutFromUrl(): string | null {
-  return new URLSearchParams(window.location.search).get('layout')
-}
-
 export default function App() {
-  const [store] = useState(() =>
-    createStore(DEFS, applyDevPlanet(applyDevShield(newGameState(DEFS, layoutFromUrl()), window.location.search), window.location.search)),
-  )
-  const [uiStore] = useState(() => {
-    const s = createUiStore()
-    const dev = devPlanetFromUrl(window.location.search)
-    if (dev !== null) s.setPlanet(dev)
-    s.set({ hintsOff: loadPrefs().hintsOff })
-    return s
-  })
+  // Boot reads the URL, the save and the clock once (dev params `?layout`, `?shield`, `?planet` skip the save).
+  const [{ store, ui: uiStore, session }] = useState(bootBrowser)
   const snap = useSnapshot(store)
   const ui = useUi(uiStore)
   // A locked planet is never shown (e.g. after a state swap).
@@ -89,13 +78,22 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
+    // Autosave, and hidden-tab catch-up (D9).
+    const stopSession = session.start()
+    const onVisibility = (): void => (document.visibilityState === 'hidden' ? session.onHidden() : session.onVisible())
+    const onPageHide = (): void => session.onHidden()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
     return () => {
       stop()
       stopEvents()
+      stopSession()
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [store, uiStore])
+  }, [store, uiStore, session])
 
   const ctx: Ctx = { store, ui: uiStore }
   return (
@@ -110,7 +108,10 @@ export default function App() {
       >
         Skip to the grid
       </a>
-      <TopBar store={store} snap={snap} planet={active} onHelp={() => uiStore.set({ helpOpen: true })}>
+      <TopBar store={store} snap={snap} planet={active} onHelp={() => uiStore.set({ helpOpen: true })}
+        onSettings={() => uiStore.set({ settingsOpen: true })}
+        saveFailure={ui.save.failure}
+      >
         <PlanetTabs snap={snap} active={active} ui={uiStore} />
       </TopBar>
       <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} />
@@ -124,6 +125,9 @@ export default function App() {
       </div>
       <EndOverlay ctx={ctx} snap={snap} />
       <HelpOverlay ctx={ctx} ui={ui} />
+      <SettingsMenu store={store} uiStore={uiStore} session={session} ui={ui} />
+      <WelcomeBack store={store} uiStore={uiStore} snap={snap} ui={ui} />
+      <SaveNotice store={store} session={session} ui={ui} />
       <Toast toast={ui.toast} />
     </main>
   )

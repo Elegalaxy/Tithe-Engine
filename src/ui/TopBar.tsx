@@ -17,12 +17,17 @@ export default function TopBar({
   snap,
   planet,
   onHelp,
+  onSettings,
+  saveFailure,
   children,
 }: {
   store: GameStore
   snap: Snapshot
   planet: PlanetId
   onHelp: () => void
+  onSettings: () => void
+  /** Reason of the last failed save, or null: shown as a warning on the save button. */
+  saveFailure: string | null
   children?: ReactNode
 }) {
   const s = snap.state
@@ -58,6 +63,15 @@ export default function TopBar({
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className={`help-btn save-btn${saveFailure === null ? '' : ' is-failing'}`}
+        aria-label={saveFailure === null ? 'Save and settings' : `Save and settings. Warning: the last save failed (${saveFailure})`}
+        title={saveFailure === null ? 'Save and settings' : `Last save failed: ${saveFailure}`}
+        onClick={onSettings}
+      >
+        <Icon name={saveFailure === null ? 'save' : 'warning'} size={18} />
+      </button>
       <button type="button" className="help-btn" aria-label="Help and keys" title="Help and keys (?)" onClick={onHelp}>
         <Icon name="info" size={18} />
       </button>

@@ -36,6 +36,8 @@ export type GameStore = {
   subscribe(listener: () => void): () => void
   /** Sim events of every tick run by `advance`, in order, once per batch (never for commands). */
   subscribeEvents(listener: (events: SimEvent[]) => void): () => void
+  /** Called after every accepted command, group, undo and redo (the autosave debounce hooks here). */
+  subscribeCommands(listener: () => void): () => void
   /** One command. Build commands (place, remove, rotate, configure) become one undo entry. */
   dispatch(cmd: Command): CommandResult
   /** Several commands as ONE action and ONE undo entry; all-or-nothing. */
@@ -94,6 +96,10 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
   let snapshot: Snapshot = { state, speed, undo: undoView() }
   const listeners = new Set<() => void>()
   const eventListeners = new Set<(events: SimEvent[]) => void>()
+  const commandListeners = new Set<() => void>()
+  const commandDone = (): void => {
+    for (const l of [...commandListeners]) l()
+  }
   const publish = (): void => {
     snapshot = { state, speed, undo: undoView() }
     for (const l of [...listeners]) l()
@@ -116,6 +122,10 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
       eventListeners.add(listener)
       return () => eventListeners.delete(listener)
     },
+    subscribeCommands(listener) {
+      commandListeners.add(listener)
+      return () => commandListeners.delete(listener)
+    },
     dispatch(cmd) {
       const inverse = isUndoable(cmd) ? inverseOf(state, cmd) : null
       const label = inverse === null ? '' : labelFor(state, defs, cmd)
@@ -128,6 +138,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
         }
         debugLog('[store]', `dispatch ${cmd.type} -> ok`)
         throttle.flush()
+        commandDone()
       } else {
         debugLog('[store]', `dispatch ${cmd.type} -> rejected ${result.reason}`)
       }
@@ -145,6 +156,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
       history = pushUndo(history, { label, forward: cmds, inverse: out.inverse, idBefore, idAfter: state.nextId })
       debugLog('[store]', `group '${label}' ok (${cmds.length} commands)`)
       throttle.flush()
+      commandDone()
       return { ok: true }
     },
     undo() {
@@ -153,6 +165,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
       history = out.history
       debugLog('[store]', `undo ${out.ok ? 'ok' : out.reason}`)
       throttle.flush()
+      if (out.ok) commandDone()
       return out
     },
     redo() {
@@ -161,6 +174,7 @@ export function createStore(defs: Defs, initial: GameState, deps?: Partial<Throt
       history = out.history
       debugLog('[store]', `redo ${out.ok ? 'ok' : out.reason}`)
       throttle.flush()
+      if (out.ok) commandDone()
       return out
     },
     setSpeed(next) {

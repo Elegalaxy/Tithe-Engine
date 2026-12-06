@@ -78,6 +78,7 @@ export const SHAPES = {
   tribute: 'M5 3h14v18H5z M8 7h8v1.500H8z M8 11h8v1.500H8z M8 15h5v1.500H8z',
   clock: `${CIRCLE} M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M11 7h2v5.500l3 2-1 1.500-4-2.800z`,
   warning: 'M12 2L23 21H1z M11 9h2v6h-2z M11 16.500h2v2h-2z',
+  save: 'M4 3h13l3 3v15H4z M7 5v5h9V5z M7 13h10v6H7z',
   info: `${CIRCLE} M11 10.500h2V17h-2z M11 7h2v2h-2z`,
 
   // ledger stamps
