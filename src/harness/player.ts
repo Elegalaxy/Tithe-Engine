@@ -25,6 +25,11 @@
 // (max CASUAL.maxBreeds) and rigs a clearly better child. Every number of that behaviour is in CASUAL.
 // Left out (needs commands or knowledge a casual player would not use): reading the layout from a
 // guide, upgrading harnesses, hand-feeding with topUp on a schedule, reacting to toasts or the hint bar.
+// 'slow' (measurement scenario for shield pressure) is the casual machinery with the SLOW behaviour table:
+// long gaps between visits, late noticing, 10 min away every ~10 min, never buys, breeds or swaps, lets fuel
+// run low, and (SLOW_AFTER_LANDING) is away even longer once on Mire, which is when the shield drains. It uses
+// only existing commands. Every run records `pressure` (minutes below 50 / 25 points, cuts, lockdown) from the
+// shield and the cut/lockdown events, and the `flow` of intake/dispenser events per item (overproduction.ts).
 //
 // Layout (stock-centric; every harness is fed by dispensers pulling from planet stock and every
 // output goes through an Intake back into stock, so the player never has to route a mixed belt):
@@ -109,6 +114,63 @@ export const CASUAL = {
   breedSpecies: { ember: 'beetle', mire: 'grub' } as Record<PlanetId, SpeciesId>,
   /** Phase time budgets are multiplied by this, since a casual player is slow on purpose (harness setting). */
   budgetScale: 3,
+  /** Render beetle: start when fuel stock is below `fuelLow`, stop at `fuelHigh` (player choice). */
+  fuelLow: FUEL_LOW,
+  fuelHigh: FUEL_HIGH,
+  /** Game minute before which the player buys no slot or trap (player choice; 0 = no wait). */
+  buyAfterMin: 0,
+}
+
+/** The shape of a casual-style behaviour table (CASUAL and SLOW). */
+export type Behaviour = typeof CASUAL
+
+/**
+ * Slow-player behaviour (measurement scenario for shield pressure): casual-style imperfections, much
+ * lazier. Every value here is a PLAYER CHOICE, not a game number. Used only when the policy is 'slow'.
+ * It uses only commands the sim already has; nothing here changes a game number.
+ */
+export const SLOW: Behaviour = {
+  /** Seconds between two sessions of action (player choice: checks the game about once a minute or two). */
+  actGapSec: [90, 300],
+  /** Seconds before the player notices something new (player choice: often misses a toast for minutes). */
+  noticeSec: [120, 600],
+  /** First break after about 8 min, then a break about every 15 min of play (player choice). */
+  firstAwayMin: 6,
+  awayEveryMin: 10,
+  awayJitter: 0.25,
+  /** Each break is 10 min with no command issued (player choice). */
+  awayLenMin: 15,
+  /** Builds in swapped order half the time, rigs the best creature only half the time (player choice). */
+  buildSwapChance: 0.5,
+  rigBestChance: 0.5,
+  /** Buys nothing: no slots, no extra trap, and not before game minute 90 anyway (player choice). */
+  purchaseMargin: 40,
+  slotBuyCap: 0,
+  trapCap: 1,
+  buyAfterMin: 90,
+  /** Never breeds, retires or swaps creatures (player choice). */
+  maxBreeds: 0,
+  surplusPenned: 0,
+  retireGap: 99,
+  swapGap: 99,
+  breedSpecies: CASUAL.breedSpecies,
+  /** Phase budgets are scaled up so the run reaches the shield trouble instead of stalling early (harness setting). */
+  budgetScale: 12,
+  /** Lets the fuel stock run down before cooking more, so the ship sometimes waits for fuel (player choice: ships rarely). */
+  fuelLow: 4,
+  fuelHigh: 6,
+}
+
+/**
+ * Slow policy only: behaviour that replaces SLOW's once the ship has landed on Mire (player choice: "the
+ * line runs itself now, I will look in later"). Checks the game rarely, notices late and stays away long;
+ * this is what lets the shield drain (it only drains after landing) for long enough to reach the cut zone.
+ */
+export const SLOW_AFTER_LANDING: Partial<Behaviour> = {
+  actGapSec: [120, 600],
+  noticeSec: [300, 1200],
+  awayLenMin: 30,
+  awayEveryMin: 8,
 }
 
 const E: Dir = 1
@@ -227,8 +289,8 @@ type PhaseDef = {
 const EMBER_CORE = ['coalMole1', 'oreMole1']
 const EMBER_SMELT = [...EMBER_CORE, 'oreMole2', 'smelt1']
 const EMBER_FULL = [...EMBER_SMELT, 'render', 'coalMole2', 'smelt2']
-const EMBER_SEALS = [...EMBER_FULL, 'stamp']
-const MIRE_LINE = ['grub1', 'moth1', 'grub2']
+export const EMBER_SEALS = [...EMBER_FULL, 'stamp']
+export const MIRE_LINE = ['grub1', 'moth1', 'grub2']
 
 export const PHASES: PhaseDef[] = [
   { id: 'opening', goal: 'bait the traps and catch the first creature', budgetMinutes: 10, wants: EMBER_CORE, isDone: (s) => s.milestones.firstCatch !== undefined },
@@ -272,6 +334,19 @@ export const MILESTONE_IDS = [
 ] as const
 export type MilestoneId = (typeof MILESTONE_IDS)[number]
 
+export type ShieldPressure = {
+  /** Game minutes (after landing on Mire) with the shield below 50 points / below 25 points (the cut zone). */
+  minutesBelow50: number
+  minutesBelow25: number
+  /** Cuts applied (`cut` events) and the items and quantity taken. */
+  cuts: number
+  cutTaken: Record<ItemId, number>
+  /** Lockdown started at least once; ended again at least once; still on at the end of the run. */
+  lockdownEntered: boolean
+  lockdownRecovered: boolean
+  endedInLockdown: boolean
+}
+
 export type HarnessStatusMinutes = { ok: number; idle: number; blocked: number; dormant: number; empty: number; noRecipe: number }
 
 export type Diagnostics = {
@@ -307,6 +382,11 @@ export type PlayerResult = {
   stock: Record<PlanetId, Record<ItemId, number>>
   shield: { min: number; avg: number; final: number }
   lockdownMinutes: number
+  /** How hard the Assessors pressed (measured from the shield and from cut/lockdown events; no sim state added). */
+  pressure: ShieldPressure
+  /** Stock at the start, and per planet and item the count of intake events (made) and dispenser events (drawn) over the run. */
+  startStock: Record<PlanetId, Record<ItemId, number>>
+  flow: Record<PlanetId, Record<ItemId, { intake: number; dispensed: number }>>
   diagnostics: Diagnostics
   seals: number
   trips: number
@@ -339,6 +419,10 @@ type Run = {
 export type CasualCounts = { breeds: number; retired: number; swaps: number; slotsBought: number; trapsBought: number }
 
 type CasualCtx = {
+  /** Behaviour table of the policy (CASUAL or SLOW). */
+  cfg: Behaviour
+  /** The table in force after landing on Mire (same object as `cfg` when the policy does not change). */
+  lateCfg: Behaviour
   rand: () => number
   counts: CasualCounts
   /** The phase the player believes it is in (lags the real one by a notice delay). */
@@ -366,6 +450,11 @@ function seededRand(text: string): () => number {
   }
 }
 
+/** The behaviour table in force now: SLOW switches to its after-landing table once on Mire. */
+function nowCfg(run: Run, c: CasualCtx): Behaviour {
+  return run.state.flags.landedOnMire ? c.lateCfg : c.cfg
+}
+
 function between(c: CasualCtx, range: readonly number[]): number {
   return range[0] + c.rand() * (range[1] - range[0])
 }
@@ -382,7 +471,7 @@ function noticed(run: Run, key: string, need: boolean): boolean {
     return false
   }
   const tick = run.state.tick
-  const seen = (c.since[key] ??= { at: tick, delay: Math.round(between(c, CASUAL.noticeSec) * TICKS_PER_SECOND) })
+  const seen = (c.since[key] ??= { at: tick, delay: Math.round(between(c, nowCfg(run, c).noticeSec) * TICKS_PER_SECOND) })
   return tick - seen.at >= seen.delay
 }
 
@@ -428,7 +517,7 @@ function score(c: Creature): number {
 function pickPenned(run: Run, planet: PlanetId, species: SpeciesId): Creature | undefined {
   const best = bestPenned(run.state, planet, species)
   if (run.casual === null || best === undefined) return best
-  if (run.casual.rand() < CASUAL.rigBestChance) return best
+  if (run.casual.rand() < run.casual.cfg.rigBestChance) return best
   return run.state.creatures.find((c) => c.planet === planet && c.species === species && c.rig === null)
 }
 
@@ -579,7 +668,7 @@ function tendHolds(run: Run, wanted: Station[]): void {
     let want = need === 0 ? true : on ? have >= need : have >= need + HOLD_MARGIN
     if (st.recipe === 'render') {
       const fuel = stockOf(run.state, 'ember', run.defs.tuning.ship.fuelItem)
-      want = want && (fuel < FUEL_LOW || (on && fuel < FUEL_HIGH))
+      want = want && (fuel < (run.casual?.cfg.fuelLow ?? FUEL_LOW) || (on && fuel < (run.casual?.cfg.fuelHigh ?? FUEL_HIGH)))
     }
     if (want !== on) issue(run, { type: 'configure', planet: st.planet, x: st.controlled.x, y: st.controlled.y, item: want ? item : null })
   }
@@ -646,10 +735,10 @@ const pennedOf = (state: GameState, planet: PlanetId, species: SpeciesId): Creat
 /** Extra catches the casual player wants on `planet`: one more of the breed species while it holds too few. */
 function surplusDemand(run: Run, planet: PlanetId, demanded: number): SpeciesId[] {
   const c = run.casual
-  const species = CASUAL.breedSpecies[planet]
-  if (c === null || species === undefined || c.counts.breeds >= CASUAL.maxBreeds || !allRigged(run)) return []
+  const species = c?.cfg.breedSpecies[planet]
+  if (c === null || species === undefined || c.counts.breeds >= c.cfg.maxBreeds || !allRigged(run)) return []
   const room = freeSlots(run.state, planet) - demanded - 1
-  if (room < 1 || pennedOf(run.state, planet, species).length >= CASUAL.surplusPenned) return []
+  if (room < 1 || pennedOf(run.state, planet, species).length >= c.cfg.surplusPenned) return []
   return [species]
 }
 
@@ -677,17 +766,18 @@ function tendPurchases(run: Run): void {
   const c = run.casual
   const s = run.state
   if (c === null || !s.ship.repaired || !s.flags.landedOnMire) return // never starve the repair or the Mire kit
+  if (s.tick < c.cfg.buyAfterMin * TICKS_PER_MINUTE) return
   const planet = s.planets.ember
   const ingots = planet.stock.ingot ?? 0
   const saved = run.saving.ember?.ingot ?? 0
   const slotCost = run.defs.tuning.pen.slotBuyCosts[planet.slotBuys]
-  if (slotCost !== undefined && planet.slotBuys < CASUAL.slotBuyCap && freeSlots(s, 'ember') < 2 && (allRigged(run) || penJammed(run, 'ember'))
-    && noticed(run, 'buySlots', ingots >= slotCost + CASUAL.purchaseMargin + saved)) {
+  if (slotCost !== undefined && planet.slotBuys < c.cfg.slotBuyCap && freeSlots(s, 'ember') < 2 && (allRigged(run) || penJammed(run, 'ember'))
+    && noticed(run, 'buySlots', ingots >= slotCost + c.cfg.purchaseMargin + saved)) {
     if (issue(run, { type: 'buySlots', planet: 'ember' })) c.counts.slotsBought += 1
     return
   }
   const trapCost = run.defs.tuning.trap.extraTrapCost.ingot ?? 0
-  if (planet.traps.length < CASUAL.trapCap && noticed(run, 'buyTrap', ingots >= trapCost + CASUAL.purchaseMargin + saved)) {
+  if (planet.traps.length < c.cfg.trapCap && noticed(run, 'buyTrap', ingots >= trapCost + c.cfg.purchaseMargin + saved)) {
     if (issue(run, { type: 'buyTrap', planet: 'ember' })) c.counts.trapsBought += 1
   }
 }
@@ -699,13 +789,13 @@ function tendBreeding(run: Run): void {
   const cfg = run.defs.tuning.breeding
   for (const pid of ['ember', 'mire'] as const) {
     const planet = run.state.planets[pid]
-    const species = CASUAL.breedSpecies[pid]
+    const species = c.cfg.breedSpecies[pid]
     if (!planet.unlocked || species === undefined) continue
     const penned = pennedOf(run.state, pid, species)
     const bestAll = Math.max(...run.state.creatures.filter((o) => o.planet === pid && o.species === species).map(score))
     // 1. a better penned creature replaces the worst rigged one (one swap per visit)
     const rigged = run.state.creatures.filter((o) => o.planet === pid && o.species === species && o.rig !== null).sort((a, b) => score(a) - score(b))
-    if (penned.length > 0 && rigged.length > 0 && score(penned[0]) >= score(rigged[0]) + CASUAL.swapGap) {
+    if (penned.length > 0 && rigged.length > 0 && score(penned[0]) >= score(rigged[0]) + c.cfg.swapGap) {
       const spot = Object.values(STATIONS).find((st) => st.planet === pid && harnessAt(planet, st.x, st.y)?.creatureId === rigged[0].id)
       if (spot !== undefined && issue(run, { type: 'unrig', creatureId: rigged[0].id })) {
         if (issue(run, { type: 'rig', creatureId: penned[0].id, x: spot.x, y: spot.y })) c.counts.swaps += 1
@@ -714,12 +804,12 @@ function tendBreeding(run: Run): void {
     }
     // 2. essence: retire the worst penned creature when it is clearly worse, or when essence is short
     const worst = penned[penned.length - 1]
-    if (c.counts.breeds < CASUAL.maxBreeds && penned.length > 2 && (score(worst) <= bestAll - CASUAL.retireGap || run.state.essence < cfg.essenceCost)) {
+    if (c.counts.breeds < c.cfg.maxBreeds && penned.length > 2 && (score(worst) <= bestAll - c.cfg.retireGap || run.state.essence < cfg.essenceCost)) {
       if (issue(run, { type: 'retire', creatureId: worst.id })) c.counts.retired += 1
       continue
     }
     // 3. breed the two best, one egg at a time
-    if (c.counts.breeds < CASUAL.maxBreeds && penned.length >= 2 && planet.eggs.length === 0 && run.state.essence >= cfg.essenceCost && freeSlots(run.state, pid) >= 1) {
+    if (c.counts.breeds < c.cfg.maxBreeds && penned.length >= 2 && planet.eggs.length === 0 && run.state.essence >= cfg.essenceCost && freeSlots(run.state, pid) >= 1) {
       if (issue(run, { type: 'breed', a: penned[0].id, b: penned[1].id })) c.counts.breeds += 1
     }
   }
@@ -728,7 +818,7 @@ function tendBreeding(run: Run): void {
 /** Casual: sometimes build the second unbuilt station of a planet before the first. */
 function reorder(run: Run, wanted: Station[]): Station[] {
   const c = run.casual
-  if (c === null || c.rand() >= CASUAL.buildSwapChance) return wanted
+  if (c === null || c.rand() >= c.cfg.buildSwapChance) return wanted
   const open = wanted.map((st, i) => ({ st, i })).filter(({ st }) => harnessAt(run.state.planets[st.planet], st.x, st.y) === undefined)
   if (open.length < 2 || open[0].st.planet !== open[1].st.planet) return wanted
   // Rigging an ore mole before the first coal mole can soft-lock the opening (Step 24 finding); a guide would warn the player.
@@ -766,18 +856,18 @@ function casualStep(run: Run, truePhase: PhaseId): void {
   const tick = run.state.tick
   if (truePhase !== c.truePhase) {
     c.truePhase = truePhase
-    c.phaseNoticeAt = tick + Math.round(between(c, CASUAL.noticeSec) * TICKS_PER_SECOND)
+    c.phaseNoticeAt = tick + Math.round(between(c, nowCfg(run, c).noticeSec) * TICKS_PER_SECOND)
   }
   if (tick >= c.phaseNoticeAt) c.perceived = c.truePhase
   if (tick < c.awayUntil) return
   if (tick >= c.nextAwayAt) {
-    c.awayUntil = tick + CASUAL.awayLenMin * TICKS_PER_MINUTE
-    const jitter = 1 + (c.rand() * 2 - 1) * CASUAL.awayJitter
-    c.nextAwayAt = c.awayUntil + Math.round(CASUAL.awayEveryMin * TICKS_PER_MINUTE * jitter)
+    c.awayUntil = tick + nowCfg(run, c).awayLenMin * TICKS_PER_MINUTE
+    const jitter = 1 + (c.rand() * 2 - 1) * nowCfg(run, c).awayJitter
+    c.nextAwayAt = c.awayUntil + Math.round(nowCfg(run, c).awayEveryMin * TICKS_PER_MINUTE * jitter)
     return
   }
   if (tick < c.nextActAt) return
-  c.nextActAt = tick + Math.round(between(c, CASUAL.actGapSec) * TICKS_PER_SECOND)
+  c.nextActAt = tick + Math.round(between(c, nowCfg(run, c).actGapSec) * TICKS_PER_SECOND)
   act(run, c.perceived)
 }
 
@@ -806,16 +896,19 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     casual: null,
   }
   const policy: Policy = opts.policy ?? 'floor'
-  if (policy === 'casual') {
-    const rand = seededRand(`${opts.seed}|casual`)
+  if (policy === 'casual' || policy === 'slow') {
+    const cfg = policy === 'slow' ? SLOW : CASUAL
+    const rand = seededRand(`${opts.seed}|${policy}`)
     run.casual = {
+      cfg,
+      lateCfg: policy === 'slow' ? { ...cfg, ...SLOW_AFTER_LANDING } : cfg,
       rand,
       counts: { breeds: 0, retired: 0, swaps: 0, slotsBought: 0, trapsBought: 0 },
       perceived: 'opening',
       truePhase: 'opening',
       phaseNoticeAt: 0,
       nextActAt: 0,
-      nextAwayAt: Math.round(CASUAL.firstAwayMin * TICKS_PER_MINUTE * (1 + (rand() * 2 - 1) * CASUAL.awayJitter)),
+      nextAwayAt: Math.round(cfg.firstAwayMin * TICKS_PER_MINUTE * (1 + (rand() * 2 - 1) * cfg.awayJitter)),
       awayUntil: 0,
       since: {},
     }
@@ -837,6 +930,11 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   let shieldSum = 0
   let shieldN = 0
   let lockdownSteps = 0
+  let steps50 = 0
+  let steps25 = 0
+  const pressure: ShieldPressure = { minutesBelow50: 0, minutesBelow25: 0, cuts: 0, cutTaken: {}, lockdownEntered: false, lockdownRecovered: false, endedInLockdown: false }
+  const startStock: PlayerResult['startStock'] = { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } }
+  const flow: PlayerResult['flow'] = { ember: {}, mire: {} }
   let stalled: PlayerResult['stalled'] = null
   let phase = currentPhase(run.state, run.seen)
   let phaseStart = 0
@@ -845,6 +943,16 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     for (const e of events) {
       if (e.type === 'intake' && e.item === 'ingot' && run.seen.firstIngot === undefined) run.seen.firstIngot = e.tick
       if (e.type === 'intake' && e.item === 'cloth' && e.planet === 'mire' && run.seen.firstWoven === undefined) run.seen.firstWoven = e.tick
+      if (e.type === 'intake') (flow[e.planet][e.item] ??= { intake: 0, dispensed: 0 }).intake += 1
+      if (e.type === 'dispensed') (flow[e.planet][e.item] ??= { intake: 0, dispensed: 0 }).dispensed += 1
+      if (e.type === 'cut') {
+        pressure.cuts += 1
+        pressure.cutTaken[e.item] = (pressure.cutTaken[e.item] ?? 0) + e.qty
+      }
+      if (e.type === 'lockdown') {
+        if (e.active) pressure.lockdownEntered = true
+        else pressure.lockdownRecovered = true
+      }
       if (e.type === 'offered' && run.seen.firstSeal === undefined) run.seen.firstSeal = e.tick
       if (e.type === 'shipLanded' && e.at === 'ember' && run.clothAboard && run.seen.clothHome === undefined) run.seen.clothHome = e.tick
     }
@@ -869,6 +977,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     if (run.state.flags.landedOnMire) {
       shieldSum += pts
       shieldN += 1
+      if (pts < 50) steps50 += 1
+      if (pts < 25) steps25 += 1
     }
     if (run.state.shield.lockdown) lockdownSteps += 1
     const next = currentPhase(run.state, run.seen)
@@ -878,7 +988,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
       phaseStart = run.state.tick
     }
     if (phase === 'done') break
-    const budget = (PHASES.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY) * (run.casual === null ? 1 : CASUAL.budgetScale)
+    const budget = (PHASES.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY) * (run.casual === null ? 1 : run.casual.cfg.budgetScale)
     if (run.state.tick - phaseStart > budget * TICKS_PER_MINUTE) {
       act(run, run.casual === null ? phase : run.casual.perceived) // refresh `waiting` for the report
       stalled = { phase, atTick: run.state.tick, reason: 'phaseBudget', waitingFor: run.waiting }
@@ -910,6 +1020,9 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     stock: { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } },
     shield: { min: shieldMin, avg: shieldN === 0 ? shieldPoints(run.state) : shieldSum / shieldN, final: shieldPoints(run.state) },
     lockdownMinutes: lockdownSteps * stepMin,
+    pressure: { ...pressure, minutesBelow50: steps50 * stepMin, minutesBelow25: steps25 * stepMin, endedInLockdown: run.state.shield.lockdown },
+    startStock,
+    flow,
     diagnostics: diag,
     seals: run.state.tribute.offeredTotal,
     trips: run.state.ship.trips,

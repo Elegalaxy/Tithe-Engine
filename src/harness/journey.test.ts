@@ -1,8 +1,11 @@
-// Tests for the journey batch, overrides, formatting and the player CLI path (plan Step 23), including --policy.
+// Tests for the journey batch, overrides, formatting and the player CLI path (plan Step 23), including --policy
+// (floor, casual, slow) and the end-stock (overproduction) report shape (Step 24e).
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { parsePlayerArgs } from './args.ts'
 import { applyOverrides, journeySeeds, percentile, playerCommand, runJourney } from './journey.ts'
+import { OVERSTOCK_FACTOR, overproductionReport, tier1Needs } from './overproduction.ts'
+import { runPlayer } from './player.ts'
 
 const D = { minutes: 150, seeds: 20 }
 
@@ -27,6 +30,16 @@ describe('parsePlayerArgs', () => {
       ok: true,
       options: { seed: 'journey', policy: 'floor', seeds: 5, minutes: 150, json: true, sets: ['a.b=1'] },
     })
+  })
+  it('accepts --policy slow and defaults its minutes cap to 240, unless --minutes is given', () => {
+    expect(parsePlayerArgs(['--player', '--seed', 's', '--policy', 'slow'], D)).toEqual({
+      ok: true,
+      options: { seed: 's', policy: 'slow', seeds: null, minutes: 240, json: false, sets: [] },
+    })
+    const given = parsePlayerArgs(['--player', '--seed', 's', '--minutes', '90', '--policy', 'slow'], D)
+    expect(given.ok && given.options.minutes).toBe(90)
+    const casual = parsePlayerArgs(['--player', '--seed', 's', '--policy', 'casual'], D)
+    expect(casual.ok && casual.options.minutes).toBe(150)
   })
   it('rejects bad input', () => {
     const err = (...a: string[]) => {
@@ -54,6 +67,45 @@ describe('applyOverrides', () => {
     expect(() => applyOverrides(DEFS, ['nope.x=1'])).toThrow('no tuning number')
     expect(() => applyOverrides(DEFS, ['shield.sealShieldPoints=abc'])).toThrow('expected a number')
     expect(() => applyOverrides(DEFS, ['shield'])).toThrow('path=value')
+  })
+})
+
+describe('end-stock (overproduction) report', { timeout: 20000 }, () => {
+  it('derives the tier 1 needs from content', () => {
+    const t = DEFS.tuning
+    const needs = tier1Needs(DEFS)
+    expect(needs.seal).toBeUndefined()
+    // ingots: repair + one per seal + the Mire harnesses (3 stations); ore: two per ingot + the Ember harnesses (8)
+    expect(needs.ingot).toBe((t.ship.repairCost.ingot ?? 0) + t.tiers[0].needed + t.harness.buildCost.mire.ingot * 3)
+    expect(needs.ore).toBe(needs.ingot * 2 + t.harness.buildCost.ember.ore * 8)
+    expect(needs.cloth).toBe(t.tiers[0].needed)
+  })
+  it('has a row per planet and item with consistent fields, in text and JSON', () => {
+    const r = runPlayer(DEFS, { seed: 'a', minutes: 60 })
+    const rep = overproductionReport(r, DEFS)
+    expect(rep.reachedTier1).toBe(true)
+    expect(rep.threshold).toBe(OVERSTOCK_FACTOR)
+    const coal = rep.rows.find((x) => x.planet === 'ember' && x.item === 'coal')!
+    expect(coal.end).toBe(r.stock.ember.coal)
+    expect(coal.intake).toBeGreaterThan(0)
+    expect(coal.flagged).toBe(coal.end > OVERSTOCK_FACTOR * coal.needed)
+    for (const row of rep.rows) expect(Object.keys(row).sort()).toEqual(['dispensed', 'end', 'flagged', 'intake', 'item', 'needed', 'otherNet', 'planet', 'ratio'])
+    const out = playerCommand(['--player', '--seed', 'a', '--minutes', '60'], DEFS)
+    expect(out.lines.join('\n')).toContain('[overstock] ember  coal')
+    const json = JSON.parse(playerCommand(['--player', '--seed', 'a', '--minutes', '60', '--json'], DEFS).lines[0])
+    expect(json.overproduction.rows.length).toBe(rep.rows.length)
+    expect(json.pressure.cuts).toBe(0)
+  })
+  it('summarizes end stock over a batch as ordered percentiles with flags', () => {
+    const j = runJourney(DEFS, { seed: 'o', seeds: 3, minutes: 60 })
+    const o = j.summary.overproduction
+    expect(o.seeds).toBe(3)
+    for (const row of o.rows) {
+      expect(row.p10).toBeLessThanOrEqual(row.median)
+      expect(row.median).toBeLessThanOrEqual(row.p90)
+      expect(row.flagged).toBe(row.needed > 0 && row.median > OVERSTOCK_FACTOR * row.needed)
+    }
+    expect(o.rows.find((r) => r.planet === 'ember' && r.item === 'coal')).toBeDefined()
   })
 })
 

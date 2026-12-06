@@ -218,7 +218,7 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 ### Step 24: Balance pass for the (T) numbers
 - Status: `in progress`. Depends on: 23. 2026-12-06: user chose to RETARGET pace: GAME_DESIGN section 12 now treats the table as casual-player pace and the bot's ~23.5 min tier 1 as the floor (no economy slowdown). Remaining work is the targeted fixes below, not a pacing sweep.
-- Remaining: (a) DONE 2026-12-06 opening soft-lock (coal relief, D11); (b) DONE 2026-12-06 beetle bait reserve; (c) DONE 2026-12-06 early ship departure; (d) DONE 2026-12-06 mutation odds measured and raised to 35%; (e) overproduction (~289 coal, ~189 ingot idle) is acceptable only if casual pace consumes it, so re-check by hand.
+- Remaining: (a) DONE 2026-12-06 opening soft-lock (coal relief, D11); (b) DONE 2026-12-06 beetle bait reserve; (c) DONE 2026-12-06 early ship departure; (d) DONE 2026-12-06 mutation odds measured and raised to 35%; (e) overproduction (~289 coal, ~189 ingot idle) is acceptable only if casual pace consumes it: MEASURED 2026-12-07 (Step 24e, see Measurements), it is not consumed; no tuning done yet.
 - Progress: 2026-12-06 Step 24a: (a) root cause: rigged creatures never drop, so a lone mole rigged on ore with 0 coal had no source (penned-drop recovery of D11 needs a penned mole). Fix `stepRelief` in `src/sim/pen.ts` (content `pen.reliefTicks` 20 s): +1 diet item when the planet has a creature, stock and trough hold none and no fed rigged harvester works that deposit. (b) root cause: the trap steps before dispensers but a hungry smelter dispenser takes each ore as it arrives, so stock never reaches 3; fix `baitReserved` (`src/sim/traps.ts`, used in `stepDispenser`): non-diet bait is held while a trap waits and stock <= baitCost. Tests `src/harness/earlygame.test.ts`. Golden hash unchanged; bot medians unchanged within 0.1 min (tier 1 23.5).
 - Progress: 2026-12-06 Step 24b: (c) `quotasMet` in `src/sim/ship.ts`: the ship leaves when the hold meets every quota of the manifest for that planet (at least one quota > 0), or is full, or the 60 s timer ends; an empty manifest still waits the timer and leaves empty; unmet quota waits the timer; `shipStatus` reports `noFuel` as soon as quotas are met without fuel. No new state field, no save change. Golden hash unchanged. Tests: `ship.test.ts` (early departure, short stock, empty manifest, noFuel), `run.test.ts` emberStarter fuel 8 -> 4 (a second trip has already left by minute 6). (d) `src/harness/breedStats.ts` (`npm run sim -- --breed-stats [--seeds n] [--set path=value]`, 1000 breeds per seed, real `rollTraits`; `breeding.ts` gained `rollTraits`, same draw order). At 20% the any-trait beat rate is 1 per 5.6 breeds (aim 3-4): changed `tuning.breeding.mutationPct` 20 -> 35 (design section 7 first), now 1 per 3.5. Bot never breeds, so its run changes only through (c). UI copy to follow up: `shipView.ts` label 'Leaves (or when full) in' should say it also leaves once the manifest is loaded.
 
@@ -250,6 +250,33 @@ Commands (each with planet where relevant): `place`, `remove`, `rotate`, `config
 
 - Sweep cycle times, feed bases, seal shield value, fuel per trip, offline 2 h / 50% rule, mutation odds (aim +1 every 3-4 breeds). Record before/after tables in a Measurements section here. Change `GAME_DESIGN.md` first, then `tuning.ts`/`species.ts`; update golden hash on purpose. Only `[PROVISIONAL]` numbers change; `[CONFIRMED]` changes (D7, 15% drain) go to the user.
 - Acceptance: medians in section 12 bands, offline assertion holds, all tests pass.
+
+### Measurements (Step 24e: end-stock report and slow player; measurement only, no game numbers changed)
+- Progress: 2026-12-07 Step 24e: (1) every `--player` run now reports per planet and item the stock left unused at tier 1 (or at the cap), the intake events (made), dispenser events (drawn), and `otherNet` (start + intake - drawn - end: builds, repair, bait, shipping, cuts; negative = also arrived by ship, pen drops or relief), plus the tier 1 need derived from content (`tier1Needs` in `src/harness/overproduction.ts`: 25 seals expanded through recipes, repair cost, harness build costs of the 8 Ember + 3 Mire stations, fuel for `MIN_TIER1_TRIPS` = 2 trips; creature feed not counted) and a flag when end stock > `OVERSTOCK_FACTOR` (2) x need. Batch output gives p10/median/p90 and the number of seeds over. Included in `--json` (`overproduction` on a single run, `summary.overproduction` on a batch). The sim has no production counters and none were added. (2) `--policy slow` (default cap 240 min): the casual machinery with the `SLOW` table (acts every 1.5-5 min, notices 2-10 min late, 15 min away every ~10 min, never buys slots or traps, never breeds or swaps, lets fuel run low) and `SLOW_AFTER_LANDING` (acts every 2-10 min, notices 5-20 min late, 30 min away every ~8 min), because the shield only drains after landing. Every run also reports shield pressure (minutes below 50 and 25 points, lockdown minutes, cuts and what they took, lockdown entered/recovered/ended in). Floor and casual are unchanged (tier 1 medians 22.7 and 30.8, golden hash unchanged). Slow: 0 rejected commands, about 5 s per seed.
+- Unused stock at tier 1, 20 seeds, p10 / median / p90 (need = gross tier 1 need; a flag means median > 2 x need):
+
+| planet item | need | floor | casual | slow (at tier 1 or cap 240) |
+|---|---|---|---|---|
+| ember coal | 76 | 201 / 258 / 319 OVER | 231 / 348 / 464 OVER | 1562 / 2411 / 2930 OVER |
+| ember ore | 202 | 0 / 0 / 0 | 0 / 1 / 41 | 0 / 137 / 857 |
+| ember ingot | 77 | 138 / 174 / 200 OVER | 182 / 242 / 286 OVER | 1506 / 2152 / 2636 OVER |
+| ember cloth | 25 | 10 / 13 / 15 | 0 / 29 / 34 | 1 / 15 / 30 |
+| ember fuel | 8 | 9 / 11 / 14 | 9 / 18 / 26 OVER (15/20 seeds) | 4 / 47 / 261 OVER |
+| mire spores | 75 | 0 / 5 / 48 | 0 / 48 / 90 | 0 / 450 / 1146 OVER |
+| mire cloth | 25 | 34 / 39 / 53 | 36 / 43 / 54 | 27 / 52 / 72 OVER |
+
+- Reading: Ember overproduces coal (3.4x need for the floor bot, 4.6x casual) and ingot (2.3x floor, 3.1x casual); ore is consumed, cloth and fuel are near need. The surplus is idle stock, not a shortage: the economy is fed by dispensers that never stop. Mire coal/ingot (the kit) leftovers are 1-8 and not an issue. "Need" is game-wide, not per planet.
+- Slow player, 20 seeds, minutes (p10 / median / p90): landed on Mire 72.3 / 98.2 / 110.6, tier 1 150.7 / 183.8 / 213.1 (19/20 reached; seed journey-18 STALLED in cargoHome at the 240 min cap, shield 0, in lockdown).
+
+| measure | p10 | median | p90 | seeds |
+|---|---|---|---|---|
+| shield minimum (points) | 0.0 | 16.7 | 48.9 | |
+| minutes below 50 points | 0.8 | 34.2 | 68.3 | |
+| minutes below 25 points (cut zone) | 0.0 | 8.4 | 42.6 | |
+| minutes in lockdown | 0.0 | 0.0 | 17.2 | entered 4/20, recovered 3/20, ended in lockdown 1/20 |
+| cuts applied | 0 | 1 | 8 | 12/20 seeds had at least one cut |
+
+- Reading: with a lazy enough player the cut (below 25) appears in most seeds (8 cuts in the worst, taking coal and ingot stacks of hundreds), lockdown appears in 4/20 and recovers by sealing again in 3 of those. Floor and casual never get near it (shield minimum about 91). The cuts hit idle surplus, so they cost the player nothing while the overproduction above stands: a retarget of the cut (or less surplus) is a Step 24 decision, not made here.
 
 ### Step 25: Deploy to GitHub Pages
 - Status: `verified`. Pages enabled by the user 2026-12-06; the deploy workflow runs green on every push to main and https://elegalaxy.github.io/Tithe-Engine/ serves the build. Depends on: 22 (any time after 17).

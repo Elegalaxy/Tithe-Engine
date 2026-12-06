@@ -4,13 +4,18 @@
 //   single run : --player --seed <s> [--minutes <n>]   timeline, final stock, shield, diagnostics
 //   batch run  : --player --seeds <n> [--seed <base>]  seeds <base>-1 .. <base>-n, percentiles per milestone
 //   --json     : one JSON document instead of text lines
-//   --policy floor|casual : the perfect bot (default) or the casual player with human imperfections
+//   --policy floor|casual|slow : the perfect bot (default), the casual player with human imperfections, or a much
+//                lazier player that lets the shield fall into the cut and lockdown zones
+//   every run also reports the stock left unused at the end, per planet and item (overproduction.ts), and the
+//   shield pressure (minutes below 50 and 25 points, lockdown, cuts); a batch gives p10/median/p90 of both
 //   --set path=value : override a tuning number for this run (balance sweeps, plan Step 24)
 // Exit codes: 0 every run reached tier 1, 1 bad arguments, 2 at least one run did not finish
 // (stalled in a named phase, or ran out of minutes).
 
 import { parsePlayerArgs } from './args.ts'
 import type { PlayerCliOptions, Policy } from './args.ts'
+import { formatOverBatch, formatOverproduction, overproductionBatch, overproductionReport } from './overproduction.ts'
+import type { OverBatch } from './overproduction.ts'
 import { MILESTONE_IDS, PHASES, clock, runPlayer } from './player.ts'
 import type { MilestoneId, PhaseId, PlayerResult } from './player.ts'
 import type { Defs, ItemId } from '../sim/types.ts'
@@ -44,10 +49,23 @@ export type JourneySummary = {
   policy: Policy
   seeds: number
   completed: number
-  stalled: { seed: string; phase: PhaseId; reason: string; waitingFor: string[] }[]
+  stalled: { seed: string; phase: PhaseId; reason: string; waitingFor: string[]; inLockdown: boolean; shieldFinal: number }[]
   milestones: MilestoneSummary[]
   shieldMin: { p10: number; median: number; p90: number }
   lockdownMinutesTotal: number
+  /** Shield pressure over the seeds (slow policy exercises it; floor and casual normally show zeros). */
+  pressure: {
+    minutesBelow50: CountSummary
+    minutesBelow25: CountSummary
+    lockdownMinutes: CountSummary
+    cuts: CountSummary
+    /** Seeds that entered lockdown, that saw it end again, and that ended the run still in lockdown. */
+    lockdownEntered: number
+    lockdownRecovered: number
+    endedInLockdown: number
+  }
+  /** End stock per planet and item over the seeds, with the overproduction flags. */
+  overproduction: OverBatch
   rejectedTotal: number
   /** Casual policy only: what the player did per run (null for the floor policy). */
   casualCounts: Record<'breeds' | 'retired' | 'swaps' | 'slotsBought' | 'trapsBought' | 'rejected', CountSummary> | null
@@ -69,7 +87,7 @@ function countSummary(values: number[]): CountSummary {
   return { p10: percentile(sorted, 10), median: percentile(sorted, 50), p90: percentile(sorted, 90) }
 }
 
-function summarize(results: PlayerResult[], policy: Policy): JourneySummary {
+function summarize(results: PlayerResult[], policy: Policy, defs: Defs): JourneySummary {
   const milestones: MilestoneSummary[] = MILESTONE_IDS.map((id) => {
     const times = results
       .map((r) => r.timeline[id])
@@ -101,11 +119,23 @@ function summarize(results: PlayerResult[], policy: Policy): JourneySummary {
     seeds: results.length,
     completed: results.filter((r) => r.completed).length,
     stalled: results.flatMap((r) =>
-      r.stalled === null ? [] : [{ seed: r.seed, phase: r.stalled.phase, reason: r.stalled.reason, waitingFor: r.stalled.waitingFor }],
+      r.stalled === null
+        ? []
+        : [{ seed: r.seed, phase: r.stalled.phase, reason: r.stalled.reason, waitingFor: r.stalled.waitingFor, inLockdown: r.pressure.endedInLockdown, shieldFinal: r.shield.final }],
     ),
     milestones,
     shieldMin: { p10: percentile(shields, 10), median: percentile(shields, 50), p90: percentile(shields, 90) },
     lockdownMinutesTotal: results.reduce((n, r) => n + r.lockdownMinutes, 0),
+    pressure: {
+      minutesBelow50: countSummary(results.map((r) => r.pressure.minutesBelow50)),
+      minutesBelow25: countSummary(results.map((r) => r.pressure.minutesBelow25)),
+      lockdownMinutes: countSummary(results.map((r) => r.lockdownMinutes)),
+      cuts: countSummary(results.map((r) => r.pressure.cuts)),
+      lockdownEntered: results.filter((r) => r.pressure.lockdownEntered).length,
+      lockdownRecovered: results.filter((r) => r.pressure.lockdownRecovered).length,
+      endedInLockdown: results.filter((r) => r.pressure.endedInLockdown).length,
+    },
+    overproduction: overproductionBatch(results, defs, percentile),
     rejectedTotal: results.reduce((n, r) => n + r.rejected.length, 0),
     casualCounts,
   }
@@ -119,7 +149,7 @@ export function journeySeeds(base: string, count: number): string[] {
 export function runJourney(defs: Defs, opts: { seed: string; seeds: number; minutes: number; policy?: Policy }): Journey {
   const policy = opts.policy ?? 'floor'
   const results = journeySeeds(opts.seed, opts.seeds).map((seed) => runPlayer(defs, { seed, minutes: opts.minutes, policy }))
-  return { results, summary: summarize(results, policy) }
+  return { results, summary: summarize(results, policy, defs) }
 }
 
 // ---------------------------------------------------------------- tuning overrides
@@ -190,6 +220,12 @@ export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): stri
   }
   out.push(`[player] stock ember${stockText(r.stock.ember, defs.itemOrder)} mire${stockText(r.stock.mire, defs.itemOrder)}`)
   out.push(`[player] shield min=${fix(r.shield.min)} avg=${fix(r.shield.avg)} final=${fix(r.shield.final)} lockdown=${fix(r.lockdownMinutes)} min`)
+  const p = r.pressure
+  const taken = Object.entries(p.cutTaken).map(([item, qty]) => `${qty} ${item}`).join(', ')
+  out.push(
+    `[player] shield pressure: min=${fix(r.shield.min)} below 50 ${fix(p.minutesBelow50)} min, below 25 ${fix(p.minutesBelow25)} min, lockdown ${fix(r.lockdownMinutes)} min; cuts=${p.cuts}${taken === '' ? '' : ` (took ${taken})`}; lockdown ${p.lockdownEntered ? (p.lockdownRecovered ? 'entered and recovered' : 'entered, not recovered') : 'never entered'}`,
+  )
+  out.push(...formatOverproduction(overproductionReport(r, defs)))
   out.push(`[player] seals=${r.seals} trips=${r.trips} creatures=${r.creatures} commands=${r.commands} rejected=${r.rejected.length}`)
   if (r.casual !== null) {
     const c = r.casual
@@ -211,7 +247,7 @@ export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): stri
   if (r.completed) out.push(`[player] RESULT tier 1 complete at ${clock(r.endTick)}`)
   else if (r.stalled !== null) {
     const why = r.stalled.reason === 'phaseBudget' ? 'phase time budget exceeded' : 'minutes cap reached'
-    out.push(`[player] RESULT STALLED in phase ${r.stalled.phase} at ${clock(r.stalled.atTick)} (${why}); waiting for: ${r.stalled.waitingFor.join('; ') || 'nothing the player could name'}`)
+    out.push(`[player] RESULT STALLED in phase ${r.stalled.phase} at ${clock(r.stalled.atTick)} (${why}); waiting for: ${r.stalled.waitingFor.join('; ') || 'nothing the player could name'}; shield ${fix(r.shield.final)}${r.pressure.endedInLockdown ? ', IN LOCKDOWN' : ''}`)
   }
   out.push(`[player] stateHash=${r.hash}`)
   return out
@@ -228,13 +264,20 @@ export function formatJourney(j: Journey, opts: { seed: string; minutes: number 
     )
   }
   out.push(`[journey] shield minimum (points): p10=${fix(s.shieldMin.p10)} median=${fix(s.shieldMin.median)} p90=${fix(s.shieldMin.p90)}; lockdown minutes total ${fix(s.lockdownMinutesTotal)}; rejected commands ${s.rejectedTotal}`)
+  const pr = s.pressure
+  const trio = (c: CountSummary): string => `p10=${fix(c.p10)} median=${fix(c.median)} p90=${fix(c.p90)}`
+  out.push(`[journey] minutes below 50 points: ${trio(pr.minutesBelow50)}`)
+  out.push(`[journey] minutes below 25 points: ${trio(pr.minutesBelow25)}`)
+  out.push(`[journey] minutes in lockdown: ${trio(pr.lockdownMinutes)}`)
+  out.push(`[journey] cuts applied: ${trio(pr.cuts)}; lockdown entered in ${pr.lockdownEntered}/${s.seeds}, recovered in ${pr.lockdownRecovered}/${s.seeds}, ended in lockdown ${pr.endedInLockdown}/${s.seeds}`)
+  out.push(...formatOverBatch(s.overproduction))
   if (s.casualCounts !== null) {
     for (const [name, c] of Object.entries(s.casualCounts)) {
       out.push(`[journey] casual ${name.padEnd(12)} p10=${fix(c.p10, 0)} median=${fix(c.median, 0)} p90=${fix(c.p90, 0)}`)
     }
   }
   for (const st of s.stalled) {
-    out.push(`[journey] STALLED seed=${st.seed} phase=${st.phase} (${st.reason}); waiting for: ${st.waitingFor.join('; ') || 'nothing the player could name'}`)
+    out.push(`[journey] STALLED seed=${st.seed} phase=${st.phase} (${st.reason}); shield ${fix(st.shieldFinal)}${st.inLockdown ? ', IN LOCKDOWN' : ''}; waiting for: ${st.waitingFor.join('; ') || 'nothing the player could name'}`)
   }
   return out
 }
@@ -256,7 +299,7 @@ export function playerCommand(argv: readonly string[], defs: Defs): CommandOutpu
   }
   if (o.seeds === null) {
     const r = runPlayer(effective, { seed: o.seed, minutes: o.minutes, policy: o.policy })
-    const lines = o.json ? [JSON.stringify(r)] : formatPlayer(r, effective, o.minutes)
+    const lines = o.json ? [JSON.stringify({ ...r, overproduction: overproductionReport(r, effective) })] : formatPlayer(r, effective, o.minutes)
     return { lines, exitCode: r.completed ? 0 : 2 }
   }
   const j = runJourney(effective, { seed: o.seed, seeds: o.seeds, minutes: o.minutes, policy: o.policy })

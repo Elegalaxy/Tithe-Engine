@@ -1,7 +1,8 @@
 // Argument parsing for the harness CLI (plan Step 5). Pure: returns a result instead of
 // exiting, so validation is unit-testable. cli.ts prints the error and exits with code 1.
-// `--player` mode also takes `--policy floor|casual` (default floor): floor is the perfect bot,
-// casual adds human-like imperfections (see player.ts).
+// `--player` mode also takes `--policy floor|casual|slow` (default floor): floor is the perfect bot,
+// casual adds human-like imperfections, slow is a much lazier casual player used to exercise the
+// shield cut and lockdown (see player.ts). `slow` defaults to a longer minutes cap (SLOW_MINUTES_DEFAULT).
 
 export const USAGE = [
   'usage: npm run sim -- --layout <name> --seed <text> --minutes <1-600>',
@@ -51,7 +52,10 @@ export function parseArgs(argv: readonly string[], layouts: readonly string[]): 
 
 export const SEEDS_MAX = 200
 
-export const POLICIES = ['floor', 'casual'] as const
+/** Minutes cap used by `--policy slow` when `--minutes` is not given (the slow player needs far longer than tier 1's usual time). */
+export const SLOW_MINUTES_DEFAULT = 240
+
+export const POLICIES = ['floor', 'casual', 'slow'] as const
 export type Policy = (typeof POLICIES)[number]
 
 export type PlayerCliOptions = {
@@ -73,6 +77,7 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
   let seed: string | undefined
   let seeds: number | null = null
   let minutes = defaults.minutes
+  let minutesGiven = false
   let json = false
   const sets: string[] = []
   let player = false
@@ -111,11 +116,13 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
         return badPlayer(`--minutes must be an integer from 1 to ${MINUTES_MAX}, received ${JSON.stringify(value)}`)
       }
       minutes = Number(value)
+      minutesGiven = true
     } else {
       sets.push(value)
     }
   }
   if (!player) return badPlayer('--player is required')
+  if (policy === 'slow' && !minutesGiven) minutes = SLOW_MINUTES_DEFAULT
   if (seed === undefined) {
     if (seeds === null) return badPlayer('--seed is required (or give --seeds for a batch)')
     seed = 'journey'

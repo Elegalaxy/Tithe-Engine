@@ -1,6 +1,7 @@
 // Tests for the scripted player (plan Step 23, casual policy Step 24c): it reaches tier 1 on several seeds without a
 // refused command, is deterministic, reports the phase it is stuck in, and stays free of
 // Date and Math.random. The casual policy is deterministic, reaches tier 1 and is slower than the floor bot.
+// The slow policy (Step 24e) is deterministic, never has a command refused, and lets the shield fall lower than casual.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
@@ -57,7 +58,7 @@ describe('runPlayer', { timeout: 30000 }, () => {
   })
 
   it('uses no Date or Math.random (comments ignored)', () => {
-    for (const file of ['player.ts', 'journey.ts']) {
+    for (const file of ['player.ts', 'journey.ts', 'overproduction.ts']) {
       const code = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
       expect(code, file).not.toMatch(/\bDate\b/)
       expect(code, file).not.toMatch(/Math\s*\.\s*random/)
@@ -85,5 +86,26 @@ describe('casual policy', { timeout: 20000 }, () => {
     expect(casual.casual?.slotsBought).toBeGreaterThan(0)
     expect(casual.timeline.tier1!).toBeGreaterThan(floor.timeline.tier1! * 1.2)
     expect(casual.timeline.firstLaunch!).toBeGreaterThan(floor.timeline.firstLaunch!)
+  })
+})
+
+describe('slow policy', { timeout: 20000 }, () => {
+  it('is deterministic: same seed twice gives the same hash, another seed differs', () => {
+    const a = runPlayer(DEFS, { seed: 'x', minutes: 60, policy: 'slow' })
+    const b = runPlayer(DEFS, { seed: 'x', minutes: 60, policy: 'slow' })
+    expect(b).toEqual(a)
+    expect(a.hash).toBe(b.hash)
+    expect(a.policy).toBe('slow')
+    expect(a.rejected).toEqual([])
+    expect(runPlayer(DEFS, { seed: 'y', minutes: 60, policy: 'slow' }).hash).not.toBe(a.hash)
+  })
+
+  it('lets the shield fall strictly lower than the casual policy on the same seed, with no refused command', () => {
+    const casual = runPlayer(DEFS, { seed: 'journey-5', minutes: 150, policy: 'casual' })
+    const slow = runPlayer(DEFS, { seed: 'journey-5', minutes: 150, policy: 'slow' })
+    expect(slow.rejected).toEqual([])
+    expect(slow.shield.min).toBeLessThan(casual.shield.min)
+    expect(slow.pressure.minutesBelow50).toBeGreaterThan(casual.pressure.minutesBelow50)
+    expect(slow.timeline.tier1 === null || slow.timeline.tier1 > casual.timeline.tier1!).toBe(true)
   })
 })
