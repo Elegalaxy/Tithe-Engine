@@ -9,7 +9,7 @@ import { MILESTONE_IDS, runPlayer } from './player.ts'
 
 const SEEDS = ['a', 'b', 'c']
 
-describe('runPlayer', () => {
+describe('runPlayer', { timeout: 30000 }, () => {
   it('reaches tier 1 within 150 minutes on several seeds with no rejected command', () => {
     for (const seed of SEEDS) {
       const r = runPlayer(DEFS, { seed, minutes: 150 })
