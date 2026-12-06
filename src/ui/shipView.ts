@@ -51,7 +51,7 @@ export function shipTimer(state: GameState, defs: Defs): ShipTimer | null {
   const full = cargoTotal(state) >= cfg.capacity
   if (full) return { label: 'Hold is full, leaving', secondsLeft: 0, progress: 1 }
   const left = Math.max(0, cfg.dockWaitTicks - ship.timer)
-  return { label: 'Leaves (or when full) in', secondsLeft: Math.ceil(left / TICKS_PER_SECOND), progress: clamp01(ship.timer / cfg.dockWaitTicks) }
+  return { label: 'Leaves when loaded, full, or in', secondsLeft: Math.ceil(left / TICKS_PER_SECOND), progress: clamp01(ship.timer / cfg.dockWaitTicks) }
 }
 
 function clamp01(n: number): number {
