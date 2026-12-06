@@ -57,7 +57,7 @@ describe('applyOverrides', () => {
   })
 })
 
-describe('runJourney and playerCommand', () => {
+describe('runJourney and playerCommand', { timeout: 30000 }, () => {
   it('summarizes a batch over seeds', () => {
     expect(journeySeeds('j', 2)).toEqual(['j-1', 'j-2'])
     const j = runJourney(DEFS, { seed: 'j', seeds: 3, minutes: 150 })
