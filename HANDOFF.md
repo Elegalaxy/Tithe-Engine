@@ -7,8 +7,8 @@ Claude Code, 2026-12-06
 First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 done (Pages live at https://elegalaxy.github.io/Tithe-Engine/). Step 24 (balance) is in progress: 24a-24c done, only item (e) overproduction remains, plus a decision on the casual-pace gap. Tutorial is being planned elsewhere by the user.
 
 ## Recent Changes
-- `origin/main` at 24d (see git log); before it `4f1018b`: 24a coal relief + bait reserve; 24b ship leaves when quotas met, breeding `mutationPct` 35 (`--breed-stats`); 24c `--policy casual` for the scripted player (`CASUAL` constants in `src/harness/player.ts`).
-- Checks: typecheck, lint, build pass; 560 tests in 46 files. Golden hash unchanged.
+- `origin/main` at `0c4270e`: 24a coal relief + bait reserve; 24b ship leaves when quotas met, `mutationPct` 35; 24c `--policy casual`; 24d coal soft-lock fixed (`pen.reliefAmount` 8, relief ignores trough); 24e end-stock (overproduction) report + `--policy slow` (`SLOW` constants); UI: stock chips wrap on phones.
+- Checks: typecheck, lint, build pass; 567 tests in 46 files. Golden hash unchanged.
 - Dev URL params: `?layout=<name>` (incl. `emberStarter`), `?shield=<points>&lockdown=1`, `?planet=mire`; any dev param disables load/autosave.
 
 ## Pacing numbers (20 seeds, median minutes)
@@ -23,8 +23,13 @@ First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 d
 - Style: procedural only, no images/deps/fonts. Assessors' UI = cold ledger; world = organic.
 - Opening soft-lock fixed in game (Step 24d): `pen.reliefAmount` 8, relief ignores the trough. The casual bot's order-swap guard (ore mole before coal mole) is now unnecessary but kept so numbers stay comparable.
 
+## Step 24e findings (20 seeds)
+- Ember overproduces: unused at tier 1, floor coal 258 / ingot 174 (need 76 / 77), casual coal 348 / ingot 242. Ore fully used; cloth and fuel near need.
+- Slow policy (cap 240 min): 19/20 reach tier 1 (median 184 min), shield min median 16.7, cut in 12/20 seeds, lockdown in 4/20 (3 recovered). Cuts take idle coal/ingot stacks, so they cost nothing while overproduction stands.
+- Open design question: overproduction makes the cut harmless. Options: slow Ember coal/ingot, raise what tier 1 consumes, or make the cut target scarce goods.
+
 ## Not hand-verified
 Reduced-motion, belt ribs, small-caps off Windows, screen readers, 1024/768 px widths, real hidden-tab return, file-picker import/download, hint steps 4-7 live, tier 2 nozzle side.
 
 ## Exact Next Step
-Hand-play check for overproduction (e).
+User decides what to do about Ember overproduction (cut is harmless) and confirms D7; then hand-play. Then close Step 24.
