@@ -246,9 +246,12 @@ describe('harvester', () => {
   })
 
   it('a hungry mole works at half-and-a-bit rate (x0.5)', () => {
-    const s = runTicks(rigged({ feed: 50000, appetite: 1 }), DEFS, 125)
-    // feed stays hungry (<= 60000): x0.5 means one 60-tick cycle takes 120 ticks; output reaches the intake a tick later.
-    expect(s.planets.ember.stock.coal).toBe(10 + 1)
+    // x0.5 means one 60-tick cycle takes 120 ticks; on a coal seam the first coal goes into its own meter.
+    const early = runTicks(rigged({ feed: 50000, appetite: 1 }), DEFS, 110)
+    expect(early.creatures[0].feed).toBeLessThan(50000)
+    const s = runTicks(early, DEFS, 15)
+    expect(s.creatures[0].feed).toBeGreaterThan(60000)
+    expect(s.planets.ember.stock.coal).toBe(10)
   })
 
   it('output pauses at the cap when the front is blocked', () => {

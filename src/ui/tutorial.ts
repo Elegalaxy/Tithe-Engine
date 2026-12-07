@@ -43,7 +43,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'rig',
     title: 'Rig and feed a creature',
-    text: 'Rig a penned creature into the harness. Select the harness and press Top up with coal when its meter runs low.',
+    text: 'Rig a penned creature into the harness. On coal it feeds itself. Elsewhere, send coal into its back or side, or use Top up.',
     action: { type: 'openPen', label: 'Open Pen' },
     done: (s) => s.creatures.some((c) => c.rig !== null),
   },

@@ -60,6 +60,7 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 | Dormant | stopped | Meter 0%. Revived by feeding. No death. **[CONFIRMED]** |
 
 - The feed meter holds 4 diet items (25% each). Use per minute = species base × appetite ÷ 5. Bases: mole 1, grub 1, beetle 1.5, moth 1.5. **[PROVISIONAL (T)]**
+- **Self-feeding on its own food.** A mole on a coal seam, or a grub on a spore patch, eats from what it digs whenever a whole item fits its meter; only the surplus leaves the harness. On any other deposit it needs a feed line as before. **[CONFIRMED 2026-12-07]**
 - Creatures eat continuously, even when blocked. Newly caught creatures arrive well-fed (100%). **[PROVISIONAL]**
 - **A dormant creature blocks its belt.** Its harness refuses recipe inputs, so they back up where the player sees them. It always accepts diet items, so feed can revive it. Every rigged creature has a one-shot "Top up from stock" button to break the mixed-belt deadlock. **[CONFIRMED 2026-12-05]**
 

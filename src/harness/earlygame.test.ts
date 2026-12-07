@@ -104,3 +104,27 @@ describe('beetle bait', () => {
     expect(mole.id).toBeGreaterThan(0)
   })
 })
+
+describe('self-feeding on its own food (GAME_DESIGN 5.2)', () => {
+  /** A caught mole rigged on a coal seam with no feed line at all. */
+  function loneCoalMole(): GameState {
+    let s = rigFirstMoleOnOre()
+    s = send(s, { type: 'unrig', creatureId: s.creatures[0].id })
+    s = structuredClone(s)
+    s.planets.ember.stock = { coal: 10, ore: 10 }
+    s = send(s, { type: 'place', planet: 'ember', kind: 'harness', x: 1, y: 2, dir: 1 })
+    return send(s, { type: 'rig', creatureId: s.creatures[0].id, x: 1, y: 2 })
+  }
+
+  it('a mole on a coal seam stays well fed with no feed line, even with its output blocked', () => {
+    const s = runTicks(loneCoalMole(), DEFS, 600 * 30) // 30 minutes, nothing in front of the harness
+    expect(s.creatures[0].feed).toBeGreaterThan(DEFS.tuning.hunger.wellFedAboveUnits)
+  })
+
+  it('a mole on an ore vein with no feed line still goes hungry and stops', () => {
+    let s = rigFirstMoleOnOre()
+    s = send(s, { type: 'remove', planet: 'ember', x: 0, y: 5 })
+    s = runTicks(s, DEFS, 600 * 30)
+    expect(s.creatures[0].feed).toBe(0)
+  })
+})

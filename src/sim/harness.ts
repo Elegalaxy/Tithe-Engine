@@ -7,6 +7,9 @@
 //     Output sits in `output` (cap tuning.harness.harvesterOutputCap; progress pauses when full,
 //     a bonus item may overshoot the cap by one so no item is lost) and is pushed out of the
 //     front each tick the front tile accepts.
+//     Self-feeding (GAME_DESIGN 5.2): on a deposit of its own diet it first eats one item from its output
+//     whenever a whole item fits its meter, so only the surplus goes out. It does not wake a creature that
+//     is dormant with an empty output.
 //   Processor (species.role 'processor', plan Step 8): runs its recipe. The recipe is the harness `recipe`
 //     (beetle: smelt/render/stamp, set by `configure`); a species with exactly one recipe (moth: weave)
 //     always runs it and `rig` sets it. A cycle starts when every input holds a full batch and the output
@@ -99,6 +102,15 @@ function pushOutput(state: GameState, defs: Defs, planet: PlanetState, b: Harnes
   moved.add(first.id)
 }
 
+/** A harvester standing on its own food eats from its output buffer before the rest is pushed out. */
+function selfFeed(defs: Defs, planet: PlanetState, b: Harness, creature: Creature): void {
+  const species = defs.species[creature.species]
+  if (species?.role !== 'harvester' || depositAt(planet, b.x, b.y) !== species.diet) return
+  if (b.output[0]?.type !== species.diet || creature.feed > defs.tuning.hunger.feedMaxUnits - FEED_UNITS_PER_ITEM) return
+  b.output.shift()
+  creature.feed += FEED_UNITS_PER_ITEM
+}
+
 function makeItem(state: GameState, type: string): Item {
   const item: Item = { id: state.nextId, type, made: true }
   state.nextId += 1
@@ -164,8 +176,9 @@ export function stepHarness(
   b: Harness,
   moved: Set<number>,
 ): void {
-  pushOutput(state, defs, planet, b, moved)
   const creature = riggedCreature(state, b)
+  if (creature !== undefined) selfFeed(defs, planet, b, creature)
+  pushOutput(state, defs, planet, b, moved)
   if (creature === undefined) {
     b.status = 'empty'
     return
