@@ -2310,3 +2310,9 @@ kbd {
   color: inherit;
   opacity: 0.85;
 }
+
+.drop-rate {
+  display: block;
+  text-align: right;
+  white-space: nowrap;
+}

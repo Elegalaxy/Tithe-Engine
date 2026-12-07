@@ -88,5 +88,8 @@ export function stepRelief(state: GameState, defs: Defs, planet: PlanetState): v
     const b = planet.buildings.find((o) => o.id === c.rig)
     if (b !== undefined && depositAt(planet, b.x, b.y) === item) return
   }
-  if (owned) planet.stock[item] = defs.tuning.pen?.reliefAmount ?? 1
+  if (!owned) return
+  const qty = defs.tuning.pen?.reliefAmount ?? 1
+  planet.stock[item] = qty
+  state.events.push({ type: 'relief', tick: state.tick, planet: planet.id, item, qty })
 }

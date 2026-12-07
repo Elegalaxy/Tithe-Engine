@@ -333,7 +333,7 @@ function ship(v: unknown): void {
 
 const EVENT_TYPES = [
   'commandRejected', 'slotsBought', 'retired', 'intake', 'dispensed', 'offered', 'caught', 'bred', 'hatched',
-  'shipLaunched', 'shipLanded', 'shieldWarning', 'cut', 'lockdown', 'tierComplete', 'milestone',
+  'shipLaunched', 'shipLanded', 'shieldWarning', 'cut', 'relief', 'lockdown', 'tierComplete', 'milestone',
 ]
 
 function event(v: unknown, path: string): void {

@@ -306,6 +306,7 @@ export type SimEvent =
   | { type: 'shipLanded'; tick: number; at: PlanetId }
   | { type: 'shieldWarning'; tick: number; atPoints: number }
   | { type: 'cut'; tick: number; item: ItemId; qty: number }
+  | { type: 'relief'; tick: number; planet: PlanetId; item: ItemId; qty: number }
   | { type: 'lockdown'; tick: number; active: boolean }
   | { type: 'tierComplete'; tick: number; tier: number }
   | { type: 'milestone'; tick: number; id: string }

@@ -5,6 +5,7 @@ import { createGame } from '../sim/game.ts'
 import type { Building, Command, Creature, GameState } from '../sim/types.ts'
 import { reasonText } from './blockReason.ts'
 import {
+  penDropRates,
   breedReason,
   buyTrapReason,
   eggView,
@@ -219,5 +220,18 @@ describe('retire and recipes', () => {
   it('lists the recipes of a species', () => {
     expect(recipeChoices(DEFS, creature(1, { species: 'beetle' }))).toEqual(['smelt', 'render', 'stamp'])
     expect(recipeChoices(DEFS, creature(1))).toEqual([])
+  })
+})
+
+describe('penDropRates', () => {
+  it('adds up what idle harvesters drop, and nothing for rigged ones or processors', () => {
+    const s = createGame(DEFS, 'drops')
+    const mole: Creature = { id: 900, species: 'mole', planet: 'ember', speed: 2, yield: 2, appetite: 5, feed: 0, rig: null, dropProgress: 0, dropIndex: 0 }
+    s.creatures = [mole, { ...mole, id: 901 }, { ...mole, id: 902, rig: 5 }, { ...mole, id: 903, species: 'beetle' }]
+    expect(penDropRates(s, DEFS, 'ember')).toEqual([
+      { item: 'coal', perMinute: 3 },
+      { item: 'ore', perMinute: 3 },
+    ])
+    expect(penDropRates(s, DEFS, 'mire')).toEqual([])
   })
 })

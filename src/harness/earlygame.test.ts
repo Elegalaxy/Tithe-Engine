@@ -128,3 +128,16 @@ describe('self-feeding on its own food (GAME_DESIGN 5.2)', () => {
     expect(s.creatures[0].feed).toBe(0)
   })
 })
+
+describe('relief is announced', () => {
+  it('emits a relief event naming what arrived', () => {
+    let s = structuredClone(rigFirstMoleOnOre())
+    s.planets.ember.stock = {}
+    const seen: number[] = []
+    for (let i = 0; i < DEFS.tuning.pen.reliefTicks! + 1 && seen.length === 0; i += 1) {
+      s = runTicks(s, DEFS, 1)
+      for (const e of s.events) if (e.type === 'relief') seen.push(e.qty)
+    }
+    expect(seen).toEqual([DEFS.tuning.pen.reliefAmount])
+  })
+})

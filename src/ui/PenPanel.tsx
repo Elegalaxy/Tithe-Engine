@@ -11,7 +11,7 @@ import ActionButton from './ActionButton.tsx'
 import BreedPicker from './BreedPicker.tsx'
 import CreatureCard from './CreatureCard.tsx'
 import Icon from './Icon.tsx'
-import { buyTrapReason, creaturesOf, eggView, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
+import { buyTrapReason, creaturesOf, eggView, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
 import RetireButton from './RetireButton.tsx'
 import type { Snapshot } from './store.ts'
 import TrapRow from './TrapRow.tsx'
@@ -78,6 +78,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; 
   const p = snap.state.planets[planet]
   const slots = slotsView(snap.state, defs, planet)
   const trough = troughView(snap.state, defs, planet)
+  const drops = penDropRates(snap.state, defs, planet)
   const trapWhy = buyTrapReason(snap.state, defs, planet)
   const trapCost = Object.entries(defs.tuning.trap.extraTrapCost)
     .map(([item, qty]) => `${qty} ${defs.items[item]?.name.toLowerCase() ?? item}`)
@@ -105,6 +106,20 @@ export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; 
               <span className="num">
                 {trough.have} / {trough.cap}
               </span>
+            </dd>
+          </div>
+          <div className="kv-row">
+            <dt title="Idle harvesters in the pen add these to stock, even when hungry">Pen drops / min</dt>
+            <dd>
+              {drops.length === 0 ? (
+                'None'
+              ) : (
+                drops.map((d) => (
+                  <span key={d.item} className="drop-rate">
+                    <Icon name={itemIconName(d.item)} size={14} /> <span className="num">+{d.perMinute.toFixed(1)}</span> {defs.items[d.item]?.name.toLowerCase() ?? d.item}
+                  </span>
+                ))
+              )}
             </dd>
           </div>
           <div className="kv-row">

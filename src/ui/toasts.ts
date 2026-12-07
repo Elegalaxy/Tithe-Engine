@@ -55,6 +55,10 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
         voice: 'game',
         priority: 4,
       }
+    case 'relief': {
+      const item = (defs.items[event.item]?.name ?? event.item).toLowerCase()
+      return { text: `Emergency ${item}: ${event.qty} arrived on ${planetName(defs, event.planet)}. No fed creature is working a ${item} deposit.`, tone: 'info', voice: 'game', priority: 5 }
+    }
     case 'shipLaunched':
       return { text: `The ship has left ${planetName(defs, event.from)} for ${planetName(defs, event.from === 'ember' ? 'mire' : 'ember')}.`, tone: 'info', voice: 'game', priority: 3 }
     case 'hatched':

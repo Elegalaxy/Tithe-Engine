@@ -7,8 +7,8 @@ Claude Code, 2026-12-06
 First playable per `doc/plans/2026-12-05-first-playable.md`. Steps 0-23 and 25 done (Pages live at https://elegalaxy.github.io/Tithe-Engine/). Step 24 (balance) is in progress: 24a-24c done, only item (e) overproduction remains, plus a decision on the casual-pace gap. Tutorial is being planned elsewhere by the user.
 
 ## Recent Changes
-- `origin/main` at `0c4270e`: 24a coal relief + bait reserve; 24b ship leaves when quotas met, `mutationPct` 35; 24c `--policy casual`; 24d coal soft-lock fixed (`pen.reliefAmount` 8, relief ignores trough); 24e end-stock (overproduction) report + `--policy slow` (`SLOW` constants); UI: stock chips wrap on phones. Then: harvesters self-feed on their own diet's deposit (GAME_DESIGN 5.2, confirmed 2026-12-07); bot timelines unchanged. Then: the Assessors' cut takes 10% of EVERY Ember stack but seals (user decision 2026-12-07); slow-bot timeline unchanged, so surplus still cushions it.
-- Checks: typecheck, lint, build pass; 572 tests in 46 files. Golden hash unchanged.
+- `origin/main` at `0c4270e`: 24a coal relief + bait reserve; 24b ship leaves when quotas met, `mutationPct` 35; 24c `--policy casual`; 24d coal soft-lock fixed (`pen.reliefAmount` 8, relief ignores trough); 24e end-stock (overproduction) report + `--policy slow` (`SLOW` constants); UI: stock chips wrap on phones. Then: harvesters self-feed on their own diet's deposit (GAME_DESIGN 5.2, confirmed 2026-12-07); bot timelines unchanged. Then: the Assessors' cut takes 10% of EVERY Ember stack but seals (user decision 2026-12-07); slow-bot timeline unchanged, so surplus still cushions it. Then: Pen panel shows "Pen drops / min"; coal relief emits a `relief` event and toast.
+- Checks: typecheck, lint, build pass; 574 tests in 46 files. Golden hash unchanged.
 - Dev URL params: `?layout=<name>` (incl. `emberStarter`), `?shield=<points>&lockdown=1`, `?planet=mire`; any dev param disables load/autosave.
 
 ## Pacing numbers (20 seeds, median minutes)

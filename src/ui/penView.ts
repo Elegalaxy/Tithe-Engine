@@ -104,6 +104,20 @@ export function slotsView(state: GameState, defs: Defs, planet: PlanetId): Slots
 
 export type TroughView = { have: number; cap: number; item: ItemId | null }
 
+export type DropRate = { item: ItemId; perMinute: number }
+
+/** What the planet's penned harvesters add to stock per minute (they drop even when hungry). */
+export function penDropRates(state: GameState, defs: Defs, planet: PlanetId): DropRate[] {
+  const perCreature = (60 * TICKS_PER_SECOND) / defs.tuning.pen.penDropTicks
+  const rates = new Map<ItemId, number>()
+  for (const c of state.creatures) {
+    const sp = defs.species[c.species]
+    if (c.planet !== planet || c.rig !== null || sp === undefined || sp.role !== 'harvester') continue
+    for (const item of sp.penDrops) rates.set(item, (rates.get(item) ?? 0) + perCreature / sp.penDrops.length)
+  }
+  return defs.itemOrder.filter((item) => rates.has(item)).map((item) => ({ item, perMinute: rates.get(item) ?? 0 }))
+}
+
 export function troughView(state: GameState, defs: Defs, planet: PlanetId): TroughView {
   return { have: state.planets[planet].trough, cap: defs.tuning.pen.troughCap, item: troughItem(planet, defs) }
 }
