@@ -791,46 +791,131 @@ function drawAltar(ctx: CanvasRenderingContext2D, b: Building, tile: number, p: 
   ctx.fill()
 }
 
-function drawHarnessPlate(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 'harness' }>, tile: number, p: Palette): void {
-  const cx = b.x * tile + tile / 2
-  const cy = b.y * tile + tile / 2
+/** Rotate into the harness's frame (front = -y) in tile units; caller restores. */
+function harnessFrame(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 'harness' }>, tile: number): void {
   ctx.save()
-  ctx.translate(cx, cy)
+  ctx.translate(b.x * tile + tile / 2, b.y * tile + tile / 2)
   ctx.rotate((b.dir * Math.PI) / 2)
-  // Nozzle tabs sit under the plate.
+  ctx.scale(tile, tile)
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+}
+
+function brassDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, p: Palette): void {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, TAU)
   ctx.fillStyle = p.brassLo
-  ctx.fillRect(-tile * 0.09, -tile * 0.5, tile * 0.18, tile * 0.1)
-  if (b.side2) ctx.fillRect(tile * 0.4, -tile * 0.09, tile * 0.1, tile * 0.18)
-  const g = ctx.createLinearGradient(-tile * 0.42, -tile * 0.42, tile * 0.42, tile * 0.42)
-  g.addColorStop(0, p.brassHi)
-  g.addColorStop(1, p.brassLo)
-  roundRect(ctx, -tile * 0.42, -tile * 0.42, tile * 0.84, tile * 0.84, tile * 0.1)
-  ctx.fillStyle = g
   ctx.fill()
-  ctx.strokeStyle = p.brassLo
-  ctx.lineWidth = 1
-  ctx.stroke()
-  if (b.tier === 2) {
-    roundRect(ctx, -tile * 0.37, -tile * 0.37, tile * 0.74, tile * 0.74, tile * 0.07)
-    ctx.strokeStyle = withAlpha(p.brassHi, 0.9)
+  ctx.beginPath()
+  ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, TAU)
+  ctx.fillStyle = p.brassHi
+  ctx.fill()
+}
+
+/** Harness rig (UI_DESIGN 3): open rail, output spout(s), input notches. No plate, so the floor shows. */
+function drawHarnessRig(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 'harness' }>, tile: number, p: Palette): void {
+  const px = 1 / tile
+  harnessFrame(ctx, b, tile)
+  const spout = (): void => {
+    ctx.beginPath()
+    ctx.moveTo(-0.17, -0.35)
+    ctx.lineTo(0.17, -0.35)
+    ctx.lineTo(0.11, -0.5)
+    ctx.lineTo(-0.11, -0.5)
+    ctx.closePath()
+    const g = ctx.createLinearGradient(-0.17, 0, 0.17, 0)
+    g.addColorStop(0, p.brassHi)
+    g.addColorStop(1, p.brassLo)
+    ctx.fillStyle = g
+    ctx.fill()
+    ctx.strokeStyle = p.brassLo
+    ctx.lineWidth = px
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(-0.09, -0.485)
+    ctx.lineTo(0.09, -0.485)
+    ctx.strokeStyle = p.itemOutline
+    ctx.lineWidth = Math.max(2 * px, 0.03)
     ctx.stroke()
   }
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      ctx.fillStyle = p.brassLo
+  const notch = (): void => {
+    ctx.beginPath()
+    ctx.moveTo(-0.07, -0.4)
+    ctx.lineTo(0.07, -0.4)
+    ctx.lineTo(0, -0.31)
+    ctx.closePath()
+    ctx.fillStyle = p.brassHi
+    ctx.fill()
+    ctx.strokeStyle = p.brassLo
+    ctx.lineWidth = px
+    ctx.stroke()
+  }
+  if (b.tier === 2) {
+    // Half-machine: pipes along both side rails, curving into the spout.
+    for (const sx of [-1, 1]) {
       ctx.beginPath()
-      ctx.arc(sx * tile * 0.35, sy * tile * 0.35, tile * 0.035, 0, TAU)
-      ctx.fill()
+      ctx.moveTo(sx * 0.46, 0.3)
+      ctx.lineTo(sx * 0.46, -0.3)
+      ctx.quadraticCurveTo(sx * 0.46, -0.44, sx * 0.14, -0.44)
+      ctx.strokeStyle = p.brassLo
+      ctx.lineWidth = Math.max(3 * px, 0.05)
+      ctx.stroke()
+      ctx.strokeStyle = p.brassHi
+      ctx.lineWidth = Math.max(px, 0.018)
+      ctx.stroke()
     }
   }
-  // Cradle for the creature: a dark well, still lighter than the creature body so the silhouette reads.
-  ctx.fillStyle = withAlpha(p.itemOutline, 0.55)
-  ctx.beginPath()
-  ctx.ellipse(0, 0, tile * 0.28, tile * 0.31, 0, 0, TAU)
-  ctx.fill()
+  roundRect(ctx, -0.4, -0.4, 0.8, 0.8, 0.12)
   ctx.strokeStyle = p.brassLo
-  ctx.lineWidth = 1
+  ctx.lineWidth = Math.max(3 * px, 0.06)
   ctx.stroke()
+  ctx.strokeStyle = p.brassHi
+  ctx.lineWidth = Math.max(px, 0.02)
+  ctx.stroke()
+  if (b.tier === 2) {
+    roundRect(ctx, -0.35, -0.35, 0.7, 0.7, 0.09)
+    ctx.strokeStyle = withAlpha(p.brassHi, 0.7)
+    ctx.lineWidth = Math.max(px, 0.015)
+    ctx.stroke()
+  }
+  spout()
+  // Right, back, left: the right side is a second spout when side2 is on, otherwise an input notch.
+  const sides: [number, boolean][] = [
+    [Math.PI / 2, b.side2],
+    [Math.PI, false],
+    [-Math.PI / 2, false],
+  ]
+  for (const [rot, out] of sides) {
+    ctx.save()
+    ctx.rotate(rot)
+    if (out) spout()
+    else notch()
+    ctx.restore()
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) brassDot(ctx, sx * 0.365, sy * 0.365, 0.035, p)
+  if (b.tier === 2) for (const sx of [-1, 1]) for (const sy of [-1, 1]) brassDot(ctx, sx * 0.22, sy * 0.4, 0.028, p)
+  ctx.restore()
+}
+
+/** Brass clamps hooked over the creature's flanks, drawn per frame on top of it; swung open when empty. */
+function drawClamps(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 'harness' }>, tile: number, p: Palette, open: boolean): void {
+  const px = 1 / tile
+  harnessFrame(ctx, b, tile)
+  for (const sx of [-1, 1]) {
+    for (const y of [-0.12, 0.16]) {
+      ctx.beginPath()
+      ctx.moveTo(sx * 0.4, y)
+      if (open) ctx.quadraticCurveTo(sx * 0.42, y - 0.08, sx * 0.36, y - 0.13)
+      else ctx.quadraticCurveTo(sx * 0.3, y - 0.09, sx * 0.2, y + 0.05)
+      ctx.strokeStyle = p.brassLo
+      ctx.lineWidth = Math.max(3.5 * px, 0.07)
+      ctx.stroke()
+      ctx.strokeStyle = p.brassHi
+      ctx.lineWidth = Math.max(1.2 * px, 0.025)
+      ctx.stroke()
+      brassDot(ctx, sx * 0.4, y, 0.04, p)
+    }
+  }
   ctx.restore()
 }
 
@@ -867,7 +952,7 @@ function drawBuildingBody(ctx: CanvasRenderingContext2D, b: Building, tile: numb
       drawAltar(ctx, b, tile, p)
       break
     case 'harness':
-      drawHarnessPlate(ctx, b, tile, p)
+      drawHarnessRig(ctx, b, tile, p)
       break
     default:
       drawPlaceholder(ctx, b, tile, p)
@@ -906,6 +991,10 @@ function paintBody(ctx: CanvasRenderingContext2D, br: Brush): void {
   }
   ctx.fillStyle = br.p.creatureBody
   ctx.fill()
+  // Full warm outline so the body reads on the bare floor (no plate behind it since the rig change).
+  ctx.lineWidth = 1.5 / br.K
+  ctx.strokeStyle = withAlpha(br.p.creatureRim, 0.45)
+  ctx.stroke()
   ctx.lineWidth = 1 / br.K
   ctx.strokeStyle = br.rim
   ctx.globalAlpha = 0.4
@@ -1097,7 +1186,7 @@ function drawCreature(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind
     ctx.drawImage(env.layers.glow(p.glow, tile, env.dpr), cx - r * tile, cy - r * tile, 2 * r * tile, 2 * r * tile)
     ctx.globalAlpha = 1
   }
-  const K = tile * 0.8
+  const K = tile * 0.95
   ctx.save()
   ctx.translate(cx, cy)
   ctx.rotate((b.dir * Math.PI) / 2)
@@ -1327,14 +1416,15 @@ export function drawScene(
       ctx.restore()
     }
     let badge = statusBadge(b.status, p)
-    if (b.kind === 'harness' && b.creatureId !== null) {
-      const c = creatures.get(b.creatureId)
+    if (b.kind === 'harness') {
+      const c = b.creatureId === null ? undefined : creatures.get(b.creatureId)
       if (c !== undefined) {
         const hv = hungerVisual(hungerState(c.feed, opts.defs))
         drawCreature(ctx, b, c, hv, feedSegments(c.feed, opts.defs), env, reducedMotion)
         if (badge === null && hv.badge === 'hungry') badge = { icon: 'hungry', color: p.warn }
         if (badge === null && hv.badge === 'dormant') badge = { icon: 'dormant', color: p.warn }
       }
+      drawClamps(ctx, b, tile, p, c === undefined)
     }
     if (badge !== null) drawBadge(ctx, badge.icon, badge.color, b.x * tile + tile * 0.8, b.y * tile + tile * 0.2, tile, p)
     const count = heldCount(b)
@@ -1463,7 +1553,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, 
       } else if (gb.kind === 'belt') {
         drawBeltBody(ctx, at, gb, tile, p)
         drawRibs(ctx, at, gb, tile, p, 0)
-      } else drawBuildingBody(ctx, gb, tile, p)
+      } else {
+        drawBuildingBody(ctx, gb, tile, p)
+        if (gb.kind === 'harness') drawClamps(ctx, gb, tile, p, true)
+      }
       ctx.restore()
       const color = g.status === 'ok' ? p.good : p.bad
       outline(ctx, g.x, g.y, tile, color, 2.5, g.status === 'ok' ? [] : [5, 3])
