@@ -19,7 +19,7 @@ describe('copy builders reproduce the UI_DESIGN section 5 examples', () => {
   it('ledger voice', () => {
     expect(noticeOfArrears('Ember', 50)).toBe('NOTICE OF ARREARS. The shield over Ember stands at 50. Remittance is expected.')
     expect(finalNotice('Ember', 25)).toBe('FINAL NOTICE. At 25, a levy will be taken from the stores of Ember.')
-    expect(levyTaken(7, 'Ore', 'Ember', '5:00')).toBe('LEVY TAKEN. 7 ore removed from the stores of Ember. Next levy in 5:00.')
+    expect(levyTaken([{ qty: 7, name: 'Ore' }], 'Ember', '5:00')).toBe('LEVY TAKEN. 7 ore removed from the stores of Ember. Next levy in 5:00.')
     expect(lockdownOn(10)).toBe(
       'LOCKDOWN. Shield exhausted. All output of the holding is halved until the account reaches 10.',
     )

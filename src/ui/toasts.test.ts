@@ -58,5 +58,11 @@ describe('pickToast', () => {
   it('takes the latest of equal priority', () => {
     const t = pickToast([{ type: 'cut', tick: 1, item: 'coal', qty: 1 }, cut], DEFS)
     expect(t?.text).toContain('3 coal')
+    expect(t?.text).not.toContain('1 coal')
+  })
+
+  it('lists every stack taken by one levy', () => {
+    const t = pickToast([cut, { type: 'cut', tick: 2, item: 'cloth', qty: 1 }], DEFS)
+    expect(t?.text).toBe('LEVY TAKEN. 3 coal, 1 cloth removed from the stores of Ember. Next levy in 5:00.')
   })
 })

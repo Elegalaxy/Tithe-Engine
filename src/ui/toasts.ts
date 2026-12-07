@@ -15,6 +15,15 @@ function planetName(defs: Defs, id: string): string {
   return defs.planets[id as keyof Defs['planets']]?.name ?? id
 }
 
+type Cut = Extract<SimEvent, { type: 'cut' }>
+
+/** One levy takes from several stacks, so its toast lists all of them. */
+function levyToast(cuts: readonly Cut[], defs: Defs): ToastSpec {
+  const taken = cuts.map((c) => ({ qty: c.qty, name: defs.items[c.item]?.name ?? c.item }))
+  const next = clockText(defs.tuning.shield.cutIntervalTicks)
+  return { text: levyTaken(taken, planetName(defs, 'ember'), next), tone: 'bad', voice: 'ledger', priority: 7 }
+}
+
 /** Toast for one event, or null when the event has none. */
 export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
   const home = planetName(defs, 'ember')
@@ -28,10 +37,8 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
       return event.active
         ? { text: lockdownOn(defs.tuning.shield.lockdownEndsAtPoints), tone: 'bad', voice: 'ledger', priority: 8 }
         : { text: lockdownLifted(defs.tuning.shield.lockdownEndsAtPoints), tone: 'good', voice: 'ledger', priority: 8 }
-    case 'cut': {
-      const next = clockText(defs.tuning.shield.cutIntervalTicks)
-      return { text: levyTaken(event.qty, defs.items[event.item]?.name ?? event.item, home, next), tone: 'bad', voice: 'ledger', priority: 7 }
-    }
+    case 'cut':
+      return levyToast([event], defs)
     case 'shieldWarning': {
       const first = event.atPoints >= noticeBelowPoints(defs)
       return {
@@ -63,7 +70,8 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
 export function pickToast(events: readonly SimEvent[], defs: Defs): ToastSpec | null {
   let best: ToastSpec | null = null
   for (const e of events) {
-    const t = eventToast(e, defs)
+    // The cuts of one levy share a tick: show them as one toast.
+    const t = e.type === 'cut' ? levyToast(events.filter((o): o is Cut => o.type === 'cut' && o.tick === e.tick), defs) : eventToast(e, defs)
     if (t !== null && (best === null || t.priority >= best.priority)) best = t
   }
   return best

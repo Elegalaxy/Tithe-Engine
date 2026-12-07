@@ -29,8 +29,9 @@ export function finalNotice(planetName: string, points: number): string {
 }
 
 /** Ledger: the Cut. `nextIn` is a m:ss clock string. */
-export function levyTaken(qty: number, itemName: string, planetName: string, nextIn: string): string {
-  return `LEVY TAKEN. ${qty} ${itemName.toLowerCase()} removed from the stores of ${planetName}. Next levy in ${nextIn}.`
+export function levyTaken(taken: readonly { qty: number; name: string }[], planetName: string, nextIn: string): string {
+  const list = taken.map((t) => `${t.qty} ${t.name.toLowerCase()}`).join(', ')
+  return `LEVY TAKEN. ${list} removed from the stores of ${planetName}. Next levy in ${nextIn}.`
 }
 
 /** Ledger: lockdown begins. */

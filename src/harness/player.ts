@@ -939,6 +939,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   let phase = currentPhase(run.state, run.seen)
   let phaseStart = 0
 
+  let lastLevyTick = -1
   const onEvents = (events: SimEvent[]): void => {
     for (const e of events) {
       if (e.type === 'intake' && e.item === 'ingot' && run.seen.firstIngot === undefined) run.seen.firstIngot = e.tick
@@ -946,7 +947,9 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
       if (e.type === 'intake') (flow[e.planet][e.item] ??= { intake: 0, dispensed: 0 }).intake += 1
       if (e.type === 'dispensed') (flow[e.planet][e.item] ??= { intake: 0, dispensed: 0 }).dispensed += 1
       if (e.type === 'cut') {
-        pressure.cuts += 1
+        // One levy emits an event per stack, all on one tick: count the levy once.
+        if (e.tick !== lastLevyTick) pressure.cuts += 1
+        lastLevyTick = e.tick
         pressure.cutTaken[e.item] = (pressure.cutTaken[e.item] ?? 0) + e.qty
       }
       if (e.type === 'lockdown') {

@@ -122,22 +122,25 @@ describe('warnings', () => {
 })
 
 describe('the Assessors cut', () => {
-  it('waits cutIntervalTicks below 25, then takes 10% of the largest stack', () => {
+  it('waits cutIntervalTicks below 25, then takes 10% of every stack but seals', () => {
     const s = landed(20)
     s.planets.ember.stock = { coal: 25, ore: 5, seal: 99 }
     const early = run(s, 2999)
     expect(early.events.some((e) => e.type === 'cut')).toBe(false)
     const { state, events } = run(s, 3000)
-    expect(events.filter((e) => e.type === 'cut')).toEqual([{ type: 'cut', tick: 2999, item: 'coal', qty: 2 }])
-    expect(state.planets.ember.stock).toEqual({ coal: 23, ore: 5, seal: 99 })
+    expect(events.filter((e) => e.type === 'cut')).toEqual([
+      { type: 'cut', tick: 2999, item: 'coal', qty: 2 },
+      { type: 'cut', tick: 2999, item: 'ore', qty: 1 },
+    ])
+    expect(state.planets.ember.stock).toEqual({ coal: 23, ore: 4, seal: 99 })
   })
 
-  it('takes at least 1, breaks ties by item order and never takes seals', () => {
+  it('takes at least 1 from a small stack, skips empty ones and never takes seals', () => {
     const s = landed(20)
-    s.planets.ember.stock = { coal: 5, ore: 5, seal: 50 }
+    s.planets.ember.stock = { coal: 0, ore: 1, seal: 50 }
     const { state, events } = run(s, 3000)
-    expect(events.find((e) => e.type === 'cut')).toMatchObject({ item: 'coal', qty: 1 })
-    expect(state.planets.ember.stock.seal).toBe(50)
+    expect(events.filter((e) => e.type === 'cut')).toEqual([{ type: 'cut', tick: 2999, item: 'ore', qty: 1 }])
+    expect(state.planets.ember.stock).toEqual({ coal: 0, ore: 0, seal: 50 })
     const onlySeals = landed(20)
     onlySeals.planets.ember.stock = { seal: 10 }
     expect(run(onlySeals, 3000).events.some((e) => e.type === 'cut')).toBe(false)

@@ -152,10 +152,10 @@ Coal feeds every Ember creature and spores every Mire creature. Mire is fixed; s
 | Shield | Effect |
 | --- | --- |
 | Below 50% | Warnings |
-| Below 25% | The Assessors' cut: every 5 min, 10% (rounded down, min 1) of the largest stack in Ember's stock; ties by fixed item order; never creatures, belt items or seals; a toast names what was taken |
+| Below 25% | The Assessors' cut: every 5 min, 10% (rounded down, min 1) of every stack in Ember's stock, scarce goods included; never creatures, belt items or seals; one toast lists what was taken |
 | 0% | Lockdown: all output ×0.5 until the shield is back to 10 or more |
 
-No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-05]**; thresholds **[PROVISIONAL]**.
+No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-07]** (was: only the largest stack, which fell on idle surplus and cost nothing); thresholds **[PROVISIONAL]**.
 
 | Tier | Good | Needed | Shield per good | Unlocks |
 | --- | --- | --- | --- | --- |

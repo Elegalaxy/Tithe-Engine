@@ -5,7 +5,8 @@
 //   Seals: `addTribute` (called by the altar) adds shieldPerGood points, clamped at 100; tribute counts when full.
 //   Warnings: `shieldWarning` when the shield falls from at/above 50 or 25 points to below it.
 //   Cut: while below 25 points `cutTimer` counts ticks; at cutIntervalTicks it takes cutPercent (floor, min 1) of
-//     Ember's largest stack (ties by item order; items with a tributeTier, i.e. seals, are never taken), then resets.
+//     every Ember stack, scarce goods included (one `cut` event per item, in item order; items with a tributeTier,
+//     i.e. seals, are never taken), then resets.
 //     At 25 points or more the timer resets to 0.
 //   Lockdown: starts at 0 units, ends at lockdownEndsAtPoints or more (hysteresis); harness workPct reads it.
 //   Tier 1 ends when offeredTotal reaches tiers[0].needed: tribute.tier 2, +bonusSlotsPerPlanet slots on each
@@ -43,20 +44,14 @@ export function addTribute(state: GameState, defs: Defs, goodTier: number): void
 
 function applyCut(state: GameState, defs: Defs): void {
   const stock = state.planets.ember.stock
-  let best: string | null = null
-  let bestQty = 0
   for (const item of defs.itemOrder) {
     if (defs.items[item]?.tributeTier !== undefined) continue
     const qty = stock[item] ?? 0
-    if (qty > bestQty) {
-      best = item
-      bestQty = qty
-    }
+    if (qty <= 0) continue
+    const take = Math.min(qty, Math.max(1, Math.floor((qty * defs.tuning.shield.cutPercent) / 100)))
+    stock[item] = qty - take
+    state.events.push({ type: 'cut', tick: state.tick, item, qty: take })
   }
-  if (best === null) return
-  const take = Math.min(bestQty, Math.max(1, Math.floor((bestQty * defs.tuning.shield.cutPercent) / 100)))
-  stock[best] = bestQty - take
-  state.events.push({ type: 'cut', tick: state.tick, item: best, qty: take })
 }
 
 function stepDrain(state: GameState, defs: Defs): void {
