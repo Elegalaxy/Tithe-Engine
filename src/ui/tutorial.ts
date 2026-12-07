@@ -1,12 +1,13 @@
 // First-run hints (plan Step 22), pure. The steps follow the first minutes of play: bait a trap,
 // catch, place a harness, rig and feed a creature, belt its output to the Intake, repair the ship,
-// send the first seal. Each step is "done" from game state alone (never a timer), so a loaded save
-// or a quick player skips ahead on its own. The current step is the first one not done; when all
-// are done the hints are over. Game voice: warm, plain, second person, verb first.
+// make fuel so it can leave, send the first seal. Each step is "done" from game state alone (never
+// a timer), so a loaded save or a quick player skips ahead on its own. The current step is the
+// first one not done; when all are done the hints are over. Game voice: warm, plain, second person, verb first.
 
+import { DEFS } from '../content/index.ts'
 import type { GameState } from '../sim/types.ts'
 
-export type TutorialId = 'bait' | 'catch' | 'harness' | 'rig' | 'line' | 'ship' | 'tribute'
+export type TutorialId = 'bait' | 'catch' | 'harness' | 'rig' | 'line' | 'ship' | 'fuel' | 'tribute'
 /** What the step's optional button does (wired in HintBar). */
 export type TutorialAction = 'openPen' | 'pickHarness' | 'openBuild' | 'openShip'
 
@@ -60,6 +61,18 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     text: 'Gather what the repair needs, then repair the ship in the Ship tab. It flies its route by itself.',
     action: { type: 'openShip', label: 'Open Ship' },
     done: (s) => s.ship.repaired || s.milestones.shipRepaired !== undefined,
+  },
+  {
+    id: 'fuel',
+    title: 'Make fuel',
+    text: 'The ship burns 4 fuel each time it leaves Ember. Catch a furnace beetle with ore bait, rig it on open ground, and set its recipe to Render. Belt 3 coal in; 1 fuel comes out the spout. Send that fuel into an Intake.',
+    action: { type: 'openBuild', label: 'Open Build' },
+    done: (s) => {
+      if (s.milestones.firstLaunch !== undefined || s.ship.trips > 0) return true
+      const item = DEFS.tuning.ship.fuelItem
+      const held = (s.planets.ember.stock[item] ?? 0) + (s.ship.cargo[item] ?? 0)
+      return held >= DEFS.tuning.ship.fuelPerTrip
+    },
   },
   {
     id: 'tribute',

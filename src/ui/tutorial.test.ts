@@ -25,7 +25,7 @@ describe('tutorialView', () => {
 
   it('skips ahead when later milestones are already reached and ends when all are done', () => {
     const s = createGame(DEFS, 'tut')
-    s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3 }
+    s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3, firstLaunch: 4 }
     s.ship.repaired = true
     s.tribute.offeredTotal = 1
     // harness and rig still missing
@@ -38,6 +38,23 @@ describe('tutorialView', () => {
     const done = tutorialView(s)
     expect(done.current).toBeNull()
     expect(done.doneCount).toBe(done.total)
+  })
+
+  it('counts the fuel step done once Ember holds a launch, or the ship has already left', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3 }
+    s.ship.repaired = true
+    s.planets.ember.buildings.push({ id: 1, kind: 'harness', x: 1, y: 1, dir: 1, tier: 1, creatureId: 1, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false } as never)
+    s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed: 1, rig: 1, dropProgress: 0, dropIndex: 0 })
+    const fuel = () => tutorialView(s).steps.find((r) => r.id === 'fuel')?.done
+    expect(fuel()).toBe(false)
+    s.planets.ember.stock.fuel = DEFS.tuning.ship.fuelPerTrip - 1
+    expect(fuel()).toBe(false)
+    s.planets.ember.stock.fuel = DEFS.tuning.ship.fuelPerTrip
+    expect(fuel()).toBe(true)
+    s.planets.ember.stock.fuel = 0
+    s.milestones.firstLaunch = 4
+    expect(fuel()).toBe(true)
   })
 })
 
