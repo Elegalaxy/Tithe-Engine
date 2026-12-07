@@ -49,8 +49,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   },
   {
     id: 'line',
-    title: 'Belt it to the Intake',
-    text: 'Lay belts from the harness to the Intake tile. Drag along the grid to lay a run.',
+    title: 'Belt it to an Intake',
+    text: 'Pick Intake in the Build tab and place it a few tiles from the harness. Then drag belts from the harness front (its arrow) into the Intake.',
     action: { type: 'openBuild', label: 'Open Build' },
     done: (s) => s.milestones.firstLine !== undefined,
   },
