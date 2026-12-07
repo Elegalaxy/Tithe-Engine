@@ -12,10 +12,10 @@ export const FEED_SEGMENTS = 4
 /** Chevron ribs per belt tile. */
 export const RIBS_PER_TILE = 3
 
-/** Lit feed arcs: whole diet items held (0..4), but any food at all shows at least one arc. */
+/** Lit feed arcs (UI_DESIGN 3): ceil of diet items held, 0..4, so an arc stays lit until its item is fully eaten. */
 export function feedSegments(feed: number, _defs?: Defs): number {
   if (!(feed > 0)) return 0
-  return Math.max(1, Math.min(FEED_SEGMENTS, Math.floor(feed / FEED_UNITS_PER_ITEM)))
+  return Math.min(FEED_SEGMENTS, Math.ceil(feed / FEED_UNITS_PER_ITEM))
 }
 
 export type HungerVisual = {

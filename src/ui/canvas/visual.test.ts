@@ -8,8 +8,8 @@ import { newGameState } from '../store.ts'
 import { beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature } from './visual.ts'
 
 describe('feedSegments', () => {
-  it('lights 4/3/2/1/0 arcs at 120000/90001/60000/1/0 units', () => {
-    expect([120000, 90001, 60000, 1, 0].map((f) => feedSegments(f, DEFS))).toEqual([4, 3, 2, 1, 0])
+  it('lights 4/4/3/2/1/0 arcs at 120000/90001/90000/60000/1/0 units', () => {
+    expect([120000, 90001, 90000, 60000, 1, 0].map((f) => feedSegments(f, DEFS))).toEqual([4, 4, 3, 2, 1, 0])
   })
   it('clamps to 0..4', () => {
     expect(feedSegments(9_999_999, DEFS)).toBe(4)
