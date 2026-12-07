@@ -4,7 +4,8 @@ import { createGame } from '../../sim/game.ts'
 import type { GameState } from '../../sim/types.ts'
 import { createUiStore } from '../uiState.ts'
 import type { UiState } from '../uiState.ts'
-import { computeOverlay, costText, lPath, planBeltDrag, tileAt } from './input.ts'
+import { applyCommand } from '../../sim/commands.ts'
+import { computeOverlay, costText, lPath, planBeltDrag, tileAt, tileInfo } from './input.ts'
 
 const game = (): GameState => createGame(DEFS, 'input-test')
 const uiWith = (patch: Partial<UiState>): UiState => ({ ...createUiStore().get(), ...patch })
@@ -92,8 +93,28 @@ describe('computeOverlay', () => {
     expect(sel.keyCursor).toEqual({ x: 2, y: 2 })
   })
 
+  it('names the tile under the cursor with an info label in select mode only', () => {
+    const s = game()
+    const seam = computeOverlay(s, DEFS, uiWith({ cursor: { x: 1, y: 1 } }))
+    expect(seam.label).toEqual({ text: 'Coal seam: harness a Cinder mole here', ok: true, info: true, at: { x: 1, y: 1 } })
+    expect(computeOverlay(s, DEFS, uiWith({ tool: 'belt', cursor: { x: 5, y: 5 } })).label?.info).toBeUndefined()
+  })
+
   it('returns an empty overlay for a missing or out-of-bounds cursor', () => {
     expect(computeOverlay(game(), DEFS, uiWith({ tool: 'belt', cursor: null })).ghosts).toHaveLength(0)
     expect(computeOverlay(game(), DEFS, uiWith({ tool: 'belt', cursor: { x: 99, y: 0 } })).ghosts).toHaveLength(0)
+  })
+})
+
+describe('tileInfo', () => {
+  it('names deposits, open ground and buildings on each planet', () => {
+    const s = game()
+    expect(tileInfo(s, DEFS, 'ember', 1, 5)).toBe('Ore vein: harness a Cinder mole here')
+    expect(tileInfo(s, DEFS, 'ember', 5, 5)).toBe('Open ground: belts, or a harness for a Furnace beetle')
+    expect(tileInfo(s, DEFS, 'mire', 1, 1)).toBe('Spore bed: harness a Spore grub here')
+    expect(tileInfo(s, DEFS, 'mire', 5, 5)).toBe('Open ground: belts, or a harness for a Spinner moth')
+    expect(tileInfo(s, DEFS, 'ember', 99, 0)).toBeNull()
+    const placed = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind: 'harness', x: 1, y: 2, dir: 1 }).state
+    expect(tileInfo(placed, DEFS, 'ember', 1, 2)).toBe(`${DEFS.buildings.harness.name} on a coal seam`)
   })
 })

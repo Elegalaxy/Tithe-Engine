@@ -1405,7 +1405,7 @@ function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, tile: num
   ctx.restore()
 }
 
-/** Bone-tag pill with the reject reason or cost and a leading check or cross, clamped inside the canvas. */
+/** Bone-tag pill with the reject reason or cost and a leading check or cross (info icon for a tile name), clamped inside the canvas. */
 function drawLabel(ctx: CanvasRenderingContext2D, label: NonNullable<Overlay['label']>, tile: number, cols: number, rows: number, p: Palette): void {
   const size = Math.max(11, Math.round(tile * 0.26))
   ctx.font = `600 ${size}px system-ui, sans-serif`
@@ -1420,14 +1420,14 @@ function drawLabel(ctx: CanvasRenderingContext2D, label: NonNullable<Overlay['la
   y = Math.min(y, rows * tile - h - 2)
   x = Math.round(x)
   y = Math.round(y)
-  const color = label.ok ? p.good : p.bad
+  const color = label.info === true ? p.info : label.ok ? p.good : p.bad
   ctx.fillStyle = p.surface0
   ctx.strokeStyle = color
   ctx.lineWidth = 1.5
   roundRect(ctx, x, y, w, h, [h / 2, h * 0.2, h / 2, h * 0.2])
   ctx.fill()
   ctx.stroke()
-  drawIcon(ctx, label.ok ? 'ok' : 'remove', x + size * 0.6 + iconW / 2, y + h / 2, iconW, color)
+  drawIcon(ctx, label.info === true ? 'info' : label.ok ? 'ok' : 'remove', x + size * 0.6 + iconW / 2, y + h / 2, iconW, color)
   ctx.fillStyle = p.text
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'

@@ -4,6 +4,8 @@
 // container size (ResizeObserver) and applied in the frame, so a resize cannot make
 // items jump (item positions are in tile units). Step 18 adds pointer input (hover cursor,
 // click to place or select, drag to lay belts, right-click to remove) and the overlay.
+// A touch tap with no tool keeps the cursor for TAP_NOTE_MS, so the tile-name label
+// stays readable after the finger lifts (touch has no hover).
 
 import { useEffect, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -13,17 +15,26 @@ import { debugLog } from '../debug.ts'
 import type { GameStore } from '../store.ts'
 import type { UiStore } from '../uiState.ts'
 import { drawOverlay, drawScene, fitTile, readPalettes } from './draw.ts'
-import { computeOverlay, tileAt } from './input.ts'
+import { computeOverlay, tileAt, tileInfo } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
 import type { Creature, PlanetId } from '../../sim/types.ts'
 
 const TICK_MS = 100
+const TAP_NOTE_MS = 3000
 
 export default function GridCanvas({ store, ui, className }: { store: GameStore; ui: UiStore; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const tapTimer = useRef<number | null>(null)
+
+  const clearTapTimer = (): void => {
+    if (tapTimer.current !== null) window.clearTimeout(tapTimer.current)
+    tapTimer.current = null
+  }
+
+  useEffect(() => clearTapTimer, [])
 
   useEffect(() => {
     const wrap = wrapRef.current
@@ -124,8 +135,10 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     if (e.button !== 0) return
     const t = tileOf(e)
     if (t === null) return
+    clearTapTimer()
     canvasRef.current?.focus({ preventScroll: true })
     ui.setCursor(t, false)
+    if (ui.get().tool === null) debugLog('[canvas]', `tile ${t.x},${t.y} (${e.pointerType}): ${tileInfo(store.getState(), store.defs, ui.get().activePlanet, t.x, t.y) ?? 'none'}`)
     if (ui.get().tool === 'belt') {
       canvasRef.current?.setPointerCapture(e.pointerId)
       beginDrag(ctx, t)
@@ -166,8 +179,15 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => ui.set({ drag: null })}
-        onPointerLeave={() => {
-          if (ui.get().drag === null && !ui.get().cursorFromKeys) ui.setCursor(null, false)
+        onPointerLeave={(e) => {
+          if (ui.get().drag !== null || ui.get().cursorFromKeys) return
+          if (e.pointerType === 'touch' && ui.get().tool === null) {
+            clearTapTimer()
+            tapTimer.current = window.setTimeout(() => {
+              tapTimer.current = null
+              if (!ui.get().cursorFromKeys) ui.setCursor(null, false)
+            }, TAP_NOTE_MS)
+          } else ui.setCursor(null, false)
         }}
         onContextMenu={onContextMenu}
       />

@@ -1,9 +1,10 @@
 // Pure input helpers for the grid canvas (plan Step 18): pixel -> tile, the belt drag path,
 // and the overlay (ghost, drag preview, selection, hover, keyboard cursor) that draw.ts paints
 // each frame. Validity always comes from the sim (`canPlace`), so the preview and the sim
-// agree. No DOM and no React in here. All footprints are 1 x 1.
+// agree. No DOM and no React in here. All footprints are 1 x 1. With no tool picked, the
+// label names the tile under the cursor (`tileInfo`), so deposits and open ground are readable.
 
-import { buildingAt, canPlace, inBounds, neighbor, tileIndex } from '../../sim/grid.ts'
+import { buildingAt, canPlace, depositAt, inBounds, neighbor, tileIndex } from '../../sim/grid.ts'
 import type { PlaceCommand, Point } from '../../sim/grid.ts'
 import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId } from '../../sim/types.ts'
 import { reasonText } from '../blockReason.ts'
@@ -111,8 +112,8 @@ export type GhostPiece = {
 
 export type Overlay = {
   ghosts: GhostPiece[]
-  /** Text pill drawn next to the cursor: reason or cost. */
-  label: { text: string; ok: boolean; at: Point } | null
+  /** Text pill drawn next to the cursor: reason or cost, or the tile's name when `info`. */
+  label: { text: string; ok: boolean; info?: boolean; at: Point } | null
   /** Selected building tile. */
   selection: Point | null
   /** Tile of the building under the cursor (select mode), drawn as a hover outline. */
@@ -131,6 +132,41 @@ export function costText(defs: Defs, cost: Record<ItemId, number>): string {
   return parts.length === 0 ? 'Free' : parts.join(', ')
 }
 
+const DEPOSIT_NAME: Record<ItemId, string> = { coal: 'Coal seam', ore: 'Ore vein', spores: 'Spore bed' }
+
+function depositName(defs: Defs, item: ItemId): string {
+  return DEPOSIT_NAME[item] ?? `${defs.items[item]?.name ?? item} deposit`
+}
+
+/** Names of this planet's species with the given role, e.g. "Cinder mole". */
+function speciesNames(defs: Defs, planet: PlanetId, role: 'harvester' | 'processor'): string {
+  return Object.values(defs.species)
+    .filter((s) => s.planet === planet && s.role === role)
+    .map((s) => s.name)
+    .join(' or ')
+}
+
+/** Short name and purpose of a tile, e.g. "Coal seam: harness a Cinder mole here". */
+export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: number, y: number): string | null {
+  const planet = state.planets[planetId]
+  if (!inBounds(planet, x, y)) return null
+  const deposit = depositAt(planet, x, y)
+  const id = buildingAt(planet, x, y)
+  if (id === null) {
+    if (deposit !== null) return `${depositName(defs, deposit)}: harness a ${speciesNames(defs, planetId, 'harvester')} here`
+    return `Open ground: belts, or a harness for a ${speciesNames(defs, planetId, 'processor')}`
+  }
+  const b = planet.buildings.find((v) => v.id === id)
+  if (b === undefined) return null
+  let text = defs.buildings[b.kind]?.name ?? b.kind
+  if (b.kind === 'harness' && b.creatureId !== null) {
+    const c = state.creatures.find((v) => v.id === b.creatureId)
+    if (c !== undefined) text += `: ${defs.species[c.species]?.name ?? c.species}`
+  }
+  if (deposit !== null) text += ` on a ${depositName(defs, deposit).toLowerCase()}`
+  return text
+}
+
 export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
   const o: Overlay = { ghosts: [], label: null, selection: null, hover: null, keyCursor: null, clickable: false }
   const planet = state.planets[ui.activePlanet]
@@ -147,6 +183,10 @@ export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overl
     if (underId !== null) {
       o.hover = { x: c.x, y: c.y }
       o.clickable = true
+    }
+    if (ui.drag === null) {
+      const text = tileInfo(state, defs, ui.activePlanet, c.x, c.y)
+      if (text !== null) o.label = { text, ok: true, info: true, at: c }
     }
     return o
   }
