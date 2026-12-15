@@ -85,7 +85,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'rig',
         title: 'Rig a creature',
-        text: 'Rig a penned creature into the harness. A coal mole on a coal seam feeds itself, so there is nothing else to supply.',
+        text: 'Click the harness on the grid to select it, then press Rig on a penned creature in the Pen tab. A coal mole on a coal seam feeds itself, so there is nothing else to supply.',
         action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
         done: (s) => s.creatures.some((c) => c.rig !== null),
       },
