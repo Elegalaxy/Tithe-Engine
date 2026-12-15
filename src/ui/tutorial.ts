@@ -1,103 +1,318 @@
-// First-run hints (plan Step 22), pure. The steps follow the first minutes of play: bait a trap,
-// catch, place a harness, rig and feed a creature, belt its output to the Intake, repair the ship,
-// make fuel so it can leave, send the first seal. Each step is "done" from game state alone (never
-// a timer), so a loaded save or a quick player skips ahead on its own. The current step is the
-// first one not done; when all are done the hints are over. Game voice: warm, plain, second person, verb first.
+// First-run hints (plan Steps 22 and T2), pure. Five chapters follow the first hour of play: First
+// line (bait, catch, harness, rig, Intake, belt), Ingots (ore mole, beetle, smelt), Ship (fuel,
+// repair, launch), Mire (land, grub, weave, cloth home) and Seal (stamp, Altar). Each step is "done"
+// from game state alone (never a timer, no save field), so a loaded save or a quick player skips
+// ahead on its own: the current step is the first one not done, and when all are done the hints are
+// over. Steps whose evidence can vanish (a creature that was retired, stock that was spent) also count
+// as done once a later milestone is reached, so old saves without the newer milestones still skip.
+// Breeding is an optional side line (`side`) shown beside chapters 2 to 4; it never gates a step and
+// is not counted in the progress total. The hints are one at a time, never block input and never
+// pause the sim (GAME_DESIGN 14b). Voice: warm, plain, second person, verb first; the Assessors'
+// ledger voice only for the shield warning at launch and the first seal.
 
 import { DEFS } from '../content/index.ts'
-import type { GameState } from '../sim/types.ts'
+import { depositAt } from '../sim/grid.ts'
+import type { GameState, PlanetId } from '../sim/types.ts'
 
-export type TutorialId = 'bait' | 'catch' | 'harness' | 'rig' | 'line' | 'ship' | 'fuel' | 'tribute'
+export type TutorialId =
+  | 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'
+  | 'ore' | 'beetle' | 'smelt'
+  | 'fuel' | 'repair' | 'launch'
+  | 'land' | 'grub' | 'weave' | 'home'
+  | 'stamp' | 'altar'
+export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
-export type TutorialAction = 'openPen' | 'pickHarness' | 'openBuild' | 'openShip'
+export type TutorialAction = 'openPen' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
+
+export type TutorialActionDef = { type: TutorialAction; label: string; /** Planet to show first (the action's grid). */ planet?: PlanetId }
 
 export type TutorialStep = {
   id: TutorialId
   title: string
   text: string
-  action: { type: TutorialAction; label: string } | null
+  action: TutorialActionDef | null
   done: (state: GameState) => boolean
 }
 
-export const TUTORIAL_STEPS: readonly TutorialStep[] = [
+export type TutorialChapter = { id: string; name: string; steps: readonly TutorialStep[] }
+
+export type SideStep = { id: SideId; title: string; text: string; action: TutorialActionDef | null; done: (state: GameState) => boolean }
+
+// ---------------------------------------------------------------- state helpers
+
+const has = (s: GameState, ...ids: string[]): boolean => ids.some((id) => s.milestones[id] !== undefined)
+
+const PAST_INGOT = ['firstIngot', 'shipRepaired', 'firstLaunch', 'landedOnMire', 'firstCloth', 'firstSeal'] as const
+const PAST_GRUB = ['firstCloth', 'firstSeal'] as const
+
+const allBuildings = (s: GameState) => Object.values(s.planets).flatMap((p) => p.buildings)
+
+/** A harness with a creature in it standing on a deposit of `item`. */
+function riggedOn(s: GameState, item: string): boolean {
+  return Object.values(s.planets).some((p) => p.buildings.some((b) => b.kind === 'harness' && b.creatureId !== null && depositAt(p, b.x, b.y) === item))
+}
+
+const launched = (s: GameState): boolean => s.milestones.firstLaunch !== undefined || s.ship.trips > 0
+const onMire = (s: GameState): boolean => s.flags.landedOnMire || has(s, 'landedOnMire')
+const sealed = (s: GameState): boolean => s.tribute.offeredTotal > 0 || s.flags.tier1Complete || has(s, 'firstSeal')
+
+export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
   {
-    id: 'bait',
-    title: 'Set bait',
-    text: 'Open the Pen tab and set coal as bait in a trap. Creatures come to bait.',
-    action: { type: 'openPen', label: 'Open Pen' },
-    done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0 || Object.values(s.planets).some((p) => p.traps.some((t) => t.bait !== null)),
+    id: 'firstLine',
+    name: 'First line',
+    steps: [
+      {
+        id: 'bait',
+        title: 'Set bait',
+        text: 'Open the Pen tab and set coal as bait in a trap. Creatures come to bait.',
+        action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
+        done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0 || Object.values(s.planets).some((p) => p.traps.some((t) => t.bait !== null)),
+      },
+      {
+        id: 'catch',
+        title: 'Wait for a catch',
+        text: 'The trap needs a little time. A creature that arrives shows up in the Pen tab.',
+        action: null,
+        done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0,
+      },
+      {
+        id: 'harness',
+        title: 'Place a harness',
+        text: 'Put a harness on a coal seam. A creature in it does the work.',
+        action: { type: 'pickHarness', label: 'Pick harness', planet: 'ember' },
+        done: (s) => allBuildings(s).some((b) => b.kind === 'harness'),
+      },
+      {
+        id: 'rig',
+        title: 'Rig a creature',
+        text: 'Rig a penned creature into the harness. A coal mole on a coal seam feeds itself, so there is nothing else to supply.',
+        action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
+        done: (s) => s.creatures.some((c) => c.rig !== null),
+      },
+      {
+        id: 'intake',
+        title: 'Place an Intake',
+        text: 'Pick Intake in the Build tab and place it a few tiles from the harness. Whatever reaches it goes into your stock.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => has(s, 'firstLine') || allBuildings(s).some((b) => b.kind === 'intake'),
+      },
+      {
+        id: 'line',
+        title: 'Belt it in',
+        text: 'Drag belts from the harness front (its arrow) into the Intake. The first coal that arrives finishes this chapter.',
+        action: null,
+        done: (s) => has(s, 'firstLine'),
+      },
+    ],
   },
   {
-    id: 'catch',
-    title: 'Wait for a catch',
-    text: 'The trap needs a little time. A creature that arrives shows up in the Pen tab.',
-    action: null,
-    done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0,
-  },
-  {
-    id: 'harness',
-    title: 'Place a harness',
-    text: 'Put a harness on a coal seam. A creature in it does the work.',
-    action: { type: 'pickHarness', label: 'Pick harness' },
-    done: (s) => Object.values(s.planets).some((p) => p.buildings.some((b) => b.kind === 'harness')),
-  },
-  {
-    id: 'rig',
-    title: 'Rig and feed a creature',
-    text: 'Rig a penned creature into the harness. On coal it feeds itself. Elsewhere, send coal into its back or side, or use Top up.',
-    action: { type: 'openPen', label: 'Open Pen' },
-    done: (s) => s.creatures.some((c) => c.rig !== null),
-  },
-  {
-    id: 'line',
-    title: 'Belt it to an Intake',
-    text: 'Pick Intake in the Build tab and place it a few tiles from the harness. Then drag belts from the harness front (its arrow) into the Intake.',
-    action: { type: 'openBuild', label: 'Open Build' },
-    done: (s) => s.milestones.firstLine !== undefined,
+    id: 'ingots',
+    name: 'Ingots',
+    steps: [
+      {
+        id: 'ore',
+        title: 'Mine ore',
+        text: 'Put a second harness on an ore vein and rig a mole in it. Keep one mole penned: it drops a little ore now and then.',
+        action: { type: 'pickHarness', label: 'Pick harness', planet: 'ember' },
+        done: (s) => riggedOn(s, 'ore') || has(s, ...PAST_INGOT),
+      },
+      {
+        id: 'beetle',
+        title: 'Catch a beetle',
+        text: 'Set ore as bait in a trap. Furnace beetles come to ore, and they are your smelters and fuel makers.',
+        action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
+        done: (s) => s.creatures.some((c) => c.species === 'beetle') || has(s, ...PAST_INGOT),
+      },
+      {
+        id: 'smelt',
+        title: 'Smelt ingots',
+        text: 'Rig the beetle on open ground and set its recipe to Smelt. Belt ore into its back and coal into its side, then belt the ingots into an Intake.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => has(s, ...PAST_INGOT),
+      },
+    ],
   },
   {
     id: 'ship',
-    title: 'Repair the ship',
-    text: 'Gather what the repair needs, then repair the ship in the Ship tab. It flies its route by itself.',
-    action: { type: 'openShip', label: 'Open Ship' },
-    done: (s) => s.ship.repaired || s.milestones.shipRepaired !== undefined,
+    name: 'Ship',
+    steps: [
+      {
+        id: 'fuel',
+        title: 'Make fuel',
+        text: 'The ship burns 4 fuel each time it leaves Ember. Rig a furnace beetle and set its recipe to Render. Belt 3 coal in; 1 fuel comes out the spout. Send that fuel into an Intake.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => {
+          if (has(s, 'firstFuel') || launched(s)) return true
+          const item = DEFS.tuning.ship.fuelItem
+          const held = (s.planets.ember.stock[item] ?? 0) + (s.ship.cargo[item] ?? 0)
+          return held >= DEFS.tuning.ship.fuelPerTrip
+        },
+      },
+      {
+        id: 'repair',
+        title: 'Repair the ship',
+        text: 'Gather what the repair needs (40 ingots and 20 coal), then repair the ship in the Ship tab. It flies its route by itself.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => s.ship.repaired || has(s, 'shipRepaired'),
+      },
+      {
+        id: 'launch',
+        title: 'Launch',
+        text: 'Assessors\' notice: the vessel may depart once it is fuelled. Its first landing on Mire opens the account, and the shield drains until the tithe is paid.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => launched(s),
+      },
+    ],
   },
   {
-    id: 'fuel',
-    title: 'Make fuel',
-    text: 'The ship burns 4 fuel each time it leaves Ember. Catch a furnace beetle with ore bait, rig it on open ground, and set its recipe to Render. Belt 3 coal in; 1 fuel comes out the spout. Send that fuel into an Intake.',
-    action: { type: 'openBuild', label: 'Open Build' },
-    done: (s) => {
-      if (s.milestones.firstLaunch !== undefined || s.ship.trips > 0) return true
-      const item = DEFS.tuning.ship.fuelItem
-      const held = (s.planets.ember.stock[item] ?? 0) + (s.ship.cargo[item] ?? 0)
-      return held >= DEFS.tuning.ship.fuelPerTrip
-    },
+    id: 'mire',
+    name: 'Mire',
+    steps: [
+      {
+        id: 'land',
+        title: 'Land on Mire',
+        text: 'When the ship lands, open the Mire grid. Its harnesses cost shipped ingots, so check the manifest sends some.',
+        action: { type: 'switchPlanet', label: 'Go to Mire', planet: 'mire' },
+        done: (s) => onMire(s) || has(s, ...PAST_GRUB) || sealed(s),
+      },
+      {
+        id: 'grub',
+        title: 'Rig a grub',
+        text: 'Catch a grub with shipped coal as bait, then rig it in a harness on a spore bed. It feeds itself on spores.',
+        action: { type: 'pickHarness', label: 'Pick harness', planet: 'mire' },
+        done: (s) => s.creatures.some((c) => c.species === 'grub' && c.rig !== null) || has(s, ...PAST_GRUB) || sealed(s),
+      },
+      {
+        id: 'weave',
+        title: 'Weave cloth',
+        text: 'Rig a moth, set its recipe to Weave, and belt spores into it. Belt the cloth into an Intake on Mire.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'mire' },
+        done: (s) => has(s, 'firstCloth', 'firstSeal') || sealed(s),
+      },
+      {
+        id: 'home',
+        title: 'Ship cloth home',
+        text: 'Set cloth in the ship manifest for the trip Mire to Ember. Stamp needs it on Ember.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) =>
+          (s.planets.ember.stock.cloth ?? 0) > 0 ||
+          sealed(s) ||
+          s.planets.ember.buildings.some((b) => b.kind === 'harness' && b.recipe === 'stamp'),
+      },
+    ],
   },
   {
-    id: 'tribute',
-    title: 'Send a seal',
-    text: 'Make a seal and deliver it to the Altar. The shield drains until the tithe is paid.',
-    action: null,
-    done: (s) => s.tribute.offeredTotal > 0 || s.flags.tier1Complete,
+    id: 'seal',
+    name: 'Seal',
+    steps: [
+      {
+        id: 'stamp',
+        title: 'Stamp a seal',
+        text: 'Rig a furnace beetle on Ember and set its recipe to Stamp. Belt in 1 ingot and 1 cloth for each seal.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) =>
+          sealed(s) ||
+          (s.planets.ember.stock.seal ?? 0) > 0 ||
+          s.planets.ember.buildings.some((b) => b.kind === 'harness' && b.recipe === 'stamp' && b.creatureId !== null),
+      },
+      {
+        id: 'altar',
+        title: 'Pay the tithe',
+        text: 'Ledger entry: the first seal is owed to the Assessors. Place the Altar on Ember and belt seals into it.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => sealed(s),
+      },
+    ],
   },
 ]
 
+/** Optional breeding line (GAME_DESIGN 14b): never gates a step, not counted in progress. */
+export const SIDE_STEPS: readonly SideStep[] = [
+  {
+    id: 'retire',
+    title: 'Retire a weak creature',
+    text: 'Retire a weak creature from the Pen tab for essence.',
+    action: { type: 'openPen', label: 'Open Pen' },
+    done: (s) => s.essence > 0 || has(s, 'firstBreed'),
+  },
+  {
+    id: 'breed',
+    title: 'Breed two of a kind',
+    text: 'Breed two of a kind in a full pen with the essence, then watch the egg.',
+    action: { type: 'openPen', label: 'Open Pen' },
+    done: (s) => has(s, 'firstBreed'),
+  },
+]
+
+/** Flat step list, each with the index of its chapter. */
+export const TUTORIAL_STEPS: readonly TutorialStep[] = TUTORIAL_CHAPTERS.flatMap((c) => c.steps)
+
+export type TutorialRow = { id: TutorialId; title: string; done: boolean; chapter: number }
+
+export type ChapterView = {
+  /** 1-based chapter number and count. */
+  number: number
+  count: number
+  name: string
+  /** 1-based step number inside the chapter, and its length. */
+  step: number
+  stepCount: number
+  /** Done flags of this chapter's steps, for the pips. */
+  pips: boolean[]
+}
+
 export type TutorialView = {
-  steps: { id: TutorialId; title: string; done: boolean }[]
+  steps: TutorialRow[]
   /** Index of the first step not done, or null when all are done. */
   current: number | null
   doneCount: number
   total: number
+  chapter: ChapterView | null
+  /** The optional line to show beside the main step, or null. Never counted in the totals. */
+  side: SideStep | null
 }
 
-export function tutorialView(state: GameState, steps: readonly TutorialStep[] = TUTORIAL_STEPS): TutorialView {
-  const rows = steps.map((s) => ({ id: s.id, title: s.title, done: s.done(state) }))
+export function tutorialView(
+  state: GameState,
+  chapters: readonly TutorialChapter[] = TUTORIAL_CHAPTERS,
+  sideSteps: readonly SideStep[] = SIDE_STEPS,
+): TutorialView {
+  const rows: TutorialRow[] = chapters.flatMap((c, ci) => c.steps.map((s) => ({ id: s.id, title: s.title, done: s.done(state), chapter: ci })))
   const first = rows.findIndex((r) => !r.done)
-  return { steps: rows, current: first === -1 ? null : first, doneCount: rows.filter((r) => r.done).length, total: rows.length }
+  const cur = first === -1 ? null : first
+  let chapter: ChapterView | null = null
+  let side: SideStep | null = null
+  const row = cur === null ? undefined : rows[cur]
+  if (cur !== null && row !== undefined) {
+    const inChapter = rows.filter((r) => r.chapter === row.chapter)
+    chapter = {
+      number: row.chapter + 1,
+      count: chapters.length,
+      name: chapters[row.chapter]?.name ?? '',
+      step: inChapter.findIndex((r) => r === row) + 1,
+      stepCount: inChapter.length,
+      pips: inChapter.map((r) => r.done),
+    }
+    // Breeding is offered once ingots exist, beside chapters 2 to 4 (indices 1 to 3).
+    if (row.chapter >= 1 && row.chapter <= 3 && has(state, ...PAST_INGOT)) side = sideSteps.find((s) => !s.done(state)) ?? null
+  }
+  return { steps: rows, current: cur, doneCount: rows.filter((r) => r.done).length, total: rows.length, chapter, side }
 }
 
 /** Whether the hint bar shows: hints are on and a step is left. */
 export function hintsVisible(view: TutorialView, hintsOff: boolean): boolean {
   return !hintsOff && view.current !== null
+}
+
+/** Steps and chapters that turned done between two views (for debug lines); pure. */
+export function newlyDone(prev: TutorialView, next: TutorialView): { steps: TutorialId[]; chapters: string[] } {
+  const was = new Set(prev.steps.filter((r) => r.done).map((r) => r.id))
+  const fresh = next.steps.filter((r) => r.done && !was.has(r.id))
+  const chapters: string[] = []
+  for (const r of fresh) {
+    const mates = next.steps.filter((o) => o.chapter === r.chapter)
+    const name = TUTORIAL_CHAPTERS[r.chapter]?.name ?? ''
+    if (mates.every((o) => o.done) && !chapters.includes(name)) chapters.push(name)
+  }
+  return { steps: fresh.map((r) => r.id), chapters }
 }

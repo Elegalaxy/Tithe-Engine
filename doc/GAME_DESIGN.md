@@ -193,6 +193,35 @@ Out: lore C, planets beyond Mire, fleets, unlimited idle, active catching, harne
 
 Cut order if scope slips: auto-only ship manifest; offline catch-up last; drop the Render recipe (coal as fuel); drop pen drops. Keep belts, harnesses, breeding and the altar.
 
+## 14b. Tutorial (first-run hints)
+
+**[PROVISIONAL]** Rules: state-driven, one hint at a time, never blocks input, never pauses the sim. Progress is derived from game state (milestones, stock, buildings, creatures); there is no save field, so loaded saves skip ahead. The current step is the first one not done. Hints can be hidden (UI prefs only). The Assessors' ledger voice is used only for the shield warning at launch and the first seal.
+
+Chapters and done checks (steps in order). Passive sim milestones `firstIngot`, `firstFuel`, `firstCloth` (first made item reaching an Intake) and `firstSeal` (first made seal at the Altar) back them; they change no rule.
+
+| Chapter | Step | Done when |
+| --- | --- | --- |
+| 1 First line | bait | a trap has bait, or a creature exists |
+| | catch | `firstCatch` or a creature exists |
+| | harness | a harness exists |
+| | rig | a creature is rigged (a coal mole on coal feeds itself) |
+| | intake | an Intake exists or `firstLine` |
+| | line | `firstLine` |
+| 2 Ingots | ore | a rigged harness on an ore deposit |
+| | beetle | a beetle exists |
+| | smelt | `firstIngot` |
+| 3 Ship | fuel | `firstFuel`, or 4 fuel held (Ember stock + ship cargo), or launched |
+| | repair | `shipRepaired` |
+| | launch | `firstLaunch` (ledger-voice warning that landing on Mire starts the drain) |
+| 4 Mire | land | `landedOnMire` |
+| | grub | a grub is rigged |
+| | weave | `firstCloth` |
+| | home | Ember cloth stock > 0, or a Stamp harness on Ember, or a seal was made |
+| 5 Seal | stamp | a Stamp beetle is rigged on Ember, or a seal is in stock |
+| | altar | `tribute.offeredTotal > 0` or `tier1Complete` (ledger voice) |
+
+Steps whose evidence can vanish (ore, beetle, smelt, grub, weave, land) also count as done when a later milestone exists, so old saves without the new milestones skip ahead. **Breeding is an optional side line** ("retire a weak creature", then "breed two"), shown as a small secondary line beside chapters 2 to 4 once ingots exist; it never gates a step and is not counted in the progress total. Done: essence > 0 or `firstBreed`; `firstBreed`. Not part of the tutorial rules above: guide ghosts and the highlighted opening (chapter 1 only) are plan step T3; situational hints are T4.
+
 ## 15. Implementation defaults (accepted 2026-12-05)
 
 Gaps the design left open, accepted with the first-playable plan. All **[PROVISIONAL]**.

@@ -1,15 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
-import { hintsVisible, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
+import type { GameState } from '../sim/types.ts'
+import { hintsVisible, newlyDone, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
+
+const harness = (id: number, x: number, y: number, creatureId: number | null, recipe: string | null = null) =>
+  ({ id, kind: 'harness', x, y, dir: 1, tier: 1, creatureId, recipe, input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle' }) as never
+const creature = (id: number, species: string, rig: number | null, planet: 'ember' | 'mire' = 'ember') =>
+  ({ id, species, planet, speed: 1, yield: 1, appetite: 1, feed: 1, rig, dropProgress: 0, dropIndex: 0 }) as never
+
+/** Tile of the first deposit of `item` on a planet. */
+function depositTile(s: GameState, planet: 'ember' | 'mire', item: string): { x: number; y: number } {
+  const d = s.planets[planet].deposits.find((o) => o.item === item)
+  if (d === undefined) throw new Error(`no ${item} deposit`)
+  return { x: d.x, y: d.y }
+}
 
 describe('tutorialView', () => {
-  it('starts at the first step on a fresh game', () => {
+  it('lists five chapters in order and starts at the first step on a fresh game', () => {
+    expect(TUTORIAL_CHAPTERS.map((c) => c.name)).toEqual(['First line', 'Ingots', 'Ship', 'Mire', 'Seal'])
     const v = tutorialView(createGame(DEFS, 'tut'))
     expect(v.current).toBe(0)
     expect(v.doneCount).toBe(0)
     expect(v.total).toBe(TUTORIAL_STEPS.length)
     expect(v.steps[0]?.id).toBe('bait')
+    expect(v.chapter).toMatchObject({ number: 1, count: 5, name: 'First line', step: 1, stepCount: 6 })
+    expect(v.side).toBeNull()
   })
 
   it('follows state, not time: a bait setting or a catch completes the early steps', () => {
@@ -23,6 +39,37 @@ describe('tutorialView', () => {
     expect(tutorialView(s).current).toBe(2)
   })
 
+  it('moves inside chapter 1 with the Intake and the first line', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones.firstCatch = 1
+    const coal = depositTile(s, 'ember', 'coal')
+    s.creatures.push(creature(1, 'mole', 5))
+    s.planets.ember.buildings.push(harness(5, coal.x, coal.y, 1))
+    let v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('intake')
+    expect(v.chapter).toMatchObject({ number: 1, step: 5, stepCount: 6 })
+    s.planets.ember.buildings.push({ id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('line')
+    s.milestones.firstLine = 90
+    v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('ore')
+    expect(v.chapter).toMatchObject({ number: 2, name: 'Ingots', step: 1, stepCount: 3 })
+  })
+
+  it('ore step wants a rigged harness on an ore vein', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2 }
+    const coal = depositTile(s, 'ember', 'coal')
+    s.creatures.push(creature(1, 'mole', 5))
+    s.planets.ember.buildings.push(harness(5, coal.x, coal.y, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    expect(tutorialView(s).steps.find((r) => r.id === 'ore')?.done).toBe(false)
+    const ore = depositTile(s, 'ember', 'ore')
+    s.creatures.push(creature(2, 'mole', 7))
+    s.planets.ember.buildings.push(harness(7, ore.x, ore.y, 2))
+    expect(tutorialView(s).steps.find((r) => r.id === 'ore')?.done).toBe(true)
+  })
+
   it('skips ahead when later milestones are already reached and ends when all are done', () => {
     const s = createGame(DEFS, 'tut')
     s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3, firstLaunch: 4 }
@@ -33,19 +80,52 @@ describe('tutorialView', () => {
     expect(v.steps.filter((r) => !r.done).map((r) => r.id)).toEqual(['harness', 'rig'])
     expect(v.current).toBe(v.steps.findIndex((r) => r.id === 'harness'))
     s.flags.tier1Complete = true
-    s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed: 1, rig: 5, dropProgress: 0, dropIndex: 0 })
-    s.planets.ember.buildings.push({ id: 5, kind: 'harness', x: 0, y: 0, dir: 0, tier: 1, creatureId: 1, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false } as never)
+    s.flags.landedOnMire = true
+    s.milestones.landedOnMire = 5
+    s.milestones.firstCloth = 6
+    s.creatures.push(creature(1, 'mole', 5))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1))
     const done = tutorialView(s)
     expect(done.current).toBeNull()
     expect(done.doneCount).toBe(done.total)
+    expect(done.chapter).toBeNull()
+  })
+
+  it('a loaded late save (launched, cloth woven) lands on the Mire home step', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2, firstIngot: 3, shipRepaired: 4, firstFuel: 5, firstLaunch: 6, landedOnMire: 7, firstCloth: 8 }
+    s.flags.landedOnMire = true
+    s.ship.repaired = true
+    s.ship.trips = 2
+    s.creatures.push(creature(1, 'mole', 5), creature(2, 'grub', 8, 'mire'))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    let v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('home')
+    expect(v.chapter).toMatchObject({ number: 4, name: 'Mire', step: 4, stepCount: 4 })
+    s.planets.ember.stock.cloth = 1
+    v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('stamp')
+    s.planets.ember.buildings.push(harness(9, 2, 2, 2, 'stamp'))
+    s.creatures.push(creature(3, 'beetle', 9))
+    v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('altar')
+    expect(v.chapter).toMatchObject({ number: 5, name: 'Seal' })
+    s.milestones.firstSeal = 9
+    expect(tutorialView(s).current).toBeNull()
+  })
+
+  it('old saves without the new milestones still skip the ingot chapter', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 4 }
+    s.ship.repaired = true
+    const ids = tutorialView(s).steps.filter((r) => r.done).map((r) => r.id)
+    expect(ids).toEqual(expect.arrayContaining(['ore', 'beetle', 'smelt', 'repair']))
   })
 
   it('counts the fuel step done once Ember holds a launch, or the ship has already left', () => {
     const s = createGame(DEFS, 'tut')
     s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3 }
     s.ship.repaired = true
-    s.planets.ember.buildings.push({ id: 1, kind: 'harness', x: 1, y: 1, dir: 1, tier: 1, creatureId: 1, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false } as never)
-    s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed: 1, rig: 1, dropProgress: 0, dropIndex: 0 })
     const fuel = () => tutorialView(s).steps.find((r) => r.id === 'fuel')?.done
     expect(fuel()).toBe(false)
     s.planets.ember.stock.fuel = DEFS.tuning.ship.fuelPerTrip - 1
@@ -53,8 +133,58 @@ describe('tutorialView', () => {
     s.planets.ember.stock.fuel = DEFS.tuning.ship.fuelPerTrip
     expect(fuel()).toBe(true)
     s.planets.ember.stock.fuel = 0
+    s.milestones.firstFuel = 4
+    expect(fuel()).toBe(true)
+    delete s.milestones.firstFuel
     s.milestones.firstLaunch = 4
     expect(fuel()).toBe(true)
+  })
+
+  it('shows the optional breeding line only beside chapters 2 to 4, after ingots, and never counts it', () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2 }
+    s.creatures.push(creature(1, 'mole', 5))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    expect(tutorialView(s).side).toBeNull()
+    s.milestones.firstIngot = 3
+    const base = tutorialView(s)
+    expect(base.side?.id).toBe('retire')
+    expect(base.total).toBe(TUTORIAL_STEPS.length)
+    s.essence = 4
+    expect(tutorialView(s).side?.id).toBe('breed')
+    s.milestones.firstBreed = 5
+    expect(tutorialView(s).side).toBeNull()
+    // doneCount and current are the same with or without breeding
+    const a = tutorialView(s)
+    s.milestones.firstBreed = 5
+    expect(a.doneCount).toBe(tutorialView(s).doneCount)
+    // not shown in chapter 5
+    const late = createGame(DEFS, 'tut')
+    late.milestones = { firstCatch: 1, firstLine: 2, firstIngot: 3, shipRepaired: 4, firstLaunch: 5, landedOnMire: 6, firstCloth: 7 }
+    late.planets.ember.stock.cloth = 1
+    late.ship.trips = 1
+    late.ship.repaired = true
+    late.flags.landedOnMire = true
+    late.planets.ember.buildings.push(harness(5, 0, 0, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    late.creatures.push(creature(1, 'mole', 5), creature(2, 'grub', 8, 'mire'))
+    const lv = tutorialView(late)
+    expect(lv.chapter?.number).toBe(5)
+    expect(lv.side).toBeNull()
+  })
+})
+
+describe('newlyDone', () => {
+  it('reports completed steps and chapters between two views', () => {
+    const s = createGame(DEFS, 'tut')
+    const before = tutorialView(s)
+    s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 4 }
+    s.creatures.push(creature(1, 'mole', 5))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1))
+    const after = tutorialView(s)
+    const d = newlyDone(before, after)
+    expect(d.steps).toContain('line')
+    expect(d.chapters).toEqual(expect.arrayContaining(['First line', 'Ingots']))
+    expect(newlyDone(after, after)).toEqual({ steps: [], chapters: [] })
   })
 })
 

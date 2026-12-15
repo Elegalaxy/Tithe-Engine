@@ -322,8 +322,9 @@ export function setHintsOffAction(ctx: Ctx, off: boolean): void {
   savePrefs({ hintsOff: off })
 }
 
-/** Run a hint's button: show the tab it points at, or pick the harness tool. */
-export function hintAction(ctx: Ctx, action: 'openPen' | 'pickHarness' | 'openBuild' | 'openShip'): void {
+/** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */
+export function hintAction(ctx: Ctx, action: 'openPen' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet', planet?: PlanetId): void {
+  if (planet !== undefined) ctx.ui.setPlanet(planet)
   switch (action) {
     case 'openPen':
       ctx.ui.set({ sideTab: 'pen' })
@@ -333,6 +334,8 @@ export function hintAction(ctx: Ctx, action: 'openPen' | 'pickHarness' | 'openBu
       return
     case 'openShip':
       ctx.ui.set({ sideTab: 'ship' })
+      return
+    case 'switchPlanet':
       return
     case 'pickHarness':
       if (ctx.ui.get().tool !== 'harness') selectTool(ctx, 'harness')
