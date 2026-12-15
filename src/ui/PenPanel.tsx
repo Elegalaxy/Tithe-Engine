@@ -12,11 +12,12 @@ import BreedPicker from './BreedPicker.tsx'
 import CreatureCard from './CreatureCard.tsx'
 import Icon from './Icon.tsx'
 import { buyTrapReason, creaturesOf, eggView, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
+import type { SpotTarget } from './guide.ts'
 import RetireButton from './RetireButton.tsx'
 import type { Snapshot } from './store.ts'
 import TrapRow from './TrapRow.tsx'
 
-function PenCreature({ ctx, snap, c, harness }: { ctx: Ctx; snap: Snapshot; c: Creature; harness: Building | undefined }) {
+function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot; c: Creature; harness: Building | undefined; spot: boolean }) {
   const { defs } = ctx.store
   const rigged = c.rig !== null
   const rigWhy = rigReason(snap.state, defs, c, harness)
@@ -46,6 +47,7 @@ function PenCreature({ ctx, snap, c, harness }: { ctx: Ctx; snap: Snapshot; c: C
               label="Rig"
               sub={rigWhy === null && harness !== undefined ? `Into ${harness.x}, ${harness.y}` : undefined}
               reason={rigWhy}
+              spot={spot}
               onAct={() => harness !== undefined && rigAction(ctx, c.id, { x: harness.x, y: harness.y })}
             />
           )}
@@ -73,7 +75,7 @@ function PenCreature({ ctx, snap, c, harness }: { ctx: Ctx; snap: Snapshot; c: C
   )
 }
 
-export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; selectedId: number | null }) {
+export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; selectedId: number | null; spot?: SpotTarget | null }) {
   const { defs } = ctx.store
   const p = snap.state.planets[planet]
   const slots = slotsView(snap.state, defs, planet)
@@ -85,6 +87,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; 
     .join(', ')
   const creatures = creaturesOf(snap.state, planet)
   const harness = selectedId === null ? undefined : p.buildings.find((b) => b.id === selectedId)
+  const firstUnrigged = creatures.find((c) => c.rig === null)
   const eggs = p.eggs.map((e) => eggView(snap.state, defs, e))
   return (
     <>
@@ -150,7 +153,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; 
         <h2 className="panel-title">Traps</h2>
         <ul className="trap-list">
           {p.traps.map((t, i) => (
-            <TrapRow key={i} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} />
+            <TrapRow key={i} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} spot={spot === 'trap-bait' && i === 0} />
           ))}
         </ul>
         {p.traps.length === 0 && <p className="empty-note">No traps yet. Buy one to start catching creatures.</p>}
@@ -173,7 +176,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId }: { ctx: Ctx; 
         ) : (
           <ul className="pen-list">
             {creatures.map((c) => (
-              <PenCreature key={c.id} ctx={ctx} snap={snap} c={c} harness={harness} />
+              <PenCreature key={c.id} ctx={ctx} snap={snap} c={c} harness={harness} spot={spot === 'rig-btn' && c.id === firstUnrigged?.id} />
             ))}
           </ul>
         )}

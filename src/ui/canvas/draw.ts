@@ -15,6 +15,7 @@ import { SHAPES, itemIconName } from '../art/shapes.ts'
 import type { IconName } from '../art/shapes.ts'
 import { hungerState } from '../../sim/creatures.ts'
 import type { Building, BuildingKind, BuildingStatus, Creature, Defs, Dir, PlanetId, PlanetState } from '../../sim/types.ts'
+import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 import { LayerCache, withAlpha } from './layers.ts'
@@ -1524,10 +1525,70 @@ function drawLabel(ctx: CanvasRenderingContext2D, label: NonNullable<Overlay['la
   ctx.fillText(label.text, x + size * 0.6 + iconW + size * 0.3, y + h / 2 + 0.5)
 }
 
+/** Small diamond marker (a shape no placement ghost uses), so "suggested" is not colour-only. */
+function drawDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string, ink: string): void {
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(cx, cy - r)
+  ctx.lineTo(cx + r, cy)
+  ctx.lineTo(cx, cy + r)
+  ctx.lineTo(cx - r, cy)
+  ctx.closePath()
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.restore()
+}
+
+/**
+ * Suggested tiles of the guided opening: the building glyph at low alpha, a dashed brass outline and
+ * a diamond marker; the tile the current step asks for also gets a focus ring (static under reduced
+ * motion) and a text label. Painted under the player's own ghost; never interactive.
+ */
+function drawGuides(ctx: CanvasRenderingContext2D, planet: PlanetState, o: Overlay, tile: number, p: Palette, t: number, reducedMotion: boolean): void {
+  const { width, height } = planet.size
+  const ghosts = new Map<number, Building>()
+  for (const g of o.guides) {
+    const gb = ghostBuilding(g.kind, g.x, g.y, g.dir)
+    if (gb !== null) ghosts.set(g.y * width + g.x, gb)
+  }
+  const real = new Map<number, Building>()
+  for (const b of planet.buildings) real.set(b.y * width + b.x, b)
+  const at = (x: number, y: number): Building | undefined =>
+    x < 0 || y < 0 || x >= width || y >= height ? undefined : (real.get(y * width + x) ?? ghosts.get(y * width + x))
+  let labelled = false
+  for (const g of o.guides) {
+    const gb = ghosts.get(g.y * width + g.x)
+    ctx.save()
+    ctx.globalAlpha = g.emphasis ? 0.45 : 0.3
+    if (gb !== undefined && gb.kind === 'belt') {
+      drawBeltBody(ctx, at, gb, tile, p)
+      drawRibs(ctx, at, gb, tile, p, 0)
+    } else if (gb !== undefined) {
+      drawBuildingBody(ctx, gb, tile, p)
+      if (gb.kind === 'harness') drawClamps(ctx, gb, tile, p, true)
+    }
+    ctx.restore()
+    outline(ctx, g.x, g.y, tile, p.brassHi, 2, [5, 4])
+    drawDiamond(ctx, g.x * tile + tile * 0.8, g.y * tile + tile * 0.2, Math.max(4, tile * 0.1), p.brassHi, p.surface0)
+    if (g.emphasis) {
+      const pulse = reducedMotion ? 0 : (Math.sin((t * TAU) / 1600) + 1) / 2
+      outline(ctx, g.x, g.y, tile, p.focus, 2 + pulse * 1.5, [], 1 - pulse)
+      if (!labelled && o.label === null) {
+        labelled = true
+        drawLabel(ctx, { text: guideLabel(g.kind), ok: true, info: true, at: { x: g.x, y: g.y } }, tile, width, height, p)
+      }
+    }
+  }
+}
+
 /** Ghosts, hover, selection and keyboard cursor, painted over the scene. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, o: Overlay, tile: number, p: Palette, t: number, reducedMotion: boolean): void {
   const { width, height } = planet.size
   if (o.hover !== null) outline(ctx, o.hover.x, o.hover.y, tile, p.textMuted, 1)
+  if (o.guides.length > 0) drawGuides(ctx, planet, o, tile, p, t, reducedMotion)
   if (o.ghosts.length > 0) {
     const ghosts = new Map<number, Building>()
     for (const g of o.ghosts) {

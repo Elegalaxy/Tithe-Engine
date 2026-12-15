@@ -2328,3 +2328,20 @@ kbd {
   text-align: right;
   white-space: nowrap;
 }
+
+/* ---- Guided opening spotlight (plan T3) ----
+   A ring on the control the current chapter 1 step asks for. Outline plus box-shadow only, so it
+   never changes layout; the element stays a normal focusable control. --focus is light on every dark
+   surface (AA and 3:1 UI contrast). Under reduced motion the global rule above stops the animation and
+   the static 3px outline remains. */
+.is-spot {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgb(255 217 160 / 0.28);
+  animation: spot-pulse 1600ms ease-in-out infinite;
+}
+
+@keyframes spot-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgb(255 217 160 / 0.45); }
+  50% { box-shadow: 0 0 0 9px rgb(255 217 160 / 0.08); }
+}

@@ -8,6 +8,8 @@ import { buildingAt, canPlace, depositAt, inBounds, neighbor, tileIndex } from '
 import type { PlaceCommand, Point } from '../../sim/grid.ts'
 import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId } from '../../sim/types.ts'
 import { reasonText } from '../blockReason.ts'
+import { guideGhosts } from '../guide.ts'
+import type { GuideGhost } from '../guide.ts'
 import type { UiState } from '../uiState.ts'
 
 /** Tile under a point given in canvas CSS pixels (the canvas is exactly the grid). */
@@ -112,6 +114,8 @@ export type GhostPiece = {
 
 export type Overlay = {
   ghosts: GhostPiece[]
+  /** Suggested tiles of the guided opening (tutorial T3): faint, never placed, never block input. */
+  guides: GuideGhost[]
   /** Text pill drawn next to the cursor: reason or cost, or the tile's name when `info`. */
   label: { text: string; ok: boolean; info?: boolean; at: Point } | null
   /** Selected building tile. */
@@ -168,7 +172,7 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
 }
 
 export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
-  const o: Overlay = { ghosts: [], label: null, selection: null, hover: null, keyCursor: null, clickable: false }
+  const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), label: null, selection: null, hover: null, keyCursor: null, clickable: false }
   const planet = state.planets[ui.activePlanet]
   if (ui.selectedId !== null) {
     const sel = planet.buildings.find((b) => b.id === ui.selectedId)

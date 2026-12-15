@@ -10,7 +10,7 @@ import Icon from './Icon.tsx'
 import { secondsText, speciesName, trapView } from './penView.ts'
 import type { Snapshot } from './store.ts'
 
-export default function TrapRow({ ctx, snap, planet, trap, index }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; trap: Trap; index: number }) {
+export default function TrapRow({ ctx, snap, planet, trap, index, spot = false }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; trap: Trap; index: number; spot?: boolean }) {
   const { defs } = ctx.store
   const v = trapView(snap.state, defs, planet, trap, index)
   const selectId = `trap-bait-${planet}-${index}`
@@ -29,7 +29,7 @@ export default function TrapRow({ ctx, snap, planet, trap, index }: { ctx: Ctx; 
         <span className="field-label">Bait (uses {defs.tuning.trap.baitCost} per catch)</span>
         <select
           id={selectId}
-          className="select"
+          className={spot ? 'select is-spot' : 'select'}
           value={trap.bait ?? ''}
           onChange={(e) => setBaitAction(ctx, index, e.target.value === '' ? null : e.target.value)}
         >

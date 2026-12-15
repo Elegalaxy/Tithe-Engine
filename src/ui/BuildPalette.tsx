@@ -9,13 +9,14 @@ import { redoAction, selectTool, undoAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { paletteReason } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
+import type { SpotTarget } from './guide.ts'
 import { labelForIndex } from './hotkeys.ts'
 import Icon from './Icon.tsx'
 import { KIND_ICON, paletteKinds } from './palette.ts'
 import type { Snapshot } from './store.ts'
 import type { UiState } from './uiState.ts'
 
-export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap: Snapshot; ui: UiState; planet: PlanetId }) {
+export default function BuildPalette({ ctx, snap, ui, planet, spot = null }: { ctx: Ctx; snap: Snapshot; ui: UiState; planet: PlanetId; spot?: SpotTarget | null }) {
   const { defs } = ctx.store
   const kinds = paletteKinds(defs)
   return (
@@ -45,7 +46,7 @@ export default function BuildPalette({ ctx, snap, ui, planet }: { ctx: Ctx; snap
             <li key={kind}>
               <button
                 type="button"
-                className="btn pal-btn"
+                className={spot === `pal-${kind}` ? 'btn pal-btn is-spot' : 'btn pal-btn'}
                 aria-pressed={active}
                 aria-disabled={reason !== null}
                 aria-describedby={reason === null ? undefined : `pal-reason-${kind}`}

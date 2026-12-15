@@ -14,6 +14,7 @@ export default function ActionButton({
   sub,
   reason,
   primary = false,
+  spot = false,
   onAct,
 }: {
   ctx: Ctx
@@ -22,12 +23,14 @@ export default function ActionButton({
   sub?: string
   reason: string | null
   primary?: boolean
+  /** Spotlight ring (guided opening): visual only. */
+  spot?: boolean
   onAct: () => void
 }) {
   return (
     <button
       type="button"
-      className={primary ? 'btn btn-primary' : 'btn'}
+      className={`${primary ? 'btn btn-primary' : 'btn'}${spot ? ' is-spot' : ''}`}
       aria-disabled={reason !== null}
       title={reason ?? undefined}
       onClick={() => (reason === null ? onAct() : ctx.ui.showToast(reason))}
