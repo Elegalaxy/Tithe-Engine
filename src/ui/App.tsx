@@ -7,6 +7,7 @@ import { debugLog } from './debug.ts'
 import EndOverlay from './EndOverlay.tsx'
 import HelpOverlay from './HelpOverlay.tsx'
 import HintBar from './HintBar.tsx'
+import TipStrip from './TipStrip.tsx'
 import { interpretKey, spaceAction } from './hotkeys.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
@@ -115,6 +116,7 @@ export default function App() {
         <PlanetTabs snap={snap} active={active} ui={uiStore} />
       </TopBar>
       <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} />
+      <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />
       <div className="workspace">
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         <aside className="side">

@@ -48,6 +48,8 @@ export type UiState = {
   helpOpen: boolean
   /** First-run hints switched off (loaded from `prefs`, never saved with the game). */
   hintsOff: boolean
+  /** Situational tips already seen (loaded from `prefs`, never saved with the game). */
+  tipsSeen: string[]
   /** Settings and save dialog open (Step 21). */
   settingsOpen: boolean
   /** A welcome-back report waiting to be shown (deferred while another dialog is open). */
@@ -86,6 +88,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     toast: null,
     helpOpen: false,
     hintsOff: false,
+    tipsSeen: [],
     settingsOpen: false,
     welcome: null,
     problem: null,

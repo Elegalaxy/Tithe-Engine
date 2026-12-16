@@ -1,0 +1,110 @@
+// Situational tips: each condition fires, stays quiet when false, a seen tip never returns, priority.
+import { describe, expect, it } from 'vitest'
+import { DEFS } from '../content/index.ts'
+import { createGame } from '../sim/game.ts'
+import type { GameState } from '../sim/types.ts'
+import { situationalHint, tipsHolding } from './situational.ts'
+
+function game(): GameState {
+  return createGame(DEFS, 'sit')
+}
+
+function rigged(s: GameState, feed: number): void {
+  s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed, rig: 5, dropProgress: 0, dropIndex: 0 })
+}
+
+function penFull(s: GameState): void {
+  const p = s.planets.ember
+  p.slots = 0
+  p.traps = [{ bait: 'coal', progress: DEFS.tuning.trap.catchTicks, armed: true }]
+}
+
+function trapShort(s: GameState): void {
+  const p = s.planets.ember
+  p.stock.coal = DEFS.tuning.trap.baitCost - 1
+  p.traps = [{ bait: 'coal', progress: 0, armed: false }]
+}
+
+function noFuel(s: GameState): void {
+  s.ship.repaired = true
+  s.ship.at = 'ember'
+  s.ship.timer = DEFS.tuning.ship.dockWaitTicks
+  s.planets.ember.stock.fuel = 0
+}
+
+const ids = (s: GameState) => tipsHolding(s, DEFS).map((t) => t.id)
+
+describe('situationalHint', () => {
+  it('is quiet on a fresh game', () => {
+    expect(situationalHint(game(), DEFS, [])).toBeNull()
+  })
+
+  it('dormant: a rigged creature with feed 0', () => {
+    const s = game()
+    rigged(s, 0)
+    expect(situationalHint(s, DEFS, [])?.id).toBe('dormant')
+    const fed = game()
+    rigged(fed, 3)
+    expect(ids(fed)).toEqual([])
+    const penned = game()
+    rigged(penned, 0)
+    const c = penned.creatures[0]
+    if (c !== undefined) c.rig = null
+    expect(ids(penned)).toEqual([])
+  })
+
+  it('penFull: a trap holds a catch with no free slot', () => {
+    const s = game()
+    penFull(s)
+    expect(situationalHint(s, DEFS, [])?.id).toBe('penFull')
+    s.planets.ember.slots = 5
+    expect(ids(s)).toEqual([])
+  })
+
+  it('trapBait: a baited trap waits with stock below the bait cost', () => {
+    const s = game()
+    trapShort(s)
+    const tip = situationalHint(s, DEFS, [])
+    expect(tip?.id).toBe('trapBait')
+    expect(tip?.text).toContain(`${DEFS.tuning.trap.baitCost} coal`)
+    s.planets.ember.stock.coal = DEFS.tuning.trap.baitCost
+    expect(ids(s)).toEqual([])
+    s.planets.ember.stock.coal = 0
+    s.planets.ember.traps = [{ bait: null, progress: 0, armed: false }]
+    expect(ids(s)).toEqual([])
+  })
+
+  it('shipFuel: repaired, docked at Ember, ready to leave, fuel short', () => {
+    const s = game()
+    noFuel(s)
+    const tip = situationalHint(s, DEFS, [])
+    expect(tip?.id).toBe('shipFuel')
+    expect(tip?.text).toContain(`${DEFS.tuning.ship.fuelPerTrip} fuel`)
+    s.planets.ember.stock.fuel = DEFS.tuning.ship.fuelPerTrip
+    expect(ids(s)).toEqual([])
+    const unrepaired = game()
+    noFuel(unrepaired)
+    unrepaired.ship.repaired = false
+    expect(ids(unrepaired)).toEqual([])
+  })
+
+  it('a seen tip never returns, and the next holding tip shows instead', () => {
+    const s = game()
+    rigged(s, 0)
+    noFuel(s)
+    expect(ids(s)).toEqual(['dormant', 'shipFuel'])
+    expect(situationalHint(s, DEFS, [])?.id).toBe('dormant')
+    expect(situationalHint(s, DEFS, ['dormant'])?.id).toBe('shipFuel')
+    expect(situationalHint(s, DEFS, ['dormant', 'shipFuel'])).toBeNull()
+  })
+
+  it('priority order: dormant, penFull, trapBait, shipFuel', () => {
+    const s = game()
+    noFuel(s)
+    trapShort(s)
+    rigged(s, 0)
+    s.planets.ember.traps.push({ bait: 'ore', progress: DEFS.tuning.trap.catchTicks, armed: true })
+    s.planets.ember.slots = 0
+    expect(ids(s)).toEqual(['dormant', 'penFull', 'trapBait', 'shipFuel'])
+  })
+})

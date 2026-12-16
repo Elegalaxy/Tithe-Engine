@@ -2345,3 +2345,70 @@ kbd {
   0%, 100% { box-shadow: 0 0 0 3px rgb(255 217 160 / 0.45); }
   50% { box-shadow: 0 0 0 9px rgb(255 217 160 / 0.08); }
 }
+
+/* ---- T4: situational tip strip (in flow under the hint bar; empty live region takes no space) ---- */
+.tip-live:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tip-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--info);
+  border-radius: var(--r-chitin);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-plate);
+}
+
+.tip-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--info);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tip-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-strip .btn {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  min-width: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .tip-strip {
+    flex-wrap: wrap;
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .tip-text {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .tip-label {
+    flex: 1;
+  }
+}

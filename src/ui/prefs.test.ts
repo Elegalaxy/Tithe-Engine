@@ -19,11 +19,17 @@ describe('prefs', () => {
     expect(parsePrefs('42')).toEqual(DEFAULT_PREFS)
   })
 
+  it('loads old prefs without tipsSeen and drops junk entries', () => {
+    expect(parsePrefs('{"hintsOff":true}')).toEqual({ hintsOff: true, tipsSeen: [] })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":"x"}')).toEqual({ hintsOff: false, tipsSeen: [] })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'] })
+  })
+
   it('round-trips through storage under its own key', () => {
     const s = memory()
-    expect(savePrefs({ hintsOff: true }, s)).toBe(true)
+    expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'] }, s)).toBe(true)
     expect([...s.data.keys()]).toEqual(['tithe-engine.ui.v1'])
-    expect(loadPrefs(s)).toEqual({ hintsOff: true })
+    expect(loadPrefs(s)).toEqual({ hintsOff: true, tipsSeen: ['dormant'] })
   })
 
   it('survives blocked storage', () => {
@@ -36,8 +42,8 @@ describe('prefs', () => {
       },
     }
     expect(loadPrefs(broken)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true }, broken)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [] }, broken)).toBe(false)
     expect(loadPrefs(null)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true }, null)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [] }, null)).toBe(false)
   })
 })

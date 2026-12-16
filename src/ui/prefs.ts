@@ -1,13 +1,14 @@
-// UI-local preferences (plan Step 22): whether the first-run hints are switched off. Kept under
+// UI-local preferences (plan Steps 22 and T4): whether the first-run hints are switched off, and
+// which situational tips were already seen (an older file without `tipsSeen` loads fine). Kept under
 // its own localStorage key, never in the game save (`persist` owns that), so it cannot affect the
 // save format or the state hash. Storage is injected so the parsing is testable without a DOM;
 // every failure (blocked storage, bad JSON) falls back to the defaults.
 
 export const PREFS_KEY = 'tithe-engine.ui.v1'
 
-export type Prefs = { hintsOff: boolean }
+export type Prefs = { hintsOff: boolean; tipsSeen: string[] }
 
-export const DEFAULT_PREFS: Prefs = { hintsOff: false }
+export const DEFAULT_PREFS: Prefs = { hintsOff: false, tipsSeen: [] }
 
 export type PrefsStorage = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -15,7 +16,10 @@ export function parsePrefs(raw: string | null): Prefs {
   if (raw === null) return DEFAULT_PREFS
   try {
     const v: unknown = JSON.parse(raw)
-    if (typeof v === 'object' && v !== null && 'hintsOff' in v && typeof v.hintsOff === 'boolean') return { hintsOff: v.hintsOff }
+    if (typeof v === 'object' && v !== null && 'hintsOff' in v && typeof v.hintsOff === 'boolean') {
+      const raw = 'tipsSeen' in v && Array.isArray(v.tipsSeen) ? v.tipsSeen : []
+      return { hintsOff: v.hintsOff, tipsSeen: raw.filter((x): x is string => typeof x === 'string') }
+    }
   } catch {
     // fall through to the defaults
   }

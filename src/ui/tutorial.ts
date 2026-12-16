@@ -71,7 +71,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'catch',
         title: 'Wait for a catch',
-        text: 'The trap needs a little time. A creature that arrives shows up in the Pen tab.',
+        text: `The trap needs a little time. A creature that arrives shows up in the Pen tab. A baited trap keeps spending ${DEFS.tuning.trap.baitCost} bait on every catch while stock lasts.`,
         action: null,
         done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0,
       },
