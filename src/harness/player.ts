@@ -582,14 +582,29 @@ function tendTraps(run: Run, wanted: Station[]): void {
       demand.splice(pick, 1)
       choice[i] = bait
     })
+    const visited = new Set<number>()
     traps.forEach((trap, i) => {
-      if (noticed(run, `trap:${pid}:${i}`, trap.bait !== choice[i])) issue(run, { type: 'configure', planet: pid, x: trap.x, y: trap.y, bait: choice[i] })
+      if (noticed(run, `trap:${pid}:${i}`, trap.bait !== choice[i])) {
+        issue(run, { type: 'configure', planet: pid, x: trap.x, y: trap.y, bait: choice[i] })
+        visited.add(trap.id)
+      }
     })
     // An unarmed baited trap draws the cost from stock (the old slot trap did this when it armed): load only when the stock can pay it.
     for (const trap of trapsOf(run.state.planets[pid])) {
-      if (trap.bait === null || trap.armed || trap.buffer >= baitCost) continue
+      const idle = trap.bait !== null && (run.casual !== null || !trap.armed) && trap.buffer < baitCost
       const qty = baitCost - trap.buffer
-      if ((run.state.planets[pid].stock[trap.bait] ?? 0) >= qty) issue(run, { type: 'loadBait', planet: pid, x: trap.x, y: trap.y, qty })
+      const payable = idle && (run.state.planets[pid].stock[trap.bait as string] ?? 0) >= qty
+      if (run.casual === null) {
+        // Floor: loads exactly the missing bait the moment the stock can pay it.
+        if (payable) issue(run, { type: 'loadBait', planet: pid, x: trap.x, y: trap.y, qty })
+      } else if (visited.has(trap.id) ? payable : noticed(run, `load:${pid}:${trap.id}`, payable)) {
+        // Casual and slow: a trap just set up is loaded in the same visit; an empty one is noticed late. Then top up to the cap.
+        // A full top-up only when the stock can spare it; otherwise just the missing bait (never strips a coal line bare).
+        const have = run.state.planets[pid].stock[trap.bait as string] ?? 0
+        const room = defs.tuning.trap.bufferCap - trap.buffer
+        if (have >= room) issue(run, { type: 'loadBait', planet: pid, x: trap.x, y: trap.y })
+        else issue(run, { type: 'loadBait', planet: pid, x: trap.x, y: trap.y, qty })
+      }
     }
     // A trap that cannot pay its bait makes the consumer dispensers hold that item back until it can.
     for (const bait of choice) {
