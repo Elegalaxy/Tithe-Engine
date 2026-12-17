@@ -1,8 +1,9 @@
 // Palette order (plan Step 18): the buildings the player can place, in hotkey order
-// (1 = belt ... 8 = harness). Kinds the content does not define are skipped, so the
+// (1 = belt ... 8 = harness, 9 = trap). Kinds the content does not define are skipped, so the
 // list keeps working as the sim's building set grows.
 
-import type { BuildingKind, Defs } from '../sim/types.ts'
+import { placeCost, trapCount } from '../sim/grid.ts'
+import type { BuildingKind, Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
 import type { IconName } from './art/shapes.ts'
 
 export const PALETTE_ORDER: readonly BuildingKind[] = [
@@ -14,6 +15,7 @@ export const PALETTE_ORDER: readonly BuildingKind[] = [
   'dispenser',
   'altar',
   'harness',
+  'trap',
 ]
 
 export function paletteKinds(defs: Defs): BuildingKind[] {
@@ -30,4 +32,24 @@ export const KIND_ICON: Record<string, IconName> = {
   dispenser: 'dispenser',
   altar: 'altar',
   harness: 'harness',
+  trap: 'trap',
+}
+
+export type PaletteCost = {
+  /** What placing costs right now (the sim's `placeCost`: a trap is free while the free allowance lasts). */
+  cost: Record<ItemId, number>
+  /** "(1 of 2 left)" while a trap is still free, else null. */
+  freeNote: string | null
+}
+
+/** Cost line data for a palette entry, from the sim's own `placeCost` (never a copy of the price). */
+export function paletteCost(state: GameState, defs: Defs, planet: PlanetId, kind: BuildingKind): PaletteCost {
+  const cost = placeCost(state, defs, planet, kind)
+  let freeNote: string | null = null
+  if (kind === 'trap') {
+    const free = defs.planets[planet].freeTraps
+    const left = free - trapCount(state.planets[planet])
+    if (left > 0) freeNote = `(${left} of ${free} left)`
+  }
+  return { cost, freeNote }
 }

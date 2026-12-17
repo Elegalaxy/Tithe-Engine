@@ -4,7 +4,7 @@
 //   buildingWhy     the Inspector "Why" row: what is wrong with a building, or null
 // The sim's own `canPlace` / `missingItem` stay the single source of truth for the rules.
 
-import { buildingAt, inBounds, missingItem, neighbor } from '../sim/grid.ts'
+import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
 import type { Building, BuildingKind, Defs, GameState, PlanetId } from '../sim/types.ts'
 import { dirName } from './format.ts'
 
@@ -74,7 +74,7 @@ export function paletteReason(state: GameState, defs: Defs, planet: PlanetId, ki
   if (def.planets !== undefined && !def.planets.includes(planet)) {
     return `${def.name} only on ${def.planets.map((id) => planetName(defs, id)).join(' or ')}`
   }
-  const missing = missingItem(p.stock, def.cost[planet], defs.itemOrder)
+  const missing = missingItem(p.stock, placeCost(state, defs, planet, kind), defs.itemOrder)
   if (missing !== null) return `Needs ${missing.amount} more ${itemName(defs, missing.item)}`
   return null
 }

@@ -118,3 +118,47 @@ describe('tileInfo', () => {
     expect(tileInfo(placed, DEFS, 'ember', 1, 2)).toBe(`${DEFS.buildings.harness.name} on a coal seam`)
   })
 })
+
+describe('tileInfo for a trap', () => {
+  const trapAt = (s: GameState) => s.planets.ember.buildings.find((b) => b.kind === 'trap' && b.x === 2 && b.y === 0)
+
+  it('asks for a bait while none is set', () => {
+    expect(tileInfo(game(), DEFS, 'ember', 2, 0)).toBe('Trap: No bait set. Select it and choose a bait.')
+  })
+
+  it('shows bait, buffer and status, then seconds to the next catch', () => {
+    const s = game()
+    const t = trapAt(s)
+    if (t === undefined || t.kind !== 'trap') throw new Error('no trap')
+    t.bait = 'coal'
+    t.buffer = 2
+    t.status = 'empty'
+    expect(tileInfo(s, DEFS, 'ember', 2, 0)).toBe('Trap: Coal bait, 2/6 held. Needs 1 more bait loaded to arm.')
+    t.armed = true
+    t.buffer = 4
+    t.progress = DEFS.tuning.trap.catchTicks - 421
+    expect(tileInfo(s, DEFS, 'ember', 2, 0)).toBe('Trap: Coal bait, 4/6 held. Armed: catch in 43 s.')
+  })
+
+  it('says the pen is full when the catch is held', () => {
+    const s = game()
+    const t = trapAt(s)
+    if (t === undefined || t.kind !== 'trap') throw new Error('no trap')
+    t.bait = 'coal'
+    t.armed = true
+    t.progress = DEFS.tuning.trap.catchTicks
+    s.planets.ember.slots = s.creatures.filter((c) => c.planet === 'ember').length
+    expect(tileInfo(s, DEFS, 'ember', 2, 0)).toMatch(/Pen full/)
+  })
+
+  it('labels the ghost with the sim price: unaffordable third trap names the shortfall', () => {
+    const s = game()
+    const o = computeOverlay(s, DEFS, uiWith({ tool: 'trap', cursor: { x: 6, y: 3 } }))
+    expect(o.label?.ok).toBe(false)
+    expect(o.label?.text).toMatch(/Needs 5 more ingot/)
+    s.planets.ember.stock.ingot = 5
+    const o2 = computeOverlay(s, DEFS, uiWith({ tool: 'trap', cursor: { x: 6, y: 3 } }))
+    expect(o2.label?.text).toBe('✓ 5 ingot')
+    expect(o2.ghosts[0]).toMatchObject({ kind: 'trap', status: 'ok' })
+  })
+})

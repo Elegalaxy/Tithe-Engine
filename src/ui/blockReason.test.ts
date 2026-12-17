@@ -24,8 +24,8 @@ describe('reasonText', () => {
 })
 
 describe('paletteReason', () => {
-  it('lists the eight placeable kinds in order', () => {
-    expect(paletteKinds(DEFS)).toEqual(['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness'])
+  it('lists the nine placeable kinds in order (trap is hotkey 9)', () => {
+    expect(paletteKinds(DEFS)).toEqual(['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap'])
   })
 
   it('is null for affordable entries and names the shortfall otherwise', () => {
@@ -34,6 +34,20 @@ describe('paletteReason', () => {
     expect(paletteReason(s, DEFS, 'ember', 'harness')).toBeNull()
     s.planets.ember.stock.ore = 4
     expect(paletteReason(s, DEFS, 'ember', 'harness')).toBe('Needs 2 more ore')
+  })
+
+  it('prices a trap with the sim: free under the allowance, then the real ingot price', () => {
+    const s = game()
+    expect(paletteReason(s, DEFS, 'ember', 'trap')).toMatch(/^Needs 5 more ingot/)
+    s.planets.ember.stock.ingot = 5
+    expect(paletteReason(s, DEFS, 'ember', 'trap')).toBeNull()
+    s.planets.mire.unlocked = true
+    expect(paletteReason(s, DEFS, 'mire', 'trap')).toMatch(/^Needs 5 more ingot/)
+    // Free allowance not used up (one trap removed): no reason even with no ingots.
+    const t = s.planets.mire.buildings.find((b) => b.kind === 'trap')
+    s.planets.mire.buildings = s.planets.mire.buildings.filter((b) => b !== t)
+    s.planets.mire.tiles = s.planets.mire.tiles.map((id) => (id === t?.id ? null : id))
+    expect(paletteReason(s, DEFS, 'mire', 'trap')).toBeNull()
   })
 
   it('explains a locked planet and an Ember-only altar', () => {

@@ -4,9 +4,11 @@
 // agree. No DOM and no React in here. All footprints are 1 x 1. With no tool picked, the
 // label names the tile under the cursor (`tileInfo`), so deposits and open ground are readable.
 
-import { buildingAt, canPlace, depositAt, inBounds, neighbor, tileIndex } from '../../sim/grid.ts'
+import { buildingAt, canPlace, depositAt, inBounds, neighbor, placeCost, tileIndex } from '../../sim/grid.ts'
 import type { PlaceCommand, Point } from '../../sim/grid.ts'
-import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId } from '../../sim/types.ts'
+import { TICKS_PER_SECOND } from '../../sim/constants.ts'
+import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId, Trap } from '../../sim/types.ts'
+import { trapStatus } from '../../sim/traps.ts'
 import { reasonText } from '../blockReason.ts'
 import { guideGhosts } from '../guide.ts'
 import type { GuideGhost } from '../guide.ts'
@@ -150,6 +152,22 @@ function speciesNames(defs: Defs, planet: PlanetId, role: 'harvester' | 'process
     .join(' or ')
 }
 
+/** Hover text of a trap building: bait, held buffer, status and seconds to the next catch. */
+function trapInfo(state: GameState, defs: Defs, planetId: PlanetId, b: Trap): string {
+  const cfg = defs.tuning.trap
+  if (b.bait === null) return 'Trap: No bait set. Select it and choose a bait.'
+  const bait = defs.items[b.bait]?.name ?? b.bait
+  const held = `${b.buffer}/${cfg.bufferCap} held`
+  switch (trapStatus(state, defs, planetId, b)) {
+    case 'waitingBait':
+      return `Trap: ${bait} bait, ${held}. Needs ${Math.max(0, cfg.baitCost - b.buffer)} more bait loaded to arm.`
+    case 'penFull':
+      return `Trap: ${bait} bait, ${held}. Pen full: the catch waits for a free slot.`
+    default:
+      return `Trap: ${bait} bait, ${held}. Armed: catch in ${Math.max(0, Math.ceil((cfg.catchTicks - b.progress) / TICKS_PER_SECOND))} s.`
+  }
+}
+
 /** Short name and purpose of a tile, e.g. "Coal seam: harness a Cinder mole here". */
 export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: number, y: number): string | null {
   const planet = state.planets[planetId]
@@ -167,6 +185,7 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
     const c = state.creatures.find((v) => v.id === b.creatureId)
     if (c !== undefined) text += `: ${defs.species[c.species]?.name ?? c.species}`
   }
+  if (b.kind === 'trap') return trapInfo(state, defs, planetId, b)
   if (deposit !== null) text += ` on a ${depositName(defs, deposit).toLowerCase()}`
   return text
 }
@@ -221,7 +240,7 @@ export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overl
   o.ghosts.push({ kind, x: c.x, y: c.y, dir: ui.dir, status: reason === null ? 'ok' : 'bad' })
   o.label =
     reason === null
-      ? { text: `✓ ${costText(defs, defs.buildings[kind].cost[ui.activePlanet])}`, ok: true, at: c }
+      ? { text: `✓ ${costText(defs, placeCost(state, defs, ui.activePlanet, kind))}`, ok: true, at: c }
       : { text: `✕ ${reasonText(reason, defs)}`, ok: false, at: c }
   return o
 }

@@ -5,7 +5,8 @@ import { DEFS } from '../../content/index.ts'
 import { applyCommand } from '../../sim/commands.ts'
 import { runTicks } from '../../sim/tick.ts'
 import { newGameState } from '../store.ts'
-import { beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature } from './visual.ts'
+import type { Trap } from '../../sim/types.ts'
+import { beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature, trapLook } from './visual.ts'
 
 describe('feedSegments', () => {
   it('lights 4/4/3/2/1/0 arcs at 120000/90001/90000/60000/1/0 units', () => {
@@ -81,5 +82,35 @@ describe('structureSignature', () => {
       },
     }
     expect(structureSignature(planet(rigged))).not.toBe(sig0)
+  })
+})
+
+describe('trapLook', () => {
+  const cfg = DEFS.tuning.trap
+  const trap = (patch: Partial<Trap>): Trap => ({ id: 1, kind: 'trap', x: 2, y: 0, dir: 0, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false, ...patch })
+
+  it('draws a dashed ring and no badge while no bait is chosen', () => {
+    expect(trapLook(trap({}), cfg)).toMatchObject({ ring: 'dashed', progress: 0, badge: null, filled: 0, pips: cfg.bufferCap })
+  })
+  it('shows a track ring and the needs-bait badge while baited but unarmed', () => {
+    expect(trapLook(trap({ bait: 'coal', buffer: 1, status: 'empty' }), cfg)).toMatchObject({ ring: 'track', badge: 'needsBait', filled: 1 })
+  })
+  it('sweeps the arc by progress / catchTicks while armed', () => {
+    const look = trapLook(trap({ bait: 'coal', armed: true, status: 'ok', progress: cfg.catchTicks / 4, buffer: 3 }), cfg)
+    expect(look).toMatchObject({ ring: 'arc', badge: null, filled: 3 })
+    expect(look.progress).toBeCloseTo(0.25)
+  })
+  it('shows a full arc with the pen-full badge when the catch is held', () => {
+    expect(trapLook(trap({ bait: 'coal', armed: true, status: 'blocked', progress: cfg.catchTicks, buffer: 6 }), cfg)).toMatchObject({ ring: 'arc', progress: 1, badge: 'penFull', filled: 6 })
+  })
+  it('clamps pips and progress', () => {
+    const look = trapLook(trap({ bait: 'coal', armed: true, status: 'ok', progress: cfg.catchTicks * 3, buffer: 99 }), cfg)
+    expect(look.filled).toBe(cfg.bufferCap)
+    expect(look.progress).toBe(1)
+  })
+  it('puts a trap into the structure signature', () => {
+    const a = structureSignature({ id: 'ember', buildings: [] })
+    const b = structureSignature({ id: 'ember', buildings: [trap({})] })
+    expect(a).not.toBe(b)
   })
 })

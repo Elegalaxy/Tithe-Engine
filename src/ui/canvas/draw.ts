@@ -19,7 +19,7 @@ import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 import { LayerCache, withAlpha } from './layers.ts'
-import { FEED_SEGMENTS, RIBS_PER_TILE, beltPhase, feedSegments, hungerVisual, structureSignature } from './visual.ts'
+import { FEED_SEGMENTS, RIBS_PER_TILE, beltPhase, feedSegments, hungerVisual, structureSignature, trapLook } from './visual.ts'
 import type { HungerVisual } from './visual.ts'
 
 export const MIN_TILE = 24
@@ -920,6 +920,89 @@ function drawClamps(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 
   ctx.restore()
 }
 
+/** The trap's fixed body (cached with the structure layer): a small cage with a snare hoop. No state in here. */
+function drawTrapBody(ctx: CanvasRenderingContext2D, b: Building, tile: number, p: Palette): void {
+  const x = b.x * tile
+  const y = b.y * tile
+  const cx = x + tile / 2
+  roundRect(ctx, x + tile * 0.16, y + tile * 0.2, tile * 0.68, tile * 0.6, tile * 0.1)
+  ctx.fillStyle = p.surface1
+  ctx.fill()
+  ctx.strokeStyle = p.brass
+  ctx.lineWidth = Math.max(1.5, tile / 22)
+  ctx.stroke()
+  // Cage bars.
+  ctx.strokeStyle = withAlpha(p.textMuted, 0.7)
+  ctx.lineWidth = Math.max(1, tile / 30)
+  ctx.beginPath()
+  for (const f of [0.36, 0.5, 0.64]) {
+    ctx.moveTo(x + tile * f, y + tile * 0.24)
+    ctx.lineTo(x + tile * f, y + tile * 0.76)
+  }
+  ctx.stroke()
+  // Snare hoop on top.
+  ctx.strokeStyle = p.brassHi
+  ctx.lineWidth = Math.max(1.5, tile / 20)
+  ctx.beginPath()
+  ctx.arc(cx, y + tile * 0.2, tile * 0.1, Math.PI, TAU)
+  ctx.stroke()
+}
+
+/** Per-frame trap state: catch ring or dashed ring, bait glyph, buffer pips. Needs `drawTrapBody` underneath. */
+function drawTrapState(ctx: CanvasRenderingContext2D, b: Extract<Building, { kind: 'trap' }>, tile: number, p: Palette, defs: Defs): void {
+  const look = trapLook(b, defs.tuning.trap)
+  const cx = b.x * tile + tile / 2
+  const cy = b.y * tile + tile / 2
+  const lw = Math.max(2, tile * 0.06)
+  const r = tile * 0.46
+  ctx.save()
+  ctx.lineWidth = lw
+  if (look.ring === 'dashed') {
+    ctx.strokeStyle = p.textMuted
+    ctx.setLineDash([tile * 0.1, tile * 0.08])
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, TAU)
+    ctx.stroke()
+  } else {
+    ctx.strokeStyle = withAlpha(p.textMuted, 0.45)
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, TAU)
+    ctx.stroke()
+    if (look.progress > 0) {
+      ctx.strokeStyle = look.badge === 'penFull' ? p.warn : p.good
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * look.progress)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+  // Bait glyph on a disc, so it reads over the bars.
+  if (look.bait !== null) {
+    ctx.fillStyle = withAlpha(p.surface0, 0.9)
+    ctx.beginPath()
+    ctx.arc(cx, cy - tile * 0.04, tile * 0.17, 0, TAU)
+    ctx.fill()
+    drawIcon(ctx, itemIconName(look.bait), cx, cy - tile * 0.04, tile * 0.26, itemColor(look.bait, p))
+  }
+  // Buffer pips: filled = bait held.
+  if (look.pips > 0) {
+    const s = Math.max(2, tile * 0.085)
+    const gap = Math.max(1, tile * 0.025)
+    const w = look.pips * s + (look.pips - 1) * gap
+    const px = cx - w / 2
+    const py = cy + tile * 0.27
+    ctx.lineWidth = 1
+    ctx.strokeStyle = p.itemOutline
+    for (let i = 0; i < look.pips; i += 1) {
+      const filled = i < look.filled
+      ctx.fillStyle = filled && look.bait !== null ? itemColor(look.bait, p) : p.surface0
+      ctx.fillRect(px + i * (s + gap), py, s, s)
+      ctx.strokeRect(px + i * (s + gap) + 0.5, py + 0.5, s - 1, s - 1)
+    }
+  }
+}
+
 /** Neutral stand-in for kinds this renderer does not know yet. */
 function drawPlaceholder(ctx: CanvasRenderingContext2D, b: Building, tile: number, p: Palette): void {
   const cx = b.x * tile + tile / 2
@@ -954,6 +1037,9 @@ function drawBuildingBody(ctx: CanvasRenderingContext2D, b: Building, tile: numb
       break
     case 'harness':
       drawHarnessRig(ctx, b, tile, p)
+      break
+    case 'trap':
+      drawTrapBody(ctx, b, tile, p)
       break
     default:
       drawPlaceholder(ctx, b, tile, p)
@@ -1417,6 +1503,11 @@ export function drawScene(
       ctx.restore()
     }
     let badge = statusBadge(b.status, p)
+    if (b.kind === 'trap') {
+      drawTrapState(ctx, b, tile, p, opts.defs)
+      const tb = trapLook(b, opts.defs.tuning.trap).badge
+      badge = tb === 'penFull' ? { icon: 'warning', color: p.warn } : tb === 'needsBait' ? { icon: 'clock', color: p.warn } : null
+    }
     if (b.kind === 'harness') {
       const c = b.creatureId === null ? undefined : creatures.get(b.creatureId)
       if (c !== undefined) {
@@ -1452,6 +1543,8 @@ function ghostBuilding(kind: BuildingKind, x: number, y: number, dir: Dir): Buil
       return { ...base, kind }
     case 'dispenser':
       return { ...base, kind, item: null, cooldown: 0 }
+    case 'trap':
+      return { ...base, kind, bait: null, buffer: 0, progress: 0, armed: false }
     case 'harness':
       return { ...base, kind, tier: 1, creatureId: null, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false }
     default:

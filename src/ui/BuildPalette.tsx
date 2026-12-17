@@ -12,7 +12,7 @@ import { itemIconName } from './art/shapes.ts'
 import type { SpotTarget } from './guide.ts'
 import { labelForIndex } from './hotkeys.ts'
 import Icon from './Icon.tsx'
-import { KIND_ICON, paletteKinds } from './palette.ts'
+import { KIND_ICON, paletteCost, paletteKinds } from './palette.ts'
 import type { Snapshot } from './store.ts'
 import type { UiState } from './uiState.ts'
 
@@ -40,7 +40,8 @@ export default function BuildPalette({ ctx, snap, ui, planet, spot = null }: { c
         {kinds.map((kind, i) => {
           const def = defs.buildings[kind]
           const reason = paletteReason(snap.state, defs, planet, kind)
-          const cost = Object.entries(def.cost[planet]).filter(([, qty]) => qty > 0)
+          const { cost: priced, freeNote } = paletteCost(snap.state, defs, planet, kind)
+          const cost = Object.entries(priced).filter(([, qty]) => qty > 0)
           const active = ui.tool === kind
           return (
             <li key={kind}>
@@ -61,7 +62,7 @@ export default function BuildPalette({ ctx, snap, ui, planet, spot = null }: { c
                 </span>
                 <span className="pal-cost">
                   {cost.length === 0 ? (
-                    <span className="pal-free">Free</span>
+                    <span className="pal-free">Free{freeNote === null ? '' : ` ${freeNote}`}</span>
                   ) : (
                     cost.map(([item, qty]) => (
                       <span key={item} className="pal-cost-item">

@@ -5,7 +5,7 @@
 import { hungerState } from '../../sim/creatures.ts'
 import type { HungerState } from '../../sim/creatures.ts'
 import { FEED_UNITS_PER_ITEM } from '../../sim/constants.ts'
-import type { Building, Defs, PlanetState } from '../../sim/types.ts'
+import type { Building, Defs, ItemId, PlanetState, Trap } from '../../sim/types.ts'
 
 /** Feed ring arcs. */
 export const FEED_SEGMENTS = 4
@@ -61,6 +61,31 @@ export function beltPhase(flowMs: number, periodMs: number, stalled: boolean): n
   const ribsPerMs = (0.5 * RIBS_PER_TILE) / periodMs
   const v = (flowMs * ribsPerMs) % 1
   return v < 0 ? v + 1 : v
+}
+
+/**
+ * How a trap building looks (shape-coded, never colour alone). `ring`: dashed = no bait chosen,
+ * track = bait chosen but not armed yet, arc = armed (the arc length is `progress`, a full arc with
+ * the pen-full badge when the catch is held). `pips` is the buffer capacity, `filled` the bait held.
+ * Reads the building's own `status` (written by the sim each tick: idle / empty / ok / blocked).
+ */
+export type TrapLook = {
+  ring: 'dashed' | 'track' | 'arc'
+  progress: number
+  pips: number
+  filled: number
+  badge: 'needsBait' | 'penFull' | null
+  bait: ItemId | null
+}
+
+export function trapLook(b: Trap, cfg: { catchTicks: number; bufferCap: number }): TrapLook {
+  const pips = Math.max(0, Math.floor(cfg.bufferCap))
+  const filled = Math.max(0, Math.min(pips, Math.floor(b.buffer)))
+  const base = { pips, filled, bait: b.bait }
+  if (b.bait === null || b.status === 'idle') return { ...base, ring: 'dashed', progress: 0, badge: null }
+  if (b.status === 'empty' || !b.armed) return { ...base, ring: 'track', progress: 0, badge: 'needsBait' }
+  const progress = b.status === 'blocked' ? 1 : Math.max(0, Math.min(1, b.progress / cfg.catchTicks))
+  return { ...base, ring: 'arc', progress, badge: b.status === 'blocked' ? 'penFull' : null }
 }
 
 function sigOf(b: Building): string {

@@ -35,7 +35,8 @@ Rules: one step per pass, Status `todo|done|verified|failed|blocked`, dated Prog
 - Status: `todo`. Depends on: TB2. Files: `src/harness/player.ts`. Casual and slow fill to the cap and notice an empty trap after their notice delay. Record floor, casual and slow medians. If casual tier 1 moves more than 2 min from 30.8, stop and ask the user before touching GAME_DESIGN 12 (fallback `bufferCap: 3`).
 
 ### TB4: Grid art, palette entry, hover
-- Status: `todo`. Depends on: TB2. Files: `src/ui/canvas/{draw,input}.ts`, `palette.ts`, `BuildPalette.tsx`, `blockReason.ts` (`paletteReason`, `reasonText`). Procedural snare with bait glyph, progress arc, buffer pips, never colour alone; hotkey 9; cost line "Free (1 of 2 left)" or "5 ingot".
+- Status: `done` 2026-12-18. Depends on: TB2. Files: `src/ui/canvas/{draw,input}.ts`, `palette.ts`, `BuildPalette.tsx`, `blockReason.ts` (`paletteReason`, `reasonText`). Procedural snare with bait glyph, progress arc, buffer pips, never colour alone; hotkey 9; cost line "Free (1 of 2 left)" or "5 ingot".
+- Progress 2026-12-18: Trap is palette entry 9 (`palette.ts` `paletteCost` from the sim's `placeCost`; `paletteReason` and the ghost label now use `placeCost` too); `drawTrapBody` (cage + hoop, cached structure layer) and `drawTrapState` (dashed ring when no bait, track ring, progress arc, bait glyph, 6 buffer pips, clock / warning badge) in `draw.ts`, pure `trapLook` in `visual.ts`; `tileInfo` hover text for traps. Browser-checked at desktop and 375 px.
 
 ### TB5: Inspector and Pen summary
 - Status: `todo`. Depends on: TB2 (run after TB4: both touch `blockReason.ts`). New `TrapControls.tsx` (bait select, Load bait with disabled reason, status, next catch, hold), `Inspector.tsx`, `PenPanel.tsx` summary, `penView.ts`, delete `TrapRow.tsx`, `actions.ts`, `undo.ts`, `buildingWhy` trap cases.
