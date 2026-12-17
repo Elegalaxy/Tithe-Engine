@@ -88,6 +88,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ## 6. Catching
 
 - Bait traps first: the bait item decides the species. **[CONFIRMED]** 60 s per catch, 3 bait items. 2 free traps on Ember, 1 on Mire, more cost 5 ingots each. **[PROVISIONAL]**
+- **Traps are grid buildings** (**[CONFIRMED 2026-12-18]**, replaces D4). A Trap is placed on open ground (never on a deposit), has a bait setting and a bait store of 6 items (two catches; **[PROVISIONAL]**). It takes its bait from belts and dispensers on any side, or from the "Load bait" button in its Inspector, which moves bait from planet stock into the store (partial loads allowed, no automatic pull from stock). While armed or holding 3 bait it catches every 60 s and re-arms from the store, as long as a pen slot is free; a finished catch with the pen full waits on the trap. A catch needs no path or open neighbours. The free traps (Ember 2, Mire 1) start already placed at Ember (2,0), (3,0) and Mire (2,0); the player may move them. Removing a trap refunds its price only when it was bought (the count above the free allowance) and all its bait, including an armed load; a catch in progress is lost. **[PROVISIONAL]**
 - Bait reserve: a dispenser does not draw a non-diet bait item (ore) from stock while a trap waits for it and stock is at most the bait cost, so a hungry smelter cannot keep a beetle trap from ever arming. Diet items (coal) are never held back. **[PROVISIONAL]** (Step 24a, batch size Step 24d)
 - An active throw for rare creatures is **[LATER]**.
 
@@ -187,7 +188,7 @@ Version A now: the Assessors protect the homeworld for tribute; the final megapr
 
 ## 14. First-playable scope
 
-In: Ember and Mire, 4 species, bait traps, pen panel with trough, harnesses tier 1 and 2, essence and breeding, grid with belts/splitter/merger/filter, depot tiles, one ship and route, the seal tribute (tier 1), capped idle with offline catch-up, save and load, headless harness.
+In: Ember and Mire, 4 species, bait traps (grid buildings), pen panel with trough, harnesses tier 1 and 2, essence and breeding, grid with belts/splitter/merger/filter, depot tiles, one ship and route, the seal tribute (tier 1), capped idle with offline catch-up, save and load, headless harness.
 
 Out: lore C, planets beyond Mire, fleets, unlimited idle, active catching, harness tier 3, diet mutation, creature travel, tribute tiers 2+.
 
@@ -201,7 +202,7 @@ Chapters and done checks (steps in order). Passive sim milestones `firstIngot`, 
 
 | Chapter | Step | Done when |
 | --- | --- | --- |
-| 1 First line | bait | a trap has bait, or a creature exists |
+| 1 First line | bait | a trap has bait, or a creature exists (becomes: a trap is armed or holds bait, once traps are buildings, plan TB6) |
 | | catch | `firstCatch` or a creature exists |
 | | harness | a harness exists |
 | | rig | a creature is rigged (a coal mole on coal feeds itself) |
@@ -228,8 +229,8 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - **D1** Essence is a single global counter, not a stock item.
 - **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
-- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% and its buffers go to planet stock.
-- **D4** Traps live in the pen panel, not on the grid. Each has a bait setting and auto-repeats while bait is in stock and a pen slot is free.
+- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
+- **D4** Replaced 2026-12-18: traps are grid buildings (section 6). Until then they lived in the pen panel as slots. The pen panel keeps creatures, eggs, breeding, the trough and essence, and shows the traps as a read-only summary with a "Show" button.
 - **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
 - **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving.

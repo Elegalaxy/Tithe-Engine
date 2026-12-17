@@ -52,7 +52,7 @@ Layers under `src/`, with import rules **enforced by `tests/architecture.test.ts
 
 ## Project-specific rules
 
-- **Creatures are the machines.** There are no plain production buildings; a furnace is a furnace beetle in a harness. The only non-creature tiles are belts, splitter, merger, filter and the depot tiles Intake, Dispenser and Altar.
+- **Creatures are the machines.** There are no plain production buildings; a furnace is a furnace beetle in a harness. The only non-creature tiles are belts, splitter, merger, filter, the depot tiles Intake, Dispenser and Altar, and the Trap (a bait building, 2026-12-18).
 - **No game over.** Low shield escalates in steps (warnings, the Assessors' cut, lockdown) but never ends the run.
 - **Online, both planets tick fully; per-line rates are used only for offline catch-up**, never a tick replay. The idle cap is a content number.
 - **Design numbers are mostly `[PROVISIONAL]`.** Check the tag in `doc/GAME_DESIGN.md` before treating a number as fixed.
