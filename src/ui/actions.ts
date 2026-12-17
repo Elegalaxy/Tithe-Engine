@@ -12,6 +12,7 @@ import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
 import { savePrefs } from './prefs.ts'
 import type { GameStore } from './store.ts'
+import type { TutorialAction } from './tutorial.ts'
 import type { UiStore } from './uiState.ts'
 
 export type Ctx = { store: GameStore; ui: UiStore }
@@ -347,12 +348,18 @@ export function markTipSeenAction(ctx: Ctx, id: string): void {
 }
 
 /** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */
-export function hintAction(ctx: Ctx, action: 'openPen' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet', planet?: PlanetId): void {
+export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId): void {
   if (planet !== undefined) ctx.ui.setPlanet(planet)
   switch (action) {
     case 'openPen':
       ctx.ui.set({ sideTab: 'pen' })
       return
+    case 'selectTrap': {
+      const trap = ctx.store.getState().planets[ctx.ui.get().activePlanet].buildings.find((b) => b.kind === 'trap')
+      if (trap !== undefined) showTrapAction(ctx, trap.id)
+      else ctx.ui.set({ sideTab: 'build' })
+      return
+    }
     case 'openBuild':
       ctx.ui.set({ sideTab: 'build' })
       return

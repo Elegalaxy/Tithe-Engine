@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { GameState, Trap } from '../sim/types.ts'
-import { guideGhosts, spotlightTarget } from './guide.ts'
+import { guideGhosts, spotlightTarget, spotTile } from './guide.ts'
 import type { SpotTarget } from './guide.ts'
 import { createUiStore } from './uiState.ts'
 import type { SideTab, Tool } from './uiState.ts'
@@ -19,7 +19,11 @@ const spot = (s: GameState, sideTab: SideTab, tool: Tool = null, off = false, se
 function at(step: 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'): GameState {
   const s = game()
   const i = ['bait', 'catch', 'harness', 'rig', 'intake', 'line'].indexOf(step)
-  if (i >= 1) (s.planets.ember.buildings[0] as Trap).bait = 'coal'
+  if (i >= 1) {
+    const t = s.planets.ember.buildings[0] as Trap
+    t.bait = 'coal'
+    t.armed = true
+  }
   if (i >= 2) s.milestones.firstCatch = 1
   if (i >= 2) s.creatures.push(creature(null))
   if (i >= 3) s.planets.ember.buildings.push(harnessB(5, 1, 2, null))
@@ -29,14 +33,23 @@ function at(step: 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'): Gam
 }
 
 describe('spotlightTarget', () => {
-  it('bait: Pen tab, then its Show button, then the Inspector bait select once a trap is selected', () => {
+  it('bait: the trap tile, then the bait select, then Load bait once bait is set and nothing is loaded', () => {
     const s = at('bait')
-    const trapId = s.planets.ember.buildings[0].id
-    expect(spot(s, 'build')).toBe('tab-pen')
-    expect(spot(s, 'ship')).toBe('tab-pen')
-    expect(spot(s, 'pen')).toBe('trap-show')
-    expect(spot(s, 'pen', null, false, trapId)).toBe('trap-bait')
-    expect(spot(s, 'build', null, false, trapId)).toBe('trap-bait')
+    const trap = s.planets.ember.buildings[0] as Trap
+    for (const t of ['build', 'pen', 'ship'] as const) expect(spot(s, t)).toBe('trap-tile')
+    expect(spotTile(s, { sideTab: 'pen', tool: null, selectedId: null, activePlanet: 'ember', hintsOff: false })).toEqual({ x: trap.x, y: trap.y })
+    expect(spot(s, 'pen', null, false, trap.id)).toBe('trap-bait')
+    trap.bait = 'coal'
+    expect(spot(s, 'build', null, false, trap.id)).toBe('trap-load')
+    trap.buffer = 3
+    expect(spot(s, 'build', null, false, trap.id)).toBeNull()
+  })
+  it('the tile ring is only for the bait step with no trap selected', () => {
+    const ui = { sideTab: 'pen' as const, tool: null, selectedId: null, activePlanet: 'ember' as const, hintsOff: false }
+    const s = at('bait')
+    expect(spotTile(s, { ...ui, selectedId: s.planets.ember.buildings[0].id })).toBeNull()
+    expect(spotTile(s, { ...ui, hintsOff: true })).toBeNull()
+    expect(spotTile(at('harness'), ui)).toBeNull()
   })
   it('catch has nothing to press', () => {
     for (const t of ['build', 'pen'] as const) expect(spot(at('catch'), t)).toBeNull()

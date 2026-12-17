@@ -74,7 +74,7 @@ function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot
   )
 }
 
-function TrapSummary({ ctx, snap, planet, trap, index, selected, spot }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; trap: Trap; index: number; selected: boolean; spot: boolean }) {
+function TrapSummary({ ctx, snap, planet, trap, index, selected }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; trap: Trap; index: number; selected: boolean }) {
   const { defs } = ctx.store
   const v = trapView(snap.state, defs, planet, trap, index)
   return (
@@ -118,7 +118,7 @@ function TrapSummary({ ctx, snap, planet, trap, index, selected, spot }: { ctx: 
       </dl>
       <button
         type="button"
-        className={spot ? 'btn is-spot' : 'btn'}
+        className="btn"
         aria-pressed={selected}
         onClick={() => {
           showTrapAction(ctx, trap.id)
@@ -208,7 +208,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
         <h2 className="panel-title">Traps</h2>
         <ul className="trap-list">
           {traps.map((t, i) => (
-            <TrapSummary key={t.id} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} selected={selectedId === t.id} spot={spot === 'trap-show' && i === 0} />
+            <TrapSummary key={t.id} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} selected={selectedId === t.id} />
           ))}
         </ul>
         {traps.length === 0 && <p className="empty-note">No traps. Place one from the palette (9).</p>}

@@ -10,7 +10,7 @@ import { TICKS_PER_SECOND } from '../../sim/constants.ts'
 import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId, Trap } from '../../sim/types.ts'
 import { trapStatus } from '../../sim/traps.ts'
 import { reasonText } from '../blockReason.ts'
-import { guideGhosts } from '../guide.ts'
+import { guideGhosts, spotTile } from '../guide.ts'
 import type { GuideGhost } from '../guide.ts'
 import type { UiState } from '../uiState.ts'
 
@@ -118,6 +118,8 @@ export type Overlay = {
   ghosts: GhostPiece[]
   /** Suggested tiles of the guided opening (tutorial T3): faint, never placed, never block input. */
   guides: GuideGhost[]
+  /** Trap tile the bait step asks the player to select: a pulsing focus ring (static under reduced motion). */
+  spotTile: Point | null
   /** Text pill drawn next to the cursor: reason or cost, or the tile's name when `info`. */
   label: { text: string; ok: boolean; info?: boolean; at: Point } | null
   /** Selected building tile. */
@@ -191,7 +193,7 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
 }
 
 export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
-  const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), label: null, selection: null, hover: null, keyCursor: null, clickable: false }
+  const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), spotTile: spotTile(state, ui), label: null, selection: null, hover: null, keyCursor: null, clickable: false }
   const planet = state.planets[ui.activePlanet]
   if (ui.selectedId !== null) {
     const sel = planet.buildings.find((b) => b.id === ui.selectedId)

@@ -1682,6 +1682,11 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, 
   const { width, height } = planet.size
   if (o.hover !== null) outline(ctx, o.hover.x, o.hover.y, tile, p.textMuted, 1)
   if (o.guides.length > 0) drawGuides(ctx, planet, o, tile, p, t, reducedMotion)
+  if (o.spotTile !== null) {
+    const pulse = reducedMotion ? 0 : (Math.sin((t * TAU) / 1600) + 1) / 2
+    outline(ctx, o.spotTile.x, o.spotTile.y, tile, p.focus, 3 + pulse * 1.5, [], 1 - pulse * 0.5)
+    if (o.label === null) drawLabel(ctx, { text: 'Select this trap', ok: true, info: true, at: o.spotTile }, tile, width, height, p)
+  }
   if (o.ghosts.length > 0) {
     const ghosts = new Map<number, Building>()
     for (const g of o.ghosts) {

@@ -15,7 +15,7 @@ describe('HintBar', () => {
   it('shows the chapter, step count and the step on a fresh game', () => {
     const out = html(createGame(DEFS, 'hb'))
     expect(out).toContain('Chapter 1: First line, step 1 of 6')
-    expect(out).toContain('Set bait.')
+    expect(out).toContain('Bait a trap.')
     expect(out).toContain('Hide hints')
     expect(out).not.toContain('Optional:')
   })

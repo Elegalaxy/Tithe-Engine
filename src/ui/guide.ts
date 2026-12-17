@@ -1,7 +1,8 @@
 // Guided opening (plan T3), pure: which control the spotlight ring points at for each chapter 1
 // step (`spotlightTarget`), and which suggested ghost tiles the canvas paints (`guideGhosts`).
 // Both are visual only: nothing here places, focuses or blocks anything. They are off when hints are
-// off, outside chapter 1, and after the step moves on. `catch` has nothing to press, so no ring.
+// off, outside chapter 1, and after the step moves on. `catch` has nothing to press, so no ring. The bait step rings the first trap tile on the grid
+// (`spotTile`), then the Inspector's bait select, then its Load bait button.
 
 import { missingGuideTiles } from '../content/guides.ts'
 import type { GuideTile } from '../content/guides.ts'
@@ -9,7 +10,7 @@ import type { BuildingKind, GameState } from '../sim/types.ts'
 import type { UiState } from './uiState.ts'
 import { hintsVisible, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 
-export type SpotTarget = 'tab-pen' | 'tab-build' | 'trap-bait' | 'trap-show' | 'pal-harness' | 'pal-intake' | 'pal-belt' | 'rig-btn'
+export type SpotTarget = 'tab-pen' | 'tab-build' | 'trap-tile' | 'trap-bait' | 'trap-load' | 'pal-harness' | 'pal-intake' | 'pal-belt' | 'rig-btn'
 
 /** Current step id when it belongs to chapter 1 and hints are showing, else null. */
 function chapterOneStep(state: GameState, hintsOff: boolean): string | null {
@@ -23,10 +24,11 @@ export function spotlightTarget(state: GameState, ui: Pick<UiState, 'sideTab' | 
   const step = chapterOneStep(state, hintsOff)
   switch (step) {
     case 'bait': {
-      // The bait select lives in the Inspector once a trap is selected; the Pen tab's Show button selects one.
+      // Ring the first trap tile on the grid; once a trap is selected its Inspector shows the bait
+      // select, then (bait set, nothing loaded) the Load bait button.
       const sel = ui.selectedId === null ? undefined : state.planets[ui.activePlanet].buildings.find((o) => o.id === ui.selectedId)
-      if (sel?.kind === 'trap') return 'trap-bait'
-      return ui.sideTab === 'pen' ? 'trap-show' : 'tab-pen'
+      if (sel?.kind !== 'trap') return 'trap-tile'
+      return sel.bait === null ? 'trap-bait' : sel.buffer === 0 && !sel.armed ? 'trap-load' : null
     }
     case 'rig':
       return ui.sideTab === 'pen' ? 'rig-btn' : 'tab-pen'
@@ -39,6 +41,13 @@ export function spotlightTarget(state: GameState, ui: Pick<UiState, 'sideTab' | 
     default:
       return null
   }
+}
+
+/** Tile of the first trap on the active planet while the spotlight asks for it (the canvas rings it). */
+export function spotTile(state: GameState, ui: Pick<UiState, 'sideTab' | 'tool' | 'selectedId' | 'activePlanet' | 'hintsOff'>): { x: number; y: number } | null {
+  if (spotlightTarget(state, ui, ui.hintsOff) !== 'trap-tile') return null
+  const t = state.planets[ui.activePlanet].buildings.find((b) => b.kind === 'trap')
+  return t === undefined ? null : { x: t.x, y: t.y }
 }
 
 export type GuideGhost = GuideTile & {

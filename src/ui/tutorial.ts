@@ -22,7 +22,7 @@ export type TutorialId =
   | 'stamp' | 'altar'
 export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
-export type TutorialAction = 'openPen' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
+export type TutorialAction = 'openPen' | 'selectTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
 
 export type TutorialActionDef = { type: TutorialAction; label: string; /** Planet to show first (the action's grid). */ planet?: PlanetId }
 
@@ -63,15 +63,18 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     steps: [
       {
         id: 'bait',
-        title: 'Set bait',
-        text: 'Select a trap (the Pen tab lists them with a Show button), set coal as bait in the Inspector and press Load bait. Creatures come to bait.',
-        action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
-        done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0 || Object.values(s.planets).some((p) => p.buildings.some((b) => b.kind === 'trap' && b.bait !== null)),
+        title: 'Bait a trap',
+        text: `Select a trap on the grid, choose coal as bait in the Inspector and press Load bait. It holds up to ${DEFS.tuning.trap.bufferCap} and spends ${DEFS.tuning.trap.baitCost} per catch.`,
+        action: { type: 'selectTrap', label: 'Select trap', planet: 'ember' },
+        done: (s) =>
+          s.milestones.firstCatch !== undefined ||
+          s.creatures.length > 0 ||
+          Object.values(s.planets).some((p) => p.buildings.some((b) => b.kind === 'trap' && (b.armed || b.buffer > 0))),
       },
       {
         id: 'catch',
         title: 'Wait for a catch',
-        text: `The trap needs a little time. A creature that arrives shows up in the Pen tab. A baited trap keeps spending ${DEFS.tuning.trap.baitCost} bait on every catch while stock lasts.`,
+        text: `A baited trap catches one creature a minute while it has bait and the pen has room. Each catch uses ${DEFS.tuning.trap.baitCost} of its ${DEFS.tuning.trap.bufferCap} bait; top up with Load bait or a belt.`,
         action: null,
         done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0,
       },

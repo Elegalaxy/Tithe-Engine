@@ -134,7 +134,7 @@ export default function Inspector({ ctx, snap, selectedId, planet, spot = null }
         {def?.name ?? b.kind}
       </p>
       {b.kind === 'trap' ? (
-        <TrapControls ctx={ctx} snap={snap} b={b} planet={planet} why={why} spot={spot === 'trap-bait'} />
+        <TrapControls ctx={ctx} snap={snap} b={b} planet={planet} why={why} spot={spot} />
       ) : (
         <dl className="kv">
           <Row k="Status">

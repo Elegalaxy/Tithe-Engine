@@ -8,11 +8,12 @@ import type { Ctx } from './actions.ts'
 import ActionButton from './ActionButton.tsx'
 import { itemIconName } from './art/shapes.ts'
 import Icon from './Icon.tsx'
+import type { SpotTarget } from './guide.ts'
 import { baitOptions, nextCatchText, trapView } from './penView.ts'
 import type { Snapshot } from './store.ts'
 import { loadBaitPlan, loadBaitReason } from './trapControlsView.ts'
 
-export default function TrapControls({ ctx, snap, b, planet, why: status, spot = false }: { ctx: Ctx; snap: Snapshot; b: Trap; planet: PlanetId; why: string | null; spot?: boolean }) {
+export default function TrapControls({ ctx, snap, b, planet, why: status, spot = null }: { ctx: Ctx; snap: Snapshot; b: Trap; planet: PlanetId; why: string | null; spot?: SpotTarget | null }) {
   const { defs } = ctx.store
   const cfg = defs.tuning.trap
   const v = trapView(snap.state, defs, planet, b, 0)
@@ -72,7 +73,7 @@ export default function TrapControls({ ctx, snap, b, planet, why: status, spot =
         </span>
         <select
           id="trap-bait-select"
-          className={spot ? 'select is-spot' : 'select'}
+          className={spot === 'trap-bait' ? 'select is-spot' : 'select'}
           value={b.bait ?? ''}
           onChange={(e) => setBaitAction(ctx, at, e.target.value === '' ? null : e.target.value)}
         >
@@ -85,7 +86,7 @@ export default function TrapControls({ ctx, snap, b, planet, why: status, spot =
         </select>
       </label>
       <div className="trap-load">
-        <ActionButton ctx={ctx} icon={b.bait === null ? 'trap' : itemIconName(b.bait)} label="Load bait" sub={sub} reason={loadWhy} primary onAct={() => loadBaitAction(ctx, at)} />
+        <ActionButton ctx={ctx} icon={b.bait === null ? 'trap' : itemIconName(b.bait)} label="Load bait" sub={sub} reason={loadWhy} primary spot={spot === 'trap-load'} onAct={() => loadBaitAction(ctx, at)} />
       </div>
       {loadWhy !== null && b.bait !== null && (
         <p className="pal-reason">

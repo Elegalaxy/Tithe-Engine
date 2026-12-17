@@ -25,6 +25,10 @@ describe('prefs', () => {
     expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'] })
   })
 
+  it('keeps the legacy trapBait key so a renamed tip stays dismissed', () => {
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["trapBait"]}')).toEqual({ hintsOff: false, tipsSeen: ['trapBait'] })
+  })
+
   it('round-trips through storage under its own key', () => {
     const s = memory()
     expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'] }, s)).toBe(true)

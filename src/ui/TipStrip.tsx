@@ -6,18 +6,25 @@
 // appears in the page flow, so it is a one-off layout shift when it appears or goes away: reserving
 // a permanent empty row would cost every player the height, most of all on a phone.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { markTipSeenAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { debugLog } from './debug.ts'
 import Icon from './Icon.tsx'
-import { situationalHint, tipsHolding } from './situational.ts'
+import { situationalHint, TRAP_EMPTY_GRACE_TICKS, tipsHolding } from './situational.ts'
 import type { Snapshot } from './store.ts'
 
 export default function TipStrip({ ctx, snap, hintsOff, tipsSeen }: { ctx: Ctx; snap: Snapshot; hintsOff: boolean; tipsSeen: readonly string[] }) {
   const defs = ctx.store.defs
-  const tip = hintsOff ? null : situationalHint(snap.state, defs, tipsSeen)
   const holding = hintsOff ? [] : tipsHolding(snap.state, defs).map((t) => t.id)
+  // The out-of-bait tip waits a few seconds of game time so setting bait and loading it stays quiet.
+  const [emptySince, setEmptySince] = useState<number | null>(null)
+  const emptyHolds = holding.includes('trapEmpty')
+  const tick = snap.state.tick
+  if (emptyHolds && emptySince === null) setEmptySince(tick)
+  else if (!emptyHolds && emptySince !== null) setEmptySince(null)
+  const graceOver = emptyHolds && emptySince !== null && tick - emptySince >= TRAP_EMPTY_GRACE_TICKS
+  const tip = hintsOff ? null : situationalHint(snap.state, defs, tipsSeen, graceOver ? [] : ['trapEmpty'])
   const shown = useRef<string | null>(null)
   const holdingKey = holding.join(',')
   const tipId = tip?.id ?? null

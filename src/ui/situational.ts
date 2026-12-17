@@ -1,6 +1,6 @@
 // Situational tips (plan T4, GAME_DESIGN 14b), pure. Short one-line hints that sit outside the
 // chapter sequence and show when the player hits a known snag: a dormant rigged creature, a full
-// pen with a trap waiting, a trap short of bait, a ship short of fuel. Derived from game state
+// pen with a trap waiting, a baited trap that is out of bait, a ship short of fuel. Derived from game state
 // only (no save field); which tips were already seen lives in the UI-local prefs. `tipsHolding`
 // lists every tip whose condition holds right now, in priority order; `situationalHint` is the
 // first one the player has not seen. The Assessors' shield toasts are not repeated here.
@@ -9,15 +9,28 @@ import { hungerState } from '../sim/creatures.ts'
 import { shipStatus } from '../sim/ship.ts'
 import { trapStatus } from '../sim/traps.ts'
 import type { Defs, GameState, PlanetId, Trap } from '../sim/types.ts'
+import { TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 
 function trapsOf(state: GameState, planet: PlanetId): Trap[] {
   return state.planets[planet].buildings.filter((b): b is Trap => b.kind === 'trap')
 }
 
-export type TipId = 'dormant' | 'penFull' | 'trapBait' | 'shipFuel'
+export type TipId = 'dormant' | 'penFull' | 'trapEmpty' | 'shipFuel'
 
 /** Priority order, highest first. */
-export const TIP_IDS: readonly TipId[] = ['dormant', 'penFull', 'trapBait', 'shipFuel']
+export const TIP_IDS: readonly TipId[] = ['dormant', 'penFull', 'trapEmpty', 'shipFuel']
+
+/** Game ticks a trap must stay out of bait before its tip may show (5 s), so a fresh set-bait is quiet. */
+export const TRAP_EMPTY_GRACE_TICKS = 50
+
+/** Old seen-set keys that still count for a renamed tip (a player who dismissed `trapBait` is not nagged). */
+const LEGACY_KEYS: Partial<Record<TipId, string>> = { trapEmpty: 'trapBait' }
+
+/** True when the tip, or its legacy key, is in the seen set. */
+export function tipSeen(id: TipId, seen: readonly string[]): boolean {
+  const old = LEGACY_KEYS[id]
+  return seen.includes(id) || (old !== undefined && seen.includes(old))
+}
 
 export type Tip = { id: TipId; text: string }
 
@@ -43,17 +56,18 @@ export function tipsHolding(state: GameState, defs: Defs): Tip[] {
   if (live.some((p) => trapsOf(state, p).some((t) => trapStatus(state, defs, p, t) === 'penFull'))) {
     out.push({
       id: 'penFull',
-      text: 'A trap is holding a catch because the pen is full. Retire a weak creature for essence, or buy slots in the Pen tab.',
+      text: 'A trap is holding a catch: the pen is full. Retire a creature for essence, or buy more slots in the Pen tab.',
     })
   }
+  // While the bait step of the guided opening is on, its own hint already says this.
+  const tutorialStep = tutorialView(state).current
+  const inBaitStep = tutorialStep !== null && TUTORIAL_STEPS[tutorialStep]?.id === 'bait'
   const cost = defs.tuning.trap.baitCost
-  for (const p of live) {
-    const trap = trapsOf(state, p).find((t) => t.bait !== null && trapStatus(state, defs, p, t) === 'waitingBait' && t.buffer < cost && (state.planets[p].stock[t.bait ?? ''] ?? 0) < cost)
-    if (trap !== undefined) {
-      out.push({
-        id: 'trapBait',
-        text: `Each catch costs ${cost} ${itemName(defs, trap.bait ?? '')} and the trap repeats by itself. It waits until stock has enough, and dispensers that take the same item can delay it.`,
-      })
+  for (const p of inBaitStep ? [] : live) {
+    const traps = trapsOf(state, p)
+    const i = traps.findIndex((t) => t.bait !== null && !t.armed && t.buffer < cost)
+    if (i >= 0) {
+      out.push({ id: 'trapEmpty', text: `Trap ${i + 1} is out of bait. Select it and press Load bait, or belt bait in.` })
       break
     }
   }
@@ -66,7 +80,7 @@ export function tipsHolding(state: GameState, defs: Defs): Tip[] {
   return out
 }
 
-/** The highest-priority tip whose condition holds and that is not in `seen`, or null. */
-export function situationalHint(state: GameState, defs: Defs, seen: readonly string[]): Tip | null {
-  return tipsHolding(state, defs).find((t) => !seen.includes(t.id)) ?? null
+/** The highest-priority tip whose condition holds and that is not in `seen` or `hold`, or null. */
+export function situationalHint(state: GameState, defs: Defs, seen: readonly string[], hold: readonly TipId[] = []): Tip | null {
+  return tipsHolding(state, defs).find((t) => !tipSeen(t.id, seen) && !hold.includes(t.id)) ?? null
 }

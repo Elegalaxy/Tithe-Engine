@@ -28,10 +28,17 @@ describe('tutorialView', () => {
     expect(v.side).toBeNull()
   })
 
-  it('follows state, not time: a bait setting or a catch completes the early steps', () => {
+  it('follows state, not time: a loaded or armed trap or a catch completes the early steps', () => {
     const s = createGame(DEFS, 'tut')
     const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap')
     if (trap?.kind === 'trap') trap.bait = 'coal'
+    expect(tutorialView(s).steps.find((r) => r.id === 'bait')?.done).toBe(false)
+    if (trap?.kind === 'trap') trap.buffer = 3
+    expect(tutorialView(s).steps.find((r) => r.id === 'bait')?.done).toBe(true)
+    if (trap?.kind === 'trap') {
+      trap.buffer = 0
+      trap.armed = true
+    }
     expect(tutorialView(s).steps.find((r) => r.id === 'bait')?.done).toBe(true)
     expect(tutorialView(s).current).toBe(1)
     s.milestones.firstCatch = 600
