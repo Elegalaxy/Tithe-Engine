@@ -8,7 +8,7 @@ import { essenceOf, hungerState } from '../sim/creatures.ts'
 import type { HungerState } from '../sim/creatures.ts'
 import { depositAt } from '../sim/grid.ts'
 import { freeSlots, populationOf, troughItem } from '../sim/pen.ts'
-import { baitSpecies, trapStatus } from '../sim/traps.ts'
+import { baitItems, baitSpecies, trapStatus } from '../sim/traps.ts'
 import type { TrapStatus } from '../sim/traps.ts'
 import type { Building, Creature, Defs, Egg, GameState, ItemId, PlanetId, Trap } from '../sim/types.ts'
 import { SHAPES } from './art/shapes.ts'
@@ -171,6 +171,29 @@ export function trapView(state: GameState, defs: Defs, planet: PlanetId, trap: T
       return { ...base, icon: 'trap', tone: 'good', word: 'Armed', note: 'Waiting for a catch.', progress, secondsLeft }
     }
   }
+}
+
+/** Text for the "Next catch" row: a countdown while armed, otherwise what the trap waits for. */
+export function nextCatchText(v: TrapView): string {
+  switch (v.status) {
+    case 'armed':
+      return secondsText(v.secondsLeft ?? 0)
+    case 'penFull':
+      return 'Held: pen full'
+    case 'waitingBait':
+      return 'Waiting for bait'
+    case 'idle':
+      return 'No bait set'
+  }
+}
+
+/** Bait select options for a trap: the planet's bait items, each with the species it catches. */
+export function baitOptions(defs: Defs, planet: PlanetId): { item: ItemId; label: string }[] {
+  return baitItems(planet, defs).map((item) => {
+    const sp = baitSpecies(planet, item, defs)
+    const name = defs.items[item]?.name ?? item
+    return { item, label: sp === null ? name : `${name} (catches ${speciesName(defs, sp)})` }
+  })
 }
 
 // ---------------------------------------------------------------- eggs

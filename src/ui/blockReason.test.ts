@@ -19,6 +19,9 @@ describe('reasonText', () => {
     expect(reasonText('need 10 ingot', DEFS)).toBe('Needs 10 ingot')
     expect(reasonText('no free slot', DEFS)).toBe('No free pen slot')
     expect(reasonText('creature is rigged', DEFS)).toBe('Unrig the creature first')
+    expect(reasonText('no bait set', DEFS)).toBe('Pick a bait first')
+    expect(reasonText('bait full', DEFS)).toBe('Bait store is full')
+    expect(reasonText('no coal in stock', DEFS)).toBe('No coal in stock')
     expect(reasonText('something odd', DEFS)).toBe('Something odd')
   })
 })
@@ -85,5 +88,20 @@ describe('buildingWhy', () => {
     }
     expect(buildingWhy(s, DEFS, 'ember', harness)).toMatch(/dormant/)
     expect(planet.size.width).toBe(12)
+  })
+})
+
+describe('buildingWhy for a trap', () => {
+  it('explains no bait, a short store and a full pen, and is silent while armed', () => {
+    const s = game()
+    const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap')
+    if (trap?.kind !== 'trap') throw new Error('no trap')
+    expect(buildingWhy(s, DEFS, 'ember', trap)).toBe('Pick a bait to start catching.')
+    trap.bait = 'coal'
+    trap.buffer = 1
+    expect(buildingWhy(s, DEFS, 'ember', trap)).toBe(`Needs ${DEFS.tuning.trap.baitCost - 1} more coal loaded.`)
+    trap.armed = true
+    trap.progress = 5
+    expect(buildingWhy(s, DEFS, 'ember', trap)).toBeNull()
   })
 })

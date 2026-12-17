@@ -16,7 +16,10 @@ import { DIR_ARROW, dirName } from './format.ts'
 import HarnessControls from './HarnessControls.tsx'
 import Icon from './Icon.tsx'
 import { KIND_ICON } from './palette.ts'
+import type { SpotTarget } from './guide.ts'
 import type { Snapshot } from './store.ts'
+import TrapControls from './TrapControls.tsx'
+import { trapRefundText } from './trapControlsView.ts'
 
 const STATUS: Record<BuildingStatus, { icon: IconName; text: string; tone: 'good' | 'bad' | 'warn' | 'muted' }> = {
   ok: { icon: 'ok', text: 'Working', tone: 'good' },
@@ -103,7 +106,7 @@ function ItemSelect({
   )
 }
 
-export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx; snap: Snapshot; selectedId: number | null; planet: PlanetId }) {
+export default function Inspector({ ctx, snap, selectedId, planet, spot = null }: { ctx: Ctx; snap: Snapshot; selectedId: number | null; planet: PlanetId; spot?: SpotTarget | null }) {
   const { defs } = ctx.store
   const b = selectedId === null ? undefined : snap.state.planets[planet].buildings.find((o) => o.id === selectedId)
   if (b === undefined) {
@@ -117,7 +120,9 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
   const def = defs.buildings[b.kind]
   const st = STATUS[b.status] ?? { icon: 'noRecipe' as IconName, text: b.status, tone: 'muted' as const }
   const why = buildingWhy(snap.state, defs, planet, b)
-  const refund = costText(defs, def?.cost[planet] ?? {})
+  const isTrap = b.kind === 'trap'
+  const plainRefund = costText(defs, def?.cost[planet] ?? {})
+  const refundLine = b.kind === 'trap' ? trapRefundText(snap.state, defs, planet, b) : `Refunds ${plainRefund === 'Free' ? 'nothing' : plainRefund}`
   const configure = (patch: { filterItem?: ItemId | null; item?: ItemId | null }): void => {
     report(ctx, ctx.store.dispatch({ type: 'configure', planet, x: b.x, y: b.y, ...patch }))
   }
@@ -128,27 +133,31 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
         <Icon name={KIND_ICON[b.kind] ?? 'harness'} size={20} />
         {def?.name ?? b.kind}
       </p>
-      <dl className="kv">
-        <Row k="Status">
-          <span className={`chip chip-${st.tone}`}>
-            <Icon name={st.icon} size={14} />
-            {st.text}
-          </span>
-        </Row>
-        <Row k="Position">
-          <span className="num">
-            {b.x}, {b.y}
-          </span>
-        </Row>
-        <Row k="Facing">
-          <span aria-hidden="true">{DIR_ARROW[b.dir]} </span>
-          {dirName(b.dir)}
-        </Row>
-        <Row k="Holding">
-          <Held defs={defs} items={heldItems(b)} />
-        </Row>
-      </dl>
-      {why !== null && (
+      {b.kind === 'trap' ? (
+        <TrapControls ctx={ctx} snap={snap} b={b} planet={planet} why={why} spot={spot === 'trap-bait'} />
+      ) : (
+        <dl className="kv">
+          <Row k="Status">
+            <span className={`chip chip-${st.tone}`}>
+              <Icon name={st.icon} size={14} />
+              {st.text}
+            </span>
+          </Row>
+          <Row k="Position">
+            <span className="num">
+              {b.x}, {b.y}
+            </span>
+          </Row>
+          <Row k="Facing">
+            <span aria-hidden="true">{DIR_ARROW[b.dir]} </span>
+            {dirName(b.dir)}
+          </Row>
+          <Row k="Holding">
+            <Held defs={defs} items={heldItems(b)} />
+          </Row>
+        </dl>
+      )}
+      {why !== null && !isTrap && (
         <p className="why">
           <Icon name="warning" size={14} />
           {why}
@@ -168,16 +177,18 @@ export default function Inspector({ ctx, snap, selectedId, planet }: { ctx: Ctx;
       )}
       {b.kind === 'harness' && <HarnessControls ctx={ctx} snap={snap} b={b} planet={planet} />}
       <div className="tool-row">
-        <button type="button" className="btn tool-btn" onClick={() => rotateBuilding(ctx)}>
-          <span className="btn-main">
-            <Icon name="rotate" /> Rotate <kbd>R</kbd>
-          </span>
-        </button>
+        {!isTrap && (
+          <button type="button" className="btn tool-btn" onClick={() => rotateBuilding(ctx)}>
+            <span className="btn-main">
+              <Icon name="rotate" /> Rotate <kbd>R</kbd>
+            </span>
+          </button>
+        )}
         <button type="button" className="btn tool-btn btn-danger" onClick={() => removeAt(ctx, { x: b.x, y: b.y })}>
           <span className="btn-main">
             <Icon name="remove" /> Remove <kbd>X</kbd>
           </span>
-          <span className="btn-sub">Refunds {refund === 'Free' ? 'nothing' : refund}</span>
+          <span className="btn-sub">{refundLine}</span>
         </button>
       </div>
     </section>

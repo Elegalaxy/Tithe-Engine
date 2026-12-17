@@ -9,7 +9,7 @@ import type { BuildingKind, GameState } from '../sim/types.ts'
 import type { UiState } from './uiState.ts'
 import { hintsVisible, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 
-export type SpotTarget = 'tab-pen' | 'tab-build' | 'trap-bait' | 'pal-harness' | 'pal-intake' | 'pal-belt' | 'rig-btn'
+export type SpotTarget = 'tab-pen' | 'tab-build' | 'trap-bait' | 'trap-show' | 'pal-harness' | 'pal-intake' | 'pal-belt' | 'rig-btn'
 
 /** Current step id when it belongs to chapter 1 and hints are showing, else null. */
 function chapterOneStep(state: GameState, hintsOff: boolean): string | null {
@@ -19,11 +19,15 @@ function chapterOneStep(state: GameState, hintsOff: boolean): string | null {
 }
 
 /** The one control to ring for the current step, given which side tab is open. Null: no ring. */
-export function spotlightTarget(state: GameState, ui: Pick<UiState, 'sideTab' | 'tool'>, hintsOff: boolean): SpotTarget | null {
+export function spotlightTarget(state: GameState, ui: Pick<UiState, 'sideTab' | 'tool' | 'selectedId' | 'activePlanet'>, hintsOff: boolean): SpotTarget | null {
   const step = chapterOneStep(state, hintsOff)
   switch (step) {
-    case 'bait':
-      return ui.sideTab === 'pen' ? 'trap-bait' : 'tab-pen'
+    case 'bait': {
+      // The bait select lives in the Inspector once a trap is selected; the Pen tab's Show button selects one.
+      const sel = ui.selectedId === null ? undefined : state.planets[ui.activePlanet].buildings.find((o) => o.id === ui.selectedId)
+      if (sel?.kind === 'trap') return 'trap-bait'
+      return ui.sideTab === 'pen' ? 'trap-show' : 'tab-pen'
+    }
     case 'rig':
       return ui.sideTab === 'pen' ? 'rig-btn' : 'tab-pen'
     case 'harness':

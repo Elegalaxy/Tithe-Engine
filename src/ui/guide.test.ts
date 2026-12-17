@@ -12,7 +12,8 @@ const creature = (rig: number | null) => ({ id: 1, species: 'mole', planet: 'emb
 const harnessB = (id: number, x: number, y: number, creatureId: number | null) =>
   ({ id, kind: 'harness', x, y, dir: 1, tier: 1, creatureId, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle' }) as never
 const intakeB = { id: 9, kind: 'intake', x: 5, y: 2, dir: 1, status: 'idle' } as never
-const spot = (s: GameState, sideTab: SideTab, tool: Tool = null, off = false): SpotTarget | null => spotlightTarget(s, { sideTab, tool }, off)
+const spot = (s: GameState, sideTab: SideTab, tool: Tool = null, off = false, selectedId: number | null = null): SpotTarget | null =>
+  spotlightTarget(s, { sideTab, tool, selectedId, activePlanet: 'ember' }, off)
 
 /** State at the start of each chapter 1 step. */
 function at(step: 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'): GameState {
@@ -28,10 +29,14 @@ function at(step: 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'): Gam
 }
 
 describe('spotlightTarget', () => {
-  it('bait: Pen tab first, then the trap bait select', () => {
-    expect(spot(at('bait'), 'build')).toBe('tab-pen')
-    expect(spot(at('bait'), 'ship')).toBe('tab-pen')
-    expect(spot(at('bait'), 'pen')).toBe('trap-bait')
+  it('bait: Pen tab, then its Show button, then the Inspector bait select once a trap is selected', () => {
+    const s = at('bait')
+    const trapId = s.planets.ember.buildings[0].id
+    expect(spot(s, 'build')).toBe('tab-pen')
+    expect(spot(s, 'ship')).toBe('tab-pen')
+    expect(spot(s, 'pen')).toBe('trap-show')
+    expect(spot(s, 'pen', null, false, trapId)).toBe('trap-bait')
+    expect(spot(s, 'build', null, false, trapId)).toBe('trap-bait')
   })
   it('catch has nothing to press', () => {
     for (const t of ['build', 'pen'] as const) expect(spot(at('catch'), t)).toBeNull()

@@ -1456,6 +1456,18 @@ kbd {
   font-size: var(--fs-sm);
 }
 
+.trap-sum-kv {
+  margin: 0 0 var(--sp-2);
+}
+
+.trap-sum.is-selected {
+  border-color: var(--border-strong);
+}
+
+.trap-field {
+  margin-top: var(--sp-2);
+}
+
 .trap-time,
 .egg-time {
   min-width: 4ch;
@@ -1520,7 +1532,8 @@ kbd {
   }
 }
 
-.side-tabpanel .btn {
+.side-tabpanel .btn,
+.trap-load .btn {
   width: 100%;
 }
 

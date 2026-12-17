@@ -261,14 +261,27 @@ export function buySlotsAction(ctx: Ctx): boolean {
   return creatureCommand(ctx, { type: 'buySlots', planet: planetOf(ctx) }, 'Pen slots bought')
 }
 
-/** Set or clear (null) a trap building's bait (temporary: TB5 moves this into the inspector). */
+/** Set or clear (null) a trap building's bait from the Inspector. Undoable; held bait returns to stock. */
 export function setBaitAction(ctx: Ctx, at: Point, bait: ItemId | null): boolean {
   return creatureCommand(ctx, { type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, bait }, null)
 }
 
-/** Move bait from stock into a trap building's buffer (temporary: TB5 moves this into the inspector). */
+/** Fill a trap building's bait store from stock up to its cap (no qty). Not undoable. Toasts what moved. */
 export function loadBaitAction(ctx: Ctx, at: Point): boolean {
-  return creatureCommand(ctx, { type: 'loadBait', planet: planetOf(ctx), x: at.x, y: at.y }, null)
+  const planet = planetOf(ctx)
+  const heldOf = (): number => {
+    const t = ctx.store.getState().planets[planet].buildings.find((b) => b.kind === 'trap' && b.x === at.x && b.y === at.y)
+    return t?.kind === 'trap' ? t.buffer : 0
+  }
+  const before = heldOf()
+  const ok = report(ctx, ctx.store.dispatch({ type: 'loadBait', planet, x: at.x, y: at.y }))
+  if (ok) ctx.ui.showToast(`Bait loaded: +${heldOf() - before}`, 'good')
+  return ok
+}
+
+/** Select a trap (from the Pen summary): the Inspector above the side tabs then shows its controls. */
+export function showTrapAction(ctx: Ctx, id: number): void {
+  ctx.ui.set({ selectedId: id, tool: null, drag: null })
 }
 
 export function breedAction(ctx: Ctx, a: number, b: number): boolean {

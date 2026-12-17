@@ -9,6 +9,7 @@ import HelpOverlay from './HelpOverlay.tsx'
 import HintBar from './HintBar.tsx'
 import TipStrip from './TipStrip.tsx'
 import { interpretKey, spaceAction } from './hotkeys.ts'
+import { spotlightTarget } from './guide.ts'
 import Inspector from './Inspector.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
@@ -121,7 +122,7 @@ export default function App() {
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         <aside className="side">
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
-          <Inspector ctx={ctx} snap={snap} selectedId={ui.selectedId} planet={active} />
+          <Inspector ctx={ctx} snap={snap} selectedId={ui.selectedId} planet={active} spot={spotlightTarget(snap.state, ui, ui.hintsOff)} />
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>
       </div>

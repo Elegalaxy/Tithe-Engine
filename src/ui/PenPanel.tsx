@@ -1,21 +1,20 @@
 // Pen panel (plan Step 19): slots `used / total` with Buy slots, trough `have / cap`, essence, the
-// temporary trap rows (TB2), the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
+// read-only trap summary (TB5; the controls are in the Inspector), the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
 // the Breed picker and the eggs with countdowns. Rig from here uses the empty harness currently
 // selected on the grid; the harness Inspector offers the same from the other side.
 
 import type { Building, Creature, PlanetId, Trap } from '../sim/types.ts'
-import { buySlotsAction, retireAction, rigAction, topUpAction, unrigAction } from './actions.ts'
+import { buySlotsAction, retireAction, rigAction, showTrapAction, topUpAction, unrigAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { itemIconName } from './art/shapes.ts'
 import ActionButton from './ActionButton.tsx'
 import BreedPicker from './BreedPicker.tsx'
 import CreatureCard from './CreatureCard.tsx'
 import Icon from './Icon.tsx'
-import { creaturesOf, eggView, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
+import { creaturesOf, eggView, nextCatchText, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, trapView, troughView } from './penView.ts'
 import type { SpotTarget } from './guide.ts'
 import RetireButton from './RetireButton.tsx'
 import type { Snapshot } from './store.ts'
-import TrapRow from './TrapRow.tsx'
 
 function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot; c: Creature; harness: Building | undefined; spot: boolean }) {
   const { defs } = ctx.store
@@ -71,6 +70,65 @@ function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot
           </p>
         ) : null}
       </CreatureCard>
+    </li>
+  )
+}
+
+function TrapSummary({ ctx, snap, planet, trap, index, selected, spot }: { ctx: Ctx; snap: Snapshot; planet: PlanetId; trap: Trap; index: number; selected: boolean; spot: boolean }) {
+  const { defs } = ctx.store
+  const v = trapView(snap.state, defs, planet, trap, index)
+  return (
+    <li className={selected ? 'trap trap-sum is-selected' : 'trap trap-sum'}>
+      <div className="trap-head">
+        <span className="trap-title">
+          <Icon name="trap" size={18} /> Trap <span className="num">{index + 1}</span> <span className="num">({trap.x}, {trap.y})</span>
+        </span>
+        <span className={`chip chip-${v.tone}`}>
+          <Icon name={v.icon} size={14} />
+          {v.word}
+        </span>
+      </div>
+      <dl className="kv trap-sum-kv">
+        <div className="kv-row">
+          <dt>Bait</dt>
+          <dd>
+            {trap.bait === null ? (
+              'None'
+            ) : (
+              <>
+                <Icon name={itemIconName(trap.bait)} size={14} /> {defs.items[trap.bait]?.name ?? trap.bait}
+              </>
+            )}
+          </dd>
+        </div>
+        <div className="kv-row">
+          <dt>Held</dt>
+          <dd>
+            <span className="num">
+              {trap.buffer} / {defs.tuning.trap.bufferCap}
+            </span>
+          </dd>
+        </div>
+        <div className="kv-row">
+          <dt>Next catch</dt>
+          <dd>
+            <span className="num">{nextCatchText(v)}</span>
+          </dd>
+        </div>
+      </dl>
+      <button
+        type="button"
+        className={spot ? 'btn is-spot' : 'btn'}
+        aria-pressed={selected}
+        onClick={() => {
+          showTrapAction(ctx, trap.id)
+          document.querySelector('[aria-label="Inspector"]')?.scrollIntoView({ block: 'nearest' })
+        }}
+      >
+        <span className="btn-main">
+          <Icon name="rig" /> {selected ? 'Shown in Inspector' : 'Show'}
+        </span>
+      </button>
     </li>
   )
 }
@@ -150,10 +208,10 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
         <h2 className="panel-title">Traps</h2>
         <ul className="trap-list">
           {traps.map((t, i) => (
-            <TrapRow key={t.id} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} spot={spot === 'trap-bait' && i === 0} />
+            <TrapSummary key={t.id} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} selected={selectedId === t.id} spot={spot === 'trap-show' && i === 0} />
           ))}
         </ul>
-        {traps.length === 0 && <p className="empty-note">No traps on this planet.</p>}
+        {traps.length === 0 && <p className="empty-note">No traps. Place one from the palette (9).</p>}
       </section>
 
       <section className="panel" aria-label="Creatures">

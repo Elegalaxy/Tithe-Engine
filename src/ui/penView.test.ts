@@ -20,6 +20,8 @@ import {
   topUpItems,
   topUpReason,
   trapView,
+  nextCatchText,
+  baitOptions,
   troughView,
 } from './penView.ts'
 
@@ -225,5 +227,25 @@ describe('penDropRates', () => {
       { item: 'ore', perMinute: 3 },
     ])
     expect(penDropRates(s, DEFS, 'mire')).toEqual([])
+  })
+})
+
+describe('trap Inspector and summary text', () => {
+  it('nextCatchText follows the status', () => {
+    const s = game()
+    const trap = s.planets.ember.buildings[0] as Trap
+    expect(nextCatchText(trapView(s, DEFS, 'ember', trap, 0))).toBe('No bait set')
+    trap.bait = 'coal'
+    expect(nextCatchText(trapView(s, DEFS, 'ember', trap, 0))).toBe('Waiting for bait')
+    trap.armed = true
+    trap.progress = 0
+    expect(nextCatchText(trapView(s, DEFS, 'ember', trap, 0))).toBe(secondsText(DEFS.tuning.trap.catchTicks / 10))
+  })
+
+  it('baitOptions lists the planet bait with the species it catches', () => {
+    const opts = baitOptions(DEFS, 'ember')
+    expect(opts.map((o) => o.item)).toContain('coal')
+    expect(opts.find((o) => o.item === 'coal')?.label).toBe('Coal (catches Cinder mole)')
+    expect(opts.map((o) => o.item)).not.toContain('spores')
   })
 })

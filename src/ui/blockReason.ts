@@ -7,6 +7,7 @@
 import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
 import type { Building, BuildingKind, Defs, GameState, PlanetId } from '../sim/types.ts'
 import { dirName } from './format.ts'
+import { trapView } from './penView.ts'
 
 function itemName(defs: Defs, id: string): string {
   return defs.items[id]?.name.toLowerCase() ?? id
@@ -31,7 +32,15 @@ export function reasonText(reason: string, defs: Defs): string {
     const names = only[2].split(', ').map((p) => planetName(defs, p))
     return `${defs.buildings[only[1] as BuildingKind]?.name ?? capitalize(only[1])} only on ${names.join(' or ')}`
   }
+  const noStock = /^no (.+) in stock$/.exec(reason)
+  if (noStock !== null) return `No ${itemName(defs, noStock[1])} in stock`
   switch (reason) {
+    case 'no bait set':
+      return 'Pick a bait first'
+    case 'bait full':
+      return 'Bait store is full'
+    case 'not a trap':
+      return 'That is not a trap'
     case 'occupied':
       return 'Tile is occupied'
     case 'out of bounds':
@@ -81,6 +90,10 @@ export function paletteReason(state: GameState, defs: Defs, planet: PlanetId, ki
 
 /** The Inspector "Why" row for a building, or null when there is nothing to explain. */
 export function buildingWhy(state: GameState, defs: Defs, planet: PlanetId, b: Building): string | null {
+  if (b.kind === 'trap') {
+    const v = trapView(state, defs, planet, b, 0)
+    return v.status === 'armed' ? null : v.note
+  }
   switch (b.status) {
     case 'noRecipe':
       return 'No recipe selected.'

@@ -1,0 +1,69 @@
+// Trap actions (TB5): bait select and Load bait through the real store, with the sim's rejections toasted
+// and undo of a bait change.
+import { describe, expect, it } from 'vitest'
+import { DEFS } from '../content/index.ts'
+import { createGame } from '../sim/game.ts'
+import type { Trap } from '../sim/types.ts'
+import { loadBaitAction, setBaitAction, showTrapAction } from './actions.ts'
+import type { Ctx } from './actions.ts'
+import { createStore } from './store.ts'
+import { createUiStore } from './uiState.ts'
+
+function make(): { ctx: Ctx; trap: () => Trap; at: { x: number; y: number } } {
+  const store = createStore(DEFS, createGame(DEFS, 'act'), { now: () => 0, setTimer: () => undefined })
+  const ui = createUiStore({ setTimer: () => 0 })
+  const first = store.getState().planets.ember.buildings.find((b) => b.kind === 'trap') as Trap
+  const at = { x: first.x, y: first.y }
+  const trap = (): Trap => store.getState().planets.ember.buildings.find((b) => b.kind === 'trap' && b.x === at.x && b.y === at.y) as Trap
+  return { ctx: { store, ui }, trap, at }
+}
+
+describe('trap actions', () => {
+  it('rejects Load bait with no bait, then sets bait and loads to the cap', () => {
+    const { ctx, trap, at } = make()
+    expect(loadBaitAction(ctx, at)).toBe(false)
+    expect(ctx.ui.get().toast?.text).toBe('Pick a bait first')
+    expect(setBaitAction(ctx, at, 'coal')).toBe(true)
+    expect(trap().bait).toBe('coal')
+    const stock = ctx.store.getState().planets.ember.stock.coal ?? 0
+    expect(stock).toBeGreaterThan(0)
+    expect(loadBaitAction(ctx, at)).toBe(true)
+    const cap = DEFS.tuning.trap.bufferCap
+    expect(trap().buffer).toBe(Math.min(cap, stock))
+    expect(ctx.store.getState().planets.ember.stock.coal).toBe(stock - trap().buffer)
+    expect(ctx.ui.get().toast?.text).toBe(`Bait loaded: +${trap().buffer}`)
+  })
+
+  it('rejects when the store is full and when stock is empty', () => {
+    const { ctx, trap, at } = make()
+    setBaitAction(ctx, at, 'coal')
+    ctx.store.getState().planets.ember.stock.coal = 100
+    expect(loadBaitAction(ctx, at)).toBe(true)
+    expect(trap().buffer).toBe(DEFS.tuning.trap.bufferCap)
+    expect(loadBaitAction(ctx, at)).toBe(false)
+    expect(ctx.ui.get().toast?.text).toBe('Bait store is full')
+    const second = make()
+    setBaitAction(second.ctx, second.at, 'coal')
+    second.ctx.store.getState().planets.ember.stock.coal = 0
+    expect(loadBaitAction(second.ctx, second.at)).toBe(false)
+    expect(second.ctx.ui.get().toast?.text).toBe('No coal in stock')
+  })
+
+  it('rejects bait the planet does not catch with, and undo of a bait change restores the old bait', () => {
+    const { ctx, trap, at } = make()
+    expect(setBaitAction(ctx, at, 'spores')).toBe(false)
+    expect(setBaitAction(ctx, at, 'coal')).toBe(true)
+    expect(setBaitAction(ctx, at, 'ore')).toBe(true)
+    expect(ctx.store.undo().ok).toBe(true)
+    expect(trap().bait).toBe('coal')
+    expect(setBaitAction(ctx, at, null)).toBe(true)
+    expect(trap().bait).toBeNull()
+  })
+
+  it('showTrapAction selects the building and drops the tool', () => {
+    const { ctx, trap } = make()
+    ctx.ui.set({ tool: 'belt' })
+    showTrapAction(ctx, trap().id)
+    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, tool: null })
+  })
+})
