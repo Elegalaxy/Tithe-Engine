@@ -3,7 +3,7 @@
 // "front" is its dir. Every footprint is 1 x 1. canPlace returns the first reason a place
 // command is invalid, or null. Deposit tiles accept only harnesses.
 
-import type { Command, Defs, Dir, GameState, ItemId, PlanetId, PlanetState } from './types.ts'
+import type { BuildingKind, Command, Defs, Dir, GameState, ItemId, PlanetId, PlanetState } from './types.ts'
 
 const DX = [0, 1, 0, -1] as const
 const DY = [-1, 0, 1, 0] as const
@@ -65,6 +65,23 @@ export function missingItem(
   return null
 }
 
+/** Number of trap buildings on the planet. */
+export function trapCount(planet: PlanetState): number {
+  return planet.buildings.filter((b) => b.kind === 'trap').length
+}
+
+/** What placing `kind` costs now: traps are free while the planet has fewer trap buildings than `freeTraps`. */
+export function placeCost(state: GameState, defs: Defs, planet: PlanetId, kind: BuildingKind): Record<ItemId, number> {
+  if (kind === 'trap' && trapCount(state.planets[planet]) < defs.planets[planet].freeTraps) return {}
+  return defs.buildings[kind].cost[planet]
+}
+
+/** What removing a building of `kind` refunds (its cost; a trap only while above `freeTraps`). Call before removal. */
+export function removeRefund(state: GameState, defs: Defs, planet: PlanetId, kind: BuildingKind): Record<ItemId, number> {
+  if (kind === 'trap' && trapCount(state.planets[planet]) <= defs.planets[planet].freeTraps) return {}
+  return defs.buildings[kind].cost[planet]
+}
+
 /** Why `cmd` cannot be placed right now, or null if it can. */
 export function canPlace(state: GameState, defs: Defs, cmd: PlaceCommand): string | null {
   if (!isPlanetId(cmd.planet)) return 'invalid command'
@@ -79,7 +96,7 @@ export function canPlace(state: GameState, defs: Defs, cmd: PlaceCommand): strin
     return `${def.kind} only on ${def.planets.join(', ')}`
   }
   if (cmd.kind !== 'harness' && depositAt(planet, cmd.x, cmd.y) !== null) return 'deposit accepts only harness'
-  const missing = missingItem(planet.stock, def.cost[cmd.planet], defs.itemOrder)
+  const missing = missingItem(planet.stock, placeCost(state, defs, cmd.planet, cmd.kind), defs.itemOrder)
   if (missing !== null) return `cannot afford: missing ${missing.amount} ${missing.item}`
   return null
 }

@@ -20,7 +20,7 @@ import { stepEggs } from './breeding.ts'
 import { stepFlow } from './offline.ts'
 import { stepShield } from './shield.ts'
 import { stepShip } from './ship.ts'
-import { stepTraps } from './traps.ts'
+import { stepTrapBuildings, stepTraps } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
 
@@ -64,6 +64,7 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
   for (const c of state.creatures) if (c.planet === planet.id) drainFeed(c, defs)
   stepTrough(state, defs, planet)
   stepTraps(state, defs, planet)
+  stepTrapBuildings(state, defs, planet)
   stepEggs(state, defs, planet)
   stepPenDrops(state, defs, planet)
   stepRelief(state, defs, planet)
@@ -85,6 +86,9 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
         break
       case 'harness':
         stepHarness(state, defs, planet, b, moved)
+        break
+      case 'trap':
+        // Stepped in stepTrapBuildings; bait pushed in by belts this tick is used next tick.
         break
       case 'intake':
       case 'altar':

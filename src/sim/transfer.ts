@@ -7,10 +7,12 @@
 //   intake, altar: see depot.ts (never from the front).
 //   splitter, merger, filter: see logistics.ts (acceptRouting).
 //   harness: see harness.ts (acceptHarness). Dispenser refuses everything.
+//   trap: see traps.ts (acceptTrap), any side.
 
 import { acceptAltar, acceptIntake } from './depot.ts'
 import { acceptHarness } from './harness.ts'
 import { acceptRouting } from './logistics.ts'
+import { acceptTrap } from './traps.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
 
 export function opposite(dir: Dir): Dir {
@@ -42,6 +44,8 @@ export function tryInsert(
       return acceptRouting(state, planet, building, item, fromDir)
     case 'harness':
       return acceptHarness(state, defs, building, item, fromDir)
+    case 'trap':
+      return acceptTrap(defs, building, item)
     default:
       return false
   }

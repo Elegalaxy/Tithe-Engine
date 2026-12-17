@@ -14,6 +14,11 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   intake: { kind: 'intake', name: 'Intake', cost: FREE },
   dispenser: { kind: 'dispenser', name: 'Dispenser', cost: FREE },
   altar: { kind: 'altar', name: 'Altar', cost: FREE, planets: ['ember'] },
+  trap: {
+    kind: 'trap',
+    name: 'Trap',
+    cost: { ember: { ...TUNING.trap.extraTrapCost }, mire: { ...TUNING.trap.extraTrapCost } },
+  },
   harness: {
     kind: 'harness',
     name: 'Harness',

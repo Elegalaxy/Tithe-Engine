@@ -144,3 +144,20 @@ describe('history limits', () => {
     expect(stateHash(store.getState())).toBe(stateHash(runTicks(createGame(DEFS, 'undo-test'), DEFS, 5)))
   })
 })
+
+describe('undo with a trap building (TB1)', () => {
+  it('undoing a remove re-places the trap with its bait; undoing a bait change restores it', () => {
+    const store = make()
+    const at = { planet: 'ember' as const, x: 4, y: 4 }
+    expect(store.dispatch({ type: 'place', ...at, kind: 'trap', dir: 0 }).ok).toBe(true)
+    expect(store.dispatch({ type: 'configure', ...at, bait: 'coal' }).ok).toBe(true)
+    expect(store.dispatch({ type: 'configure', ...at, bait: 'ore' }).ok).toBe(true)
+    expect(store.undo().ok).toBe(true)
+    const trap = () => store.getState().planets.ember.buildings.find((b) => b.kind === 'trap')
+    expect(trap()?.kind === 'trap' && trap()?.bait).toBe('coal')
+    expect(store.dispatch({ type: 'remove', ...at }).ok).toBe(true)
+    expect(trap()).toBeUndefined()
+    expect(store.undo().ok).toBe(true)
+    expect(trap()?.kind === 'trap' && trap()?.bait).toBe('coal')
+  })
+})

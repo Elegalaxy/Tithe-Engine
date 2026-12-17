@@ -27,7 +27,7 @@ import {
 } from './save.ts'
 
 const FREE = { ember: {}, mire: {} }
-const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
+const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap']
 const HOUR = 36000
 
 const DEFS: Defs = {
@@ -74,7 +74,7 @@ const DEFS: Defs = {
       manifestMax: 40, defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 } },
     },
     breeding: { essenceCost: 8, incubationTicks: 900, mutationPct: 20, mutationStep: 1 },
-    trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 } },
+    trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 }, bufferCap: 6 },
     shield: {
       enabled: true, startPoints: 100, drainUnitsPerTick: [2, 3, 4], sealShieldPoints: 2, warnAtPoints: [50, 25],
       cutBelowPoints: 25, cutIntervalTicks: 3000, cutPercent: 10, lockdownWorkPct: 50, lockdownEndsAtPoints: 10,
@@ -472,6 +472,39 @@ describe('storage wrapper', () => {
       expect(st.load().status).toBe('error')
       expect(st.save(createGame(DEFS, 'q')).ok).toBe(false)
       expect(st.clear().ok).toBe(false)
+    }
+  })
+})
+
+describe('trap building in a save (TB1)', () => {
+  function withTrapBuilding(): GameState {
+    let s = createGame(DEFS, 'trap-building')
+    s = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind: 'trap', x: 4, y: 0, dir: 0 }).state
+    s = applyCommand(s, DEFS, { type: 'configure', planet: 'ember', x: 4, y: 0, bait: 'coal' }).state
+    s = applyCommand(s, DEFS, { type: 'loadBait', planet: 'ember', x: 4, y: 0 }).state
+    return runTicks(s, DEFS, 5)
+  }
+
+  it('round-trips with the same hash', () => {
+    const s = withTrapBuilding()
+    const b = s.planets.ember.buildings[0]
+    expect(b.kind === 'trap' && b.armed).toBe(true)
+    const r = parseSave(serialize(s))
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(stateHash(r.state)).toBe(stateHash(s))
+  })
+
+  it('rejects armed without bait, a bad buffer and a missing field', () => {
+    const base = withTrapBuilding()
+    const edits: [string, (s: Record<string, any>) => void][] = [
+      ['armed without bait', (s) => (s.planets.ember.buildings[0].bait = null)],
+      ['negative buffer', (s) => (s.planets.ember.buildings[0].buffer = -1)],
+      ['buffer too big', (s) => (s.planets.ember.buildings[0].buffer = 1000)],
+      ['missing armed', (s) => delete s.planets.ember.buildings[0].armed],
+    ]
+    for (const [name, edit] of edits) {
+      const r = parseSave(tampered(base, edit))
+      expect(r.ok, name).toBe(false)
     }
   })
 })

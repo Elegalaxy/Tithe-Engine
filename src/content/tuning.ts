@@ -53,6 +53,8 @@ export const TUNING: Tuning = {
     catchTicks: MINUTE,
     baitCost: 3,
     extraTrapCost: { ingot: 5 },
+    // TB1 [PROVISIONAL]: a trap building holds up to 6 bait items (two arms' worth).
+    bufferCap: 6,
   },
   // GAME_DESIGN 7: 8 essence, 90 s incubation, 35% chance of +-1 per trait (D12).
   breeding: {

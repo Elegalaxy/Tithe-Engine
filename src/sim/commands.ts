@@ -2,7 +2,7 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
+// Handled now: loadBait (trap buildings), place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
@@ -12,7 +12,7 @@ import { essenceOf } from './creatures.ts'
 import { freeSlots } from './pen.ts'
 import { isManifestItem } from './ship.ts'
 import { baitItems } from './traps.ts'
-import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, tileIndex } from './grid.ts'
+import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, placeCost, removeRefund, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
 import type {
   Building,
@@ -22,6 +22,7 @@ import type {
   Dir,
   GameState,
   ItemId,
+  PlanetId,
   PlanetState,
 } from './types.ts'
 
@@ -44,7 +45,7 @@ function addStock(planet: PlanetState, item: ItemId, qty: number): void {
 }
 
 /** Every item a building holds, returned to stock when it is removed or reconfigured. */
-function heldItems(b: Building): ItemId[] {
+function heldItems(b: Building, defs: Defs): ItemId[] {
   switch (b.kind) {
     case 'belt':
       return b.slots.flatMap((s) => (s === null ? [] : [s.type]))
@@ -56,6 +57,11 @@ function heldItems(b: Building): ItemId[] {
       const held = b.output.map((i) => i.type)
       for (const [item, qty] of Object.entries(b.input)) for (let i = 0; i < qty; i += 1) held.push(item)
       return held
+    }
+    case 'trap': {
+      if (b.bait === null) return []
+      const n = b.buffer + (b.armed ? defs.tuning.trap.baitCost : 0)
+      return new Array<ItemId>(n).fill(b.bait)
     }
     default:
       return []
@@ -82,6 +88,8 @@ function newBuilding(kind: PlaceCommand['kind'], id: number, x: number, y: numbe
       return { ...base, kind }
     case 'dispenser':
       return { ...base, kind, item: null, cooldown: 0 }
+    case 'trap':
+      return { ...base, kind, bait: null, buffer: 0, progress: 0, armed: false }
     case 'harness':
       return {
         ...base,
@@ -103,7 +111,7 @@ function place(state: GameState, defs: Defs, cmd: PlaceCommand): ApplyOutcome {
   if (why !== null) return reject(state, cmd, why)
   const next = structuredClone(state)
   const planet = next.planets[cmd.planet]
-  for (const [item, qty] of Object.entries(defs.buildings[cmd.kind].cost[cmd.planet])) {
+  for (const [item, qty] of Object.entries(placeCost(state, defs, cmd.planet, cmd.kind))) {
     planet.stock[item] = (planet.stock[item] ?? 0) - qty
   }
   const b = newBuilding(cmd.kind, next.nextId, cmd.x, cmd.y, cmd.dir, defs)
@@ -134,8 +142,8 @@ function remove(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'rem
   const planet = next.planets[cmd.planet]
   const idx = planet.buildings.findIndex((b) => b.id === found.id)
   const b = planet.buildings[idx]
-  for (const [item, qty] of Object.entries(defs.buildings[b.kind].cost[cmd.planet])) addStock(planet, item, qty)
-  for (const item of heldItems(b)) addStock(planet, item, 1)
+  for (const [item, qty] of Object.entries(removeRefund(state, defs, cmd.planet, b.kind))) addStock(planet, item, qty)
+  for (const item of heldItems(b, defs)) addStock(planet, item, 1)
   if (b.kind === 'harness' && b.creatureId !== null) {
     const creature = next.creatures.find((c) => c.id === b.creatureId)
     if (creature !== undefined) creature.rig = null
@@ -156,7 +164,7 @@ function rotate(state: GameState, cmd: Extract<Command, { type: 'rotate' }>): Ap
 }
 
 /** Validate configure fields against the building kind; returns a reason or null. */
-function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: Defs): string | null {
+function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: Defs, planet: PlanetId): string | null {
   const isItem = (v: unknown): boolean => typeof v === 'string' && defs.items[v] !== undefined
   if (cmd.filterItem !== undefined) {
     if (b.kind !== 'filter') return 'wrong kind'
@@ -179,6 +187,12 @@ function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: D
       if (cmd.recipe === null ? runnable.length === 1 : !runnable.includes(cmd.recipe)) return 'species cannot run that recipe'
     }
   }
+  if (cmd.bait !== undefined) {
+    if (b.kind !== 'trap') return 'wrong kind'
+    if (cmd.bait !== null && (typeof cmd.bait !== 'string' || !baitItems(planet, defs).includes(cmd.bait))) {
+      return 'not a bait here'
+    }
+  }
   if (cmd.side2 !== undefined) {
     if (b.kind !== 'harness') return 'wrong kind'
     if (typeof cmd.side2 !== 'boolean') return 'invalid config'
@@ -191,21 +205,28 @@ function configure(state: GameState, defs: Defs, cmd: ConfigCommand): ApplyOutco
   if (typeof found === 'string') return reject(state, cmd, found)
   const current = found.planet.buildings.find((x) => x.id === found.id)
   if (current === undefined) return reject(state, cmd, 'nothing there')
-  const why = configReason(state, current, cmd, defs)
+  const why = configReason(state, current, cmd, defs, cmd.planet)
   if (why !== null) return reject(state, cmd, why)
   const next = structuredClone(state)
   const planet = next.planets[cmd.planet]
   const b = planet.buildings.find((x) => x.id === found.id)
   if (b === undefined) return reject(state, cmd, 'nothing there')
   if (b.kind === 'filter' && cmd.filterItem !== undefined && cmd.filterItem !== b.filterItem) {
-    for (const item of heldItems(b)) addStock(planet, item, 1)
+    for (const item of heldItems(b, defs)) addStock(planet, item, 1)
     b.buf = null
     b.filterItem = cmd.filterItem
   }
   if (b.kind === 'dispenser' && cmd.item !== undefined) b.item = cmd.item
+  if (b.kind === 'trap' && cmd.bait !== undefined && cmd.bait !== b.bait) {
+    for (const item of heldItems(b, defs)) addStock(planet, item, 1)
+    b.buffer = 0
+    b.armed = false
+    b.progress = 0
+    b.bait = cmd.bait
+  }
   if (b.kind === 'harness') {
     if (cmd.recipe !== undefined && cmd.recipe !== b.recipe) {
-      for (const item of heldItems(b)) addStock(planet, item, 1)
+      for (const item of heldItems(b, defs)) addStock(planet, item, 1)
       b.input = {}
       b.output = []
       b.progress = 0
@@ -258,7 +279,7 @@ function rig(state: GameState, defs: Defs, cmd: RigCommand): ApplyOutcome {
 }
 
 /** unrig: free; buffers go to stock and the creature returns to the pen. */
-function unrig(state: GameState, cmd: Extract<Command, { type: 'unrig' }>): ApplyOutcome {
+function unrig(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'unrig' }>): ApplyOutcome {
   const creature = Number.isInteger(cmd.creatureId) ? state.creatures.find((c) => c.id === cmd.creatureId) : undefined
   if (creature === undefined) return reject(state, cmd, 'no such creature')
   if (creature.rig === null) return reject(state, cmd, 'not rigged')
@@ -266,7 +287,7 @@ function unrig(state: GameState, cmd: Extract<Command, { type: 'unrig' }>): Appl
   const planet = next.planets[creature.planet]
   const harness = planet.buildings.find((b) => b.id === creature.rig)
   if (harness !== undefined && harness.kind === 'harness') {
-    for (const item of heldItems(harness)) addStock(planet, item, 1)
+    for (const item of heldItems(harness, defs)) addStock(planet, item, 1)
     harness.input = {}
     harness.output = []
     harness.progress = 0
@@ -332,6 +353,29 @@ function retire(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'ret
     species: creature.species,
     essence,
   })
+  return { state: next, result: { ok: true } }
+}
+
+/** loadBait: move bait from the planet's stock into a trap building's buffer (up to `bufferCap`, or `qty`). */
+function loadBait(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'loadBait' }>): ApplyOutcome {
+  if (cmd.qty !== undefined && (!Number.isInteger(cmd.qty) || cmd.qty < 1)) return reject(state, cmd, 'invalid command')
+  const found = locate(state, cmd)
+  if (typeof found === 'string') return reject(state, cmd, found)
+  const current = found.planet.buildings.find((x) => x.id === found.id)
+  if (current === undefined || current.kind !== 'trap') return reject(state, cmd, 'not a trap')
+  const bait = current.bait
+  if (bait === null) return reject(state, cmd, 'no bait set')
+  const room = defs.tuning.trap.bufferCap - current.buffer
+  if (room <= 0) return reject(state, cmd, 'bait full')
+  const have = found.planet.stock[bait] ?? 0
+  if (have <= 0) return reject(state, cmd, `no ${bait} in stock`)
+  const take = Math.min(cmd.qty ?? room, room, have)
+  const next = structuredClone(state)
+  const planet = next.planets[cmd.planet]
+  const b = planet.buildings.find((x) => x.id === found.id)
+  if (b === undefined || b.kind !== 'trap') return reject(state, cmd, 'not a trap')
+  planet.stock[bait] = have - take
+  b.buffer += take
   return { state: next, result: { ok: true } }
 }
 
@@ -486,13 +530,15 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
     case 'rig':
       return rig(state, defs, cmd)
     case 'unrig':
-      return unrig(state, cmd)
+      return unrig(state, defs, cmd)
     case 'topUp':
       return topUp(state, defs, cmd)
     case 'buySlots':
       return buySlots(state, defs, cmd)
     case 'retire':
       return retire(state, defs, cmd)
+    case 'loadBait':
+      return loadBait(state, defs, cmd)
     case 'setTrapBait':
       return setTrapBait(state, defs, cmd)
     case 'buyTrap':

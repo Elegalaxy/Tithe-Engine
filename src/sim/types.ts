@@ -117,6 +117,8 @@ export type Tuning = {
     catchTicks: number
     baitCost: number
     extraTrapCost: Record<ItemId, number>
+    /** Bait items a trap building holds at most (TB1). */
+    bufferCap: number
   }
   /** GAME_DESIGN 7 (breeding) and 15 D12. */
   breeding: {
@@ -238,6 +240,7 @@ export type Building =
       rr: 0 | 1
       side2: boolean
     })
+  | (BuildingBase & { kind: 'trap'; bait: ItemId | null; buffer: number; progress: number; armed: boolean })
 
 export type BuildingKind = Building['kind']
 
@@ -255,6 +258,9 @@ export type Creature = {
   dropProgress: number
   dropIndex: number
 }
+
+/** A trap building (TB1); the old pen-panel slot below is removed in TB2. */
+export type TrapBuilding = Extract<Building, { kind: 'trap' }>
 
 export type Trap = { bait: ItemId | null; progress: number; armed: boolean }
 
@@ -344,6 +350,7 @@ export type Command =
       recipe?: RecipeId | null
       filterItem?: ItemId | null
       item?: ItemId | null
+      bait?: ItemId | null
       side2?: boolean
     }
   | { type: 'rig'; creatureId: number; x: number; y: number }
@@ -353,6 +360,7 @@ export type Command =
   | { type: 'breed'; a: number; b: number }
   | { type: 'setTrapBait'; planet: PlanetId; trap: number; bait: ItemId | null }
   | { type: 'buyTrap'; planet: PlanetId }
+  | { type: 'loadBait'; planet: PlanetId; x: number; y: number; qty?: number }
   | { type: 'buySlots'; planet: PlanetId }
   | { type: 'repairShip' }
   | { type: 'setManifest'; from: PlanetId; item: ItemId; qty: number }

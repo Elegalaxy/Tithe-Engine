@@ -34,7 +34,7 @@ const MAX_TRAIT = 10
 const MAX_NUM = Number.MAX_SAFE_INTEGER
 
 const PLANETS = ['ember', 'mire'] as const
-const KINDS = ['belt', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness']
+const KINDS = ['belt', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness', 'trap']
 const STATUSES = ['ok', 'idle', 'blocked', 'dormant', 'noRecipe', 'empty']
 const SHIP_AT = ['ember', 'mire', 'toMire', 'toEmber']
 const HOSTILE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -178,6 +178,7 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
     intake: [],
     altar: [],
     dispenser: ['item', 'cooldown'],
+    trap: ['bait', 'buffer', 'progress', 'armed'],
     harness: ['tier', 'creatureId', 'recipe', 'input', 'output', 'progress', 'rr', 'side2'],
   }
   const o = exact(v, path, [...base, ...extra[kind]])
@@ -220,6 +221,12 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
       int(o.progress, `${path}.progress`)
       int(o.rr, `${path}.rr`, 0, 1)
       bool(o.side2, `${path}.side2`)
+      break
+    case 'trap':
+      maybeId(o.bait, `${path}.bait`)
+      int(o.buffer, `${path}.buffer`, 0, MAX_ITEMS_PER_BUILDING)
+      int(o.progress, `${path}.progress`)
+      if (bool(o.armed, `${path}.armed`) && o.bait === null) bad(`${path}.armed`, 'is armed without bait')
       break
     default:
       break
