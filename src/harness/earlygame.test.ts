@@ -15,11 +15,12 @@ function send(state: GameState, cmd: Command): GameState {
 /** Fresh game: bait one trap with coal, catch a mole, rig it on an ore vein with a coal dispenser. */
 function rigFirstMoleOnOre(): GameState {
   let s = createGame(DEFS, 'softlock')
-  s = send(s, { type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'coal' })
+  s = send(s, { type: 'configure', planet: 'ember', x: 2, y: 0, bait: 'coal' })
+  s = send(s, { type: 'loadBait', planet: 'ember', x: 2, y: 0, qty: 3 })
   for (let i = 0; i < 200 && s.creatures.length === 0; i += 1) s = runTicks(s, DEFS, 60)
   expect(s.creatures.length).toBe(1)
   // Stop the auto-repeat so only the rigged mole matters.
-  s = send(s, { type: 'setTrapBait', planet: 'ember', trap: 0, bait: null })
+  s = send(s, { type: 'configure', planet: 'ember', x: 2, y: 0, bait: null })
   s = send(s, { type: 'place', planet: 'ember', kind: 'harness', x: 1, y: 5, dir: 1 })
   s = send(s, { type: 'place', planet: 'ember', kind: 'dispenser', x: 0, y: 5, dir: 1 })
   s = send(s, { type: 'configure', planet: 'ember', x: 0, y: 5, item: 'coal' })
@@ -96,10 +97,15 @@ describe('beetle bait', () => {
     s = send(s, { type: 'rig', creatureId: beetle.id, x: 6, y: 1 })
     s = structuredClone(s)
     s.planets.ember.stock.ore = 0
-    s = send(s, { type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'ore' })
-    s = runTicks(s, DEFS, 1200 * 25)
+    s = send(s, { type: 'configure', planet: 'ember', x: 2, y: 0, bait: 'ore' })
+    // The player (or bot) reloads the unarmed trap whenever the stock can pay the bait cost.
+    for (let i = 0; i < 25 * 6; i += 1) {
+      s = runTicks(s, DEFS, 200)
+      const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap' && b.x === 2 && b.y === 0)
+      if (trap?.kind !== 'trap' || trap.armed || trap.buffer >= 3 || (s.planets.ember.stock.ore ?? 0) < 3 - trap.buffer) continue
+      s = send(s, { type: 'loadBait', planet: 'ember', x: 2, y: 0, qty: 3 - trap.buffer })
+    }
     const beetles = s.creatures.filter((c) => c.species === 'beetle').length
-    console.log('beetles', beetles, 'ore', s.planets.ember.stock.ore, 'ingot', s.planets.ember.stock.ingot, 'armed', s.planets.ember.traps[0])
     expect(beetles).toBeGreaterThan(1)
     expect(mole.id).toBeGreaterThan(0)
   })

@@ -1,21 +1,19 @@
-// Bait traps (GAME_DESIGN 6, 15 D4; plan Step 10). Traps live in the pen panel, not on the grid.
-// A trap with bait set and `baitCost` of that item in the planet's stock consumes it and arms.
-// An armed trap counts up to `catchTicks`; when due and a pen slot is free it rolls a wild creature
-// of the species whose `bait` is the trap's bait on this planet (the 'catch' stream), pens it with
-// a full meter, and disarms; the next tick it re-arms if bait is still in stock (D4 auto-repeat).
-// With no free slot the trap holds the finished catch (progress stays at catchTicks) until one frees.
-// Bait reserve: a dispenser does not take a non-diet bait item (ore) out of stock while a trap is waiting for it
-// and stock is at or below `baitCost`, so a hungry smelter cannot keep stock under the cost forever.
-// Diet items (coal) are never held back: feeding creatures comes first, and holding could stop a mole for good.
-// Status is derived (`trapStatus`), not stored, so the Trap shape and stateHash stay unchanged.
-// Trap BUILDINGS (TB1, plan 2026-12-18-trap-building) sit beside the slot traps: bait arrives by belt or the
-// loadBait command into `buffer` (acceptTrap, all four sides, only the chosen bait, up to `bufferCap`);
-// `stepTrapBuildings` runs right after the slot loop with the same arm/catch/re-arm rules, drawing bait from the
-// building's own buffer instead of planet stock. No game holds one yet; TB2 removes the slot traps.
+// Bait traps (GAME_DESIGN 6, 15 D4; trap-building plan 2026-12-18). A trap is a grid building holding `bait`.
+// Bait arrives by belt or the loadBait command into `buffer` (acceptTrap: all four sides, only the chosen bait,
+// up to `bufferCap`). With `baitCost` in the buffer an unarmed trap consumes it and arms; an armed trap counts up
+// to `catchTicks`; when due and a pen slot is free it rolls a wild creature of the species whose `bait` is the
+// trap's bait on this planet (the 'catch' stream), pens it with a full meter, and disarms; the next tick it
+// re-arms if the buffer still holds the cost (auto-repeat). With no free slot the trap holds the finished catch
+// (progress stays at catchTicks) until one frees.
+// Bait reserve: a dispenser does not take a non-diet bait item (ore) out of stock while a trap set to it waits
+// empty and stock is at or below `baitCost`, so a hungry smelter cannot keep stock under the cost forever.
+// A dispenser facing a trap is never held back; diet items (coal) never are either.
+// Status is derived (`trapStatus`) and also written to `b.status` each tick.
 
 import { rollWild } from './creatures.ts'
+import { neighbor } from './grid.ts'
 import { freeSlots } from './pen.ts'
-import type { Defs, GameState, Item, ItemId, PlanetId, PlanetState, SpeciesId, Trap, TrapBuilding } from './types.ts'
+import type { Defs, Dir, GameState, Item, ItemId, PlanetId, PlanetState, SpeciesId, Trap } from './types.ts'
 
 export type TrapStatus = 'idle' | 'waitingBait' | 'armed' | 'penFull'
 
@@ -32,14 +30,6 @@ export function baitItems(planet: PlanetId, defs: Defs): ItemId[] {
     if (sp.planet === planet && !out.includes(sp.bait)) out.push(sp.bait)
   }
   return out
-}
-
-/** Derived trap status for the UI. */
-export function trapStatus(state: GameState, defs: Defs, planet: PlanetId, trap: Trap): TrapStatus {
-  if (trap.bait === null) return 'idle'
-  if (!trap.armed) return 'waitingBait'
-  if (trap.progress >= defs.tuning.trap.catchTicks && freeSlots(state, planet) === 0) return 'penFull'
-  return 'armed'
 }
 
 /** Roll a wild creature of `species` from the 'catch' stream, pen it and emit the events. */
@@ -66,37 +56,15 @@ function spawnCatch(state: GameState, defs: Defs, planetId: PlanetId, species: S
   }
 }
 
-/** Advance every trap of the planet by one tick. Mutates `state`. */
-export function stepTraps(state: GameState, defs: Defs, planet: PlanetState): void {
-  const cfg = defs.tuning.trap
-  for (const trap of planet.traps) {
-    if (trap.bait === null) continue
-    if (!trap.armed) {
-      if ((planet.stock[trap.bait] ?? 0) < cfg.baitCost) continue
-      planet.stock[trap.bait] = (planet.stock[trap.bait] ?? 0) - cfg.baitCost
-      trap.armed = true
-      trap.progress = 0
-    }
-    if (trap.progress < cfg.catchTicks) trap.progress += 1
-    if (trap.progress < cfg.catchTicks) continue
-    if (freeSlots(state, planet.id) === 0) continue
-    const species = baitSpecies(planet.id, trap.bait, defs)
-    trap.armed = false
-    trap.progress = 0
-    if (species === null) continue
-    spawnCatch(state, defs, planet.id, species)
-  }
-}
-
-/** Derived status of a trap building (same meaning as `trapStatus`). */
-export function trapBuildingStatus(state: GameState, defs: Defs, planet: PlanetId, b: TrapBuilding): TrapStatus {
+/** Derived trap status for the UI: idle (no bait), waitingBait (not armed), armed, penFull (catch due, no slot). */
+export function trapStatus(state: GameState, defs: Defs, planet: PlanetId, b: Trap): TrapStatus {
   if (b.bait === null) return 'idle'
   if (!b.armed) return 'waitingBait'
   if (b.progress >= defs.tuning.trap.catchTicks && freeSlots(state, planet) === 0) return 'penFull'
   return 'armed'
 }
 
-const STATUS_OF: Record<TrapStatus, TrapBuilding['status']> = {
+const STATUS_OF: Record<TrapStatus, Trap['status']> = {
   idle: 'idle',
   waitingBait: 'empty',
   armed: 'ok',
@@ -104,7 +72,7 @@ const STATUS_OF: Record<TrapStatus, TrapBuilding['status']> = {
 }
 
 /** Bait hand-over into a trap building: any side, only the chosen bait, only below `bufferCap`. */
-export function acceptTrap(defs: Defs, b: TrapBuilding, item: Item): boolean {
+export function acceptTrap(defs: Defs, b: Trap, item: Item): boolean {
   if (b.bait === null || item.type !== b.bait) return false
   if (b.buffer >= defs.tuning.trap.bufferCap) return false
   b.buffer += 1
@@ -112,10 +80,10 @@ export function acceptTrap(defs: Defs, b: TrapBuilding, item: Item): boolean {
 }
 
 /** Advance every trap building of the planet by one tick (ascending id). Mutates `state`. */
-export function stepTrapBuildings(state: GameState, defs: Defs, planet: PlanetState): void {
+export function stepTraps(state: GameState, defs: Defs, planet: PlanetState): void {
   const cfg = defs.tuning.trap
   const traps = planet.buildings
-    .filter((b): b is TrapBuilding => b.kind === 'trap')
+    .filter((b): b is Trap => b.kind === 'trap')
     .sort((a, b) => a.id - b.id)
   for (const b of traps) {
     if (b.bait !== null) {
@@ -134,13 +102,22 @@ export function stepTrapBuildings(state: GameState, defs: Defs, planet: PlanetSt
         }
       }
     }
-    b.status = STATUS_OF[trapBuildingStatus(state, defs, planet.id, b)]
+    b.status = STATUS_OF[trapStatus(state, defs, planet.id, b)]
   }
 }
 
-/** True when a dispenser must leave `item` in stock for a waiting trap (see the header). */
-export function baitReserved(planet: PlanetState, defs: Defs, item: ItemId): boolean {
-  if (!planet.traps.some((t) => t.bait === item && !t.armed)) return false
+/** True when the dispenser `d` must leave `item` in stock for a waiting trap (see the header). */
+export function baitReserved(planet: PlanetState, defs: Defs, item: ItemId, d: { x: number; y: number; dir: Dir }): boolean {
+  const n = neighbor(d.x, d.y, d.dir)
+  const frontId = planet.tiles[n.y * planet.size.width + n.x]
+  if (n.x >= 0 && n.y >= 0 && n.x < planet.size.width && n.y < planet.size.height && frontId !== null) {
+    const front = planet.buildings.find((o) => o.id === frontId)
+    if (front !== undefined && front.kind === 'trap') return false
+  }
+  const waiting = planet.buildings.some(
+    (b) => b.kind === 'trap' && b.bait === item && !b.armed && b.buffer < defs.tuning.trap.baitCost,
+  )
+  if (!waiting) return false
   if (Object.values(defs.species).some((sp) => sp.diet === item)) return false
   return (planet.stock[item] ?? 0) <= defs.tuning.trap.baitCost
 }

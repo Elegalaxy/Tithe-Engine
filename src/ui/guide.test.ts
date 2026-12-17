@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
-import type { GameState } from '../sim/types.ts'
+import type { GameState, Trap } from '../sim/types.ts'
 import { guideGhosts, spotlightTarget } from './guide.ts'
 import type { SpotTarget } from './guide.ts'
 import { createUiStore } from './uiState.ts'
@@ -18,7 +18,7 @@ const spot = (s: GameState, sideTab: SideTab, tool: Tool = null, off = false): S
 function at(step: 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'): GameState {
   const s = game()
   const i = ['bait', 'catch', 'harness', 'rig', 'intake', 'line'].indexOf(step)
-  if (i >= 1) s.planets.ember.traps[0].bait = 'coal'
+  if (i >= 1) (s.planets.ember.buildings[0] as Trap).bait = 'coal'
   if (i >= 2) s.milestones.firstCatch = 1
   if (i >= 2) s.creatures.push(creature(null))
   if (i >= 3) s.planets.ember.buildings.push(harnessB(5, 1, 2, null))

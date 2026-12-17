@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { createGame } from '../sim/game.ts'
-import type { Building, Command, Creature, GameState } from '../sim/types.ts'
+import type { Building, Command, Creature, GameState, Trap } from '../sim/types.ts'
 import { reasonText } from './blockReason.ts'
 import {
   penDropRates,
   breedReason,
-  buyTrapReason,
   eggView,
   hungerView,
   pipRow,
@@ -113,13 +112,14 @@ describe('trapView', () => {
   const catchTicks = DEFS.tuning.trap.catchTicks
   it('walks idle, waiting for bait, armed and pen full', () => {
     const s = game()
-    const trap = s.planets.ember.traps[0]
+    const trap = s.planets.ember.buildings[0] as Trap
     expect(trapView(s, DEFS, 'ember', trap, 0)).toMatchObject({ status: 'idle', word: 'No bait', secondsLeft: null })
     trap.bait = 'coal'
     s.planets.ember.stock.coal = 1
+    trap.buffer = 1
     const waiting = trapView(s, DEFS, 'ember', trap, 0)
     expect(waiting).toMatchObject({ status: 'waitingBait', word: 'Needs bait', catches: 'Cinder mole' })
-    expect(waiting.note).toBe(`Needs ${DEFS.tuning.trap.baitCost - (s.planets.ember.stock.coal ?? 0)} more coal in stock.`)
+    expect(waiting.note).toBe(`Needs ${DEFS.tuning.trap.baitCost - trap.buffer} more coal loaded.`)
     trap.armed = true
     trap.progress = catchTicks / 2
     const armed = trapView(s, DEFS, 'ember', trap, 0)
@@ -127,14 +127,6 @@ describe('trapView', () => {
     trap.progress = catchTicks
     s.creatures = Array.from({ length: s.planets.ember.slots }, (_, i) => creature(i + 1))
     expect(trapView(s, DEFS, 'ember', trap, 0)).toMatchObject({ status: 'penFull', word: 'Pen full', progress: 1 })
-  })
-
-  it('names the buy-trap shortfall', () => {
-    const s = game()
-    s.planets.ember.stock.ingot = 0
-    expect(buyTrapReason(s, DEFS, 'ember')).toBe(`Needs ${DEFS.tuning.trap.extraTrapCost.ingot} more ingot`)
-    s.planets.ember.stock.ingot = DEFS.tuning.trap.extraTrapCost.ingot
-    expect(buyTrapReason(s, DEFS, 'ember')).toBeNull()
   })
 })
 

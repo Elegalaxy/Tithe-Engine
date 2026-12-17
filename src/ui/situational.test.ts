@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
-import type { GameState } from '../sim/types.ts'
+import type { GameState, PlanetState } from '../sim/types.ts'
 import { situationalHint, tipsHolding } from './situational.ts'
 
 function game(): GameState {
@@ -13,16 +13,27 @@ function rigged(s: GameState, feed: number): void {
   s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed, rig: 5, dropProgress: 0, dropIndex: 0 })
 }
 
+/** Replace the planet's trap buildings with the given ones (empty buffers) on the top row. */
+function setTraps(p: PlanetState, traps: { bait: string | null; progress: number; armed: boolean }[]): void {
+  p.buildings = p.buildings.filter((b) => b.kind !== 'trap')
+  p.tiles = p.tiles.map((t) => (t !== null && p.buildings.some((b) => b.id === t) ? t : null))
+  traps.forEach((t, i) => {
+    const id = 900 + i
+    p.buildings.push({ id, kind: 'trap', x: i, y: 0, dir: 1, status: 'idle', bait: t.bait, buffer: 0, progress: t.progress, armed: t.armed })
+    p.tiles[i] = id
+  })
+}
+
 function penFull(s: GameState): void {
   const p = s.planets.ember
   p.slots = 0
-  p.traps = [{ bait: 'coal', progress: DEFS.tuning.trap.catchTicks, armed: true }]
+  setTraps(p, [{ bait: 'coal', progress: DEFS.tuning.trap.catchTicks, armed: true }])
 }
 
 function trapShort(s: GameState): void {
   const p = s.planets.ember
   p.stock.coal = DEFS.tuning.trap.baitCost - 1
-  p.traps = [{ bait: 'coal', progress: 0, armed: false }]
+  setTraps(p, [{ bait: 'coal', progress: 0, armed: false }])
 }
 
 function noFuel(s: GameState): void {
@@ -70,7 +81,7 @@ describe('situationalHint', () => {
     s.planets.ember.stock.coal = DEFS.tuning.trap.baitCost
     expect(ids(s)).toEqual([])
     s.planets.ember.stock.coal = 0
-    s.planets.ember.traps = [{ bait: null, progress: 0, armed: false }]
+    setTraps(s.planets.ember, [{ bait: null, progress: 0, armed: false }])
     expect(ids(s)).toEqual([])
   })
 
@@ -103,7 +114,7 @@ describe('situationalHint', () => {
     noFuel(s)
     trapShort(s)
     rigged(s, 0)
-    s.planets.ember.traps.push({ bait: 'ore', progress: DEFS.tuning.trap.catchTicks, armed: true })
+    setTraps(s.planets.ember, [{ bait: 'coal', progress: 0, armed: false }, { bait: 'ore', progress: DEFS.tuning.trap.catchTicks, armed: true }])
     s.planets.ember.slots = 0
     expect(ids(s)).toEqual(['dormant', 'penFull', 'trapBait', 'shipFuel'])
   })

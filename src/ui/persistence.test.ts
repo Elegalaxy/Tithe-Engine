@@ -107,7 +107,7 @@ describe('autosave', () => {
   it('debounces after an accepted command', () => {
     const s = setup()
     const stop = s.session.start()
-    const bait = (item: string | null) => s.store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 0, bait: item })
+    const bait = (item: string | null) => s.store.dispatch({ type: 'configure', planet: 'ember', x: 2, y: 0, bait: item })
     expect(bait('coal').ok).toBe(true)
     expect(bait('coal').ok).toBe(true)
     expect(bait(null).ok).toBe(true)

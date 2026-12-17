@@ -17,6 +17,10 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
     ],
     slots: 8,
     freeTraps: 2,
+    trapTiles: [
+      { x: 2, y: 0 },
+      { x: 3, y: 0 },
+    ],
     startStock: { coal: 12, ore: 6 },
     startsUnlocked: true,
   },
@@ -33,6 +37,7 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
     ],
     slots: 6,
     freeTraps: 1,
+    trapTiles: [{ x: 2, y: 0 }],
     startStock: {},
     startsUnlocked: false,
   },

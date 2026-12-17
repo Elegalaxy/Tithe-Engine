@@ -8,7 +8,11 @@
 import { hungerState } from '../sim/creatures.ts'
 import { shipStatus } from '../sim/ship.ts'
 import { trapStatus } from '../sim/traps.ts'
-import type { Defs, GameState, PlanetId } from '../sim/types.ts'
+import type { Defs, GameState, PlanetId, Trap } from '../sim/types.ts'
+
+function trapsOf(state: GameState, planet: PlanetId): Trap[] {
+  return state.planets[planet].buildings.filter((b): b is Trap => b.kind === 'trap')
+}
 
 export type TipId = 'dormant' | 'penFull' | 'trapBait' | 'shipFuel'
 
@@ -36,7 +40,7 @@ export function tipsHolding(state: GameState, defs: Defs): Tip[] {
   }
   const planets = Object.keys(state.planets) as PlanetId[]
   const live = planets.filter((p) => state.planets[p].unlocked)
-  if (live.some((p) => state.planets[p].traps.some((t) => trapStatus(state, defs, p, t) === 'penFull'))) {
+  if (live.some((p) => trapsOf(state, p).some((t) => trapStatus(state, defs, p, t) === 'penFull'))) {
     out.push({
       id: 'penFull',
       text: 'A trap is holding a catch because the pen is full. Retire a weak creature for essence, or buy slots in the Pen tab.',
@@ -44,7 +48,7 @@ export function tipsHolding(state: GameState, defs: Defs): Tip[] {
   }
   const cost = defs.tuning.trap.baitCost
   for (const p of live) {
-    const trap = state.planets[p].traps.find((t) => t.bait !== null && trapStatus(state, defs, p, t) === 'waitingBait' && (state.planets[p].stock[t.bait ?? ''] ?? 0) < cost)
+    const trap = trapsOf(state, p).find((t) => t.bait !== null && trapStatus(state, defs, p, t) === 'waitingBait' && t.buffer < cost && (state.planets[p].stock[t.bait ?? ''] ?? 0) < cost)
     if (trap !== undefined) {
       out.push({
         id: 'trapBait',

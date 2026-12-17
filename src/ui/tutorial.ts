@@ -66,7 +66,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: 'Set bait',
         text: 'Open the Pen tab and set coal as bait in a trap. Creatures come to bait.',
         action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
-        done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0 || Object.values(s.planets).some((p) => p.traps.some((t) => t.bait !== null)),
+        done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0 || Object.values(s.planets).some((p) => p.buildings.some((b) => b.kind === 'trap' && b.bait !== null)),
       },
       {
         id: 'catch',

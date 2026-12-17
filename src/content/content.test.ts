@@ -95,4 +95,19 @@ describe('content', () => {
     ]
     for (const n of numbers) expect(positiveInt(n), String(n)).toBe(true)
   })
+
+  it('trapTiles match freeTraps and sit on open, in-bounds, distinct tiles', () => {
+    for (const def of Object.values(DEFS.planets)) {
+      const tiles = def.trapTiles ?? []
+      expect(tiles.length).toBe(def.freeTraps)
+      expect(new Set(tiles.map((t) => `${t.x},${t.y}`)).size).toBe(tiles.length)
+      for (const t of tiles) {
+        expect(t.x).toBeGreaterThanOrEqual(0)
+        expect(t.x).toBeLessThan(def.width)
+        expect(t.y).toBeGreaterThanOrEqual(0)
+        expect(t.y).toBeLessThan(def.height)
+        expect(def.deposits.some((d) => d.x === t.x && d.y === t.y)).toBe(false)
+      }
+    }
+  })
 })

@@ -99,7 +99,7 @@ describe('undo of other build actions', () => {
     const hist = store.dispatch(place('belt', 5, 5)) // occupied
     expect(hist.ok).toBe(false)
     store.undo()
-    expect(store.getState().planets.ember.buildings).toHaveLength(0)
+    expect(store.getState().planets.ember.buildings.filter((b) => b.kind !== 'trap')).toHaveLength(0)
     expect(store.undo().ok).toBe(false)
   })
 
@@ -122,7 +122,7 @@ describe('undo of other build actions', () => {
     store.dispatch(place('harness', 5, 5))
     const s = structuredClone(store.getState())
     expect(inverseOf(s, { type: 'remove', planet: 'ember', x: 5, y: 5 })).not.toBeNull()
-    const h = s.planets.ember.buildings[0]
+    const h = s.planets.ember.buildings.find((b) => b.kind === 'harness')!
     if (h.kind === 'harness') h.creatureId = 7
     expect(inverseOf(s, { type: 'remove', planet: 'ember', x: 5, y: 5 })).toBeNull()
     expect(isUndoable({ type: 'rig', creatureId: 1, x: 0, y: 0 })).toBe(false)
@@ -145,19 +145,22 @@ describe('history limits', () => {
   })
 })
 
-describe('undo with a trap building (TB1)', () => {
+describe('undo with a trap building', () => {
   it('undoing a remove re-places the trap with its bait; undoing a bait change restores it', () => {
     const store = make()
-    const at = { planet: 'ember' as const, x: 4, y: 4 }
-    expect(store.dispatch({ type: 'place', ...at, kind: 'trap', dir: 0 }).ok).toBe(true)
+    const at = { planet: 'ember' as const, x: 2, y: 0 }
     expect(store.dispatch({ type: 'configure', ...at, bait: 'coal' }).ok).toBe(true)
     expect(store.dispatch({ type: 'configure', ...at, bait: 'ore' }).ok).toBe(true)
     expect(store.undo().ok).toBe(true)
-    const trap = () => store.getState().planets.ember.buildings.find((b) => b.kind === 'trap')
-    expect(trap()?.kind === 'trap' && trap()?.bait).toBe('coal')
+    const trap = () => store.getState().planets.ember.buildings.find((b) => b.kind === 'trap' && b.x === 2 && b.y === 0)
+    const baitOf = () => {
+      const t = trap()
+      return t?.kind === 'trap' ? t.bait : undefined
+    }
+    expect(baitOf()).toBe('coal')
     expect(store.dispatch({ type: 'remove', ...at }).ok).toBe(true)
     expect(trap()).toBeUndefined()
     expect(store.undo().ok).toBe(true)
-    expect(trap()?.kind === 'trap' && trap()?.bait).toBe('coal')
+    expect(baitOf()).toBe('coal')
   })
 })

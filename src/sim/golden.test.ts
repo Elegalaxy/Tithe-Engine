@@ -40,6 +40,10 @@ const DEFS: Defs = {
       deposits: [],
       slots: 8,
       freeTraps: 2,
+      trapTiles: [
+        { x: 2, y: 0 },
+        { x: 3, y: 0 },
+      ],
       startStock: { coal: 30, ore: 30, seal: 4 },
       startsUnlocked: true,
     },
@@ -51,6 +55,7 @@ const DEFS: Defs = {
       deposits: [],
       slots: 6,
       freeTraps: 1,
+      trapTiles: [{ x: 2, y: 0 }],
       startStock: {},
       startsUnlocked: false,
     },
@@ -110,7 +115,7 @@ function run(): GameState {
 }
 
 /** Hash of the run at tick 3000. Update only on purpose (see the file header). */
-const GOLDEN_HASH = 'ce92abee5fb14e7a'
+const GOLDEN_HASH = '58bb2e054b354134'
 
 describe('golden determinism', () => {
   it('fixed script ends in the golden stateHash', () => {

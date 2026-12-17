@@ -1,17 +1,17 @@
 // Pen panel (plan Step 19): slots `used / total` with Buy slots, trough `have / cap`, essence, the
-// trap rows with Buy trap, the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
+// temporary trap rows (TB2), the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
 // the Breed picker and the eggs with countdowns. Rig from here uses the empty harness currently
 // selected on the grid; the harness Inspector offers the same from the other side.
 
-import type { Building, Creature, PlanetId } from '../sim/types.ts'
-import { buySlotsAction, buyTrapAction, retireAction, rigAction, topUpAction, unrigAction } from './actions.ts'
+import type { Building, Creature, PlanetId, Trap } from '../sim/types.ts'
+import { buySlotsAction, retireAction, rigAction, topUpAction, unrigAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { itemIconName } from './art/shapes.ts'
 import ActionButton from './ActionButton.tsx'
 import BreedPicker from './BreedPicker.tsx'
 import CreatureCard from './CreatureCard.tsx'
 import Icon from './Icon.tsx'
-import { buyTrapReason, creaturesOf, eggView, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
+import { creaturesOf, eggView, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, troughView } from './penView.ts'
 import type { SpotTarget } from './guide.ts'
 import RetireButton from './RetireButton.tsx'
 import type { Snapshot } from './store.ts'
@@ -81,10 +81,7 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
   const slots = slotsView(snap.state, defs, planet)
   const trough = troughView(snap.state, defs, planet)
   const drops = penDropRates(snap.state, defs, planet)
-  const trapWhy = buyTrapReason(snap.state, defs, planet)
-  const trapCost = Object.entries(defs.tuning.trap.extraTrapCost)
-    .map(([item, qty]) => `${qty} ${defs.items[item]?.name.toLowerCase() ?? item}`)
-    .join(', ')
+  const traps = p.buildings.filter((b): b is Trap => b.kind === 'trap').sort((a, b) => a.id - b.id)
   const creatures = creaturesOf(snap.state, planet)
   const harness = selectedId === null ? undefined : p.buildings.find((b) => b.id === selectedId)
   const firstUnrigged = creatures.find((c) => c.rig === null)
@@ -152,19 +149,11 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
       <section className="panel" aria-label="Traps">
         <h2 className="panel-title">Traps</h2>
         <ul className="trap-list">
-          {p.traps.map((t, i) => (
-            <TrapRow key={i} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} spot={spot === 'trap-bait' && i === 0} />
+          {traps.map((t, i) => (
+            <TrapRow key={t.id} ctx={ctx} snap={snap} planet={planet} trap={t} index={i} spot={spot === 'trap-bait' && i === 0} />
           ))}
         </ul>
-        {p.traps.length === 0 && <p className="empty-note">No traps yet. Buy one to start catching creatures.</p>}
-        <ActionButton ctx={ctx} icon="trap" label="Buy trap" sub={trapCost} reason={trapWhy} onAct={() => buyTrapAction(ctx)} />
-        <p className="pal-reason">
-          {trapWhy !== null && (
-            <>
-              <Icon name="warning" size={14} /> {trapWhy}
-            </>
-          )}
-        </p>
+        {traps.length === 0 && <p className="empty-note">No traps on this planet.</p>}
       </section>
 
       <section className="panel" aria-label="Creatures">

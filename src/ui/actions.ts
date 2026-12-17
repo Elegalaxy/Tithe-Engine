@@ -261,12 +261,14 @@ export function buySlotsAction(ctx: Ctx): boolean {
   return creatureCommand(ctx, { type: 'buySlots', planet: planetOf(ctx) }, 'Pen slots bought')
 }
 
-export function buyTrapAction(ctx: Ctx): boolean {
-  return creatureCommand(ctx, { type: 'buyTrap', planet: planetOf(ctx) }, 'Trap bought')
+/** Set or clear (null) a trap building's bait (temporary: TB5 moves this into the inspector). */
+export function setBaitAction(ctx: Ctx, at: Point, bait: ItemId | null): boolean {
+  return creatureCommand(ctx, { type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, bait }, null)
 }
 
-export function setBaitAction(ctx: Ctx, trap: number, bait: ItemId | null): boolean {
-  return creatureCommand(ctx, { type: 'setTrapBait', planet: planetOf(ctx), trap, bait }, null)
+/** Move bait from stock into a trap building's buffer (temporary: TB5 moves this into the inspector). */
+export function loadBaitAction(ctx: Ctx, at: Point): boolean {
+  return creatureCommand(ctx, { type: 'loadBait', planet: planetOf(ctx), x: at.x, y: at.y }, null)
 }
 
 export function breedAction(ctx: Ctx, a: number, b: number): boolean {

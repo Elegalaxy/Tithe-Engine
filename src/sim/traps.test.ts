@@ -1,13 +1,13 @@
-// Trap tests (plan Step 10): arming, catching, auto-repeat, full pen, determinism, setTrapBait, buyTrap.
+// Trap tests (plan Step 10, trap buildings TB1/TB2): placement cost, bait in, arming, catching, auto-repeat, full pen, determinism, loadBait, configure, remove, bait reserve, trapTiles.
 // Sim tests may not import content, so this file builds a small Defs fixture.
 
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from './commands.ts'
 import { createGame } from './game.ts'
 import { stateHash } from './hash.ts'
-import { acceptTrap, trapBuildingStatus, trapStatus } from './traps.ts'
+import { acceptTrap, baitReserved, trapStatus } from './traps.ts'
 import { runTicks } from './tick.ts'
-import type { BuildingKind, Command, Defs, GameState, TrapBuilding } from './types.ts'
+import type { BuildingKind, Command, Defs, GameState, Trap } from './types.ts'
 
 const FREE = { ember: {}, mire: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap']
@@ -72,10 +72,6 @@ const DEFS: Defs = {
 }
 
 
-const bait = (planet: 'ember' | 'mire', trap: number, item: string | null): Command => ({
-  type: 'setTrapBait', planet, trap, bait: item,
-})
-
 function fresh(stock: Record<string, number>, slots = 4): GameState {
   const s = createGame(DEFS, 'trap-seed')
   s.planets.ember.stock = { ...stock }
@@ -90,116 +86,6 @@ const rejectReason = (s: GameState, cmd: Command): string => {
   return r.result.ok ? '' : r.result.reason
 }
 
-describe('catching', () => {
-  it('coal bait at tick 0 catches a mole at tick 600 with 9 coal left', () => {
-    const s0 = applyCommand(fresh({ coal: 12 }), DEFS, bait('ember', 0, 'coal')).state
-    const mid = runTicks(s0, DEFS, 599)
-    expect(mid.creatures).toHaveLength(0)
-    const events: string[] = []
-    const s = runTicks(s0, DEFS, 600, (ev) => events.push(...ev.map((e) => e.type)))
-    expect(s.creatures).toHaveLength(1)
-    const c = s.creatures[0]
-    expect(c.species).toBe('mole')
-    expect(c.rig).toBeNull()
-    expect(c.feed).toBe(DEFS.tuning.hunger.feedMaxUnits)
-    expect(c.speed).toBeGreaterThanOrEqual(1)
-    expect(c.speed).toBeLessThanOrEqual(4)
-    expect(c.appetite).toBeGreaterThanOrEqual(4)
-    expect(c.appetite).toBeLessThanOrEqual(7)
-    expect(s.planets.ember.stock.coal).toBe(9)
-    expect(events).toContain('caught')
-    expect(events).toContain('milestone')
-    expect(s.milestones.firstCatch).toBe(599)
-  })
-
-  it('ore bait catches a beetle; mire spores catch a moth and coal a grub', () => {
-    let s = applyCommand(fresh({ ore: 3 }), DEFS, bait('ember', 0, 'ore')).state
-    s = runTicks(s, DEFS, 600)
-    expect(s.creatures.map((c) => c.species)).toEqual(['beetle'])
-    let m = createGame(DEFS, 'm')
-    m.planets.mire.stock = { spores: 3, coal: 3 }
-    m = applyCommand(m, DEFS, bait('mire', 0, 'spores')).state
-    m = applyCommand(m, DEFS, bait('mire', 1, 'coal')).state
-    m = runTicks(m, DEFS, 600)
-    expect(m.creatures.map((c) => c.species).sort()).toEqual(['grub', 'moth'])
-  })
-
-  it('auto-repeats while bait is in stock, then waits for bait', () => {
-    // Ore bait (beetles eat coal, so the trough never touches the ore).
-    let s = applyCommand(fresh({ ore: 7 }), DEFS, bait('ember', 0, 'ore')).state
-    s = runTicks(s, DEFS, 1201)
-    expect(s.creatures).toHaveLength(2)
-    expect(s.planets.ember.stock.ore).toBe(1)
-    expect(trapStatus(s, DEFS, 'ember', s.planets.ember.traps[0])).toBe('waitingBait')
-    s.planets.ember.stock.ore = 3
-    s = runTicks(s, DEFS, 601)
-    expect(s.creatures).toHaveLength(3)
-  })
-
-  it('does not arm without enough bait', () => {
-    const s = runTicks(applyCommand(fresh({ coal: 2 }), DEFS, bait('ember', 0, 'coal')).state, DEFS, 700)
-    expect(s.creatures).toHaveLength(0)
-    expect(s.planets.ember.stock.coal).toBe(2)
-  })
-
-  it('a full pen holds the catch until a slot frees', () => {
-    let s = fresh({ coal: 6 }, 0)
-    s = applyCommand(s, DEFS, bait('ember', 0, 'coal')).state
-    s = runTicks(s, DEFS, 900)
-    expect(s.creatures).toHaveLength(0)
-    expect(trapStatus(s, DEFS, 'ember', s.planets.ember.traps[0])).toBe('penFull')
-    expect(s.planets.ember.stock.coal).toBe(3)
-    s.planets.ember.slots = 1
-    s = runTicks(s, DEFS, 1)
-    expect(s.creatures).toHaveLength(1)
-  })
-
-  it('same seed gives same traits and hash; different seed may differ', () => {
-    const run = (seed: string): GameState => {
-      const g = createGame(DEFS, seed)
-      g.planets.ember.stock = { coal: 30 }
-      g.planets.ember.slots = 20
-      return runTicks(applyCommand(g, DEFS, bait('ember', 0, 'coal')).state, DEFS, 6000)
-    }
-    const a = run('x')
-    const b = run('x')
-    expect(a.creatures.length).toBe(10)
-    expect(a.creatures).toEqual(b.creatures)
-    expect(stateHash(a)).toBe(stateHash(b))
-    expect(stateHash(run('y'))).not.toBe(stateHash(a))
-  })
-})
-
-describe('setTrapBait and buyTrap', () => {
-  it('rejects bad trap index, non-bait items and locked planets', () => {
-    const s = fresh({ coal: 3 })
-    s.planets.mire.unlocked = false
-    expect(rejectReason(s, bait('ember', 5, 'coal'))).toBe('no such trap')
-    expect(rejectReason(s, bait('ember', 0, 'ingot'))).toBe('not a bait here')
-    expect(rejectReason(s, bait('ember', 0, 'spores'))).toBe('not a bait here')
-    expect(rejectReason(s, bait('mire', 0, 'coal'))).toBe('planet locked')
-  })
-
-  it('changing bait while armed disarms and refunds; clearing bait does too', () => {
-    let s = applyCommand(fresh({ coal: 3 }), DEFS, bait('ember', 0, 'coal')).state
-    s = runTicks(s, DEFS, 10)
-    expect(s.planets.ember.stock.coal).toBe(0)
-    s = applyCommand(s, DEFS, bait('ember', 0, null)).state
-    expect(s.planets.ember.stock.coal).toBe(3)
-    expect(s.planets.ember.traps[0]).toEqual({ bait: null, progress: 0, armed: false })
-  })
-
-  it('buyTrap costs 5 ingots and rejects without them', () => {
-    const s = fresh({ ingot: 4 })
-    expect(rejectReason(s, { type: 'buyTrap', planet: 'ember' })).toBe('need 5 ingot')
-    s.planets.ember.stock.ingot = 12
-    const r = applyCommand(s, DEFS, { type: 'buyTrap', planet: 'ember' }).state
-    expect(r.planets.ember.traps).toHaveLength(3)
-    expect(r.planets.ember.stock.ingot).toBe(7)
-  })
-})
-
-// ---------------------------------------------------------------- trap buildings (TB1)
 
 const place = (x: number, y = 0): Command => ({ type: 'place', planet: 'ember', kind: 'trap', x, y, dir: 0 })
 const cfgBait = (x: number, item: string | null, y = 0): Command => ({ type: 'configure', planet: 'ember', x, y, bait: item })
@@ -211,7 +97,7 @@ function ok(s: GameState, cmd: Command): GameState {
   return r.state
 }
 
-const trapAt = (s: GameState, x: number, y = 0): TrapBuilding => {
+const trapAt = (s: GameState, x: number, y = 0): Trap => {
   const b = s.planets.ember.buildings.find((o) => o.x === x && o.y === y)
   if (b === undefined || b.kind !== 'trap') throw new Error('no trap')
   return b
@@ -305,7 +191,7 @@ describe('trap building catching', () => {
     expect(c2.creatures).toHaveLength(2)
     expect(trapAt(c2, 4).buffer).toBe(0)
     expect(trapAt(c2, 4).armed).toBe(false)
-    expect(trapBuildingStatus(c2, DEFS, 'ember', trapAt(c2, 4))).toBe('waitingBait')
+    expect(trapStatus(c2, DEFS, 'ember', trapAt(c2, 4))).toBe('waitingBait')
   })
 
   it('does not arm below baitCost', () => {
@@ -330,12 +216,6 @@ describe('trap building catching', () => {
     const run = (): GameState => runTicks(withTrap({ coal: 12 }, 'coal'), DEFS, 2500)
     expect(stateHash(run())).toBe(stateHash(run()))
     expect(run().creatures.length).toBe(2)
-  })
-
-  it('does not change a game without trap buildings', () => {
-    const a = runTicks(applyCommand(fresh({ coal: 12 }), DEFS, bait('ember', 0, 'coal')).state, DEFS, 700)
-    expect(a.planets.ember.buildings).toHaveLength(0)
-    expect(a.creatures).toHaveLength(1)
   })
 })
 
@@ -398,5 +278,74 @@ describe('trap building configure and remove', () => {
     s = ok(s, { type: 'remove', planet: 'ember', x: 4, y: 0 })
     expect(s.planets.ember.stock.coal).toBe(12)
     expect(s.planets.ember.tiles.every((t) => t === null)).toBe(true)
+  })
+})
+
+describe('catching species', () => {
+  it('ore bait catches a beetle; mire spores catch a moth and coal a grub', () => {
+    const s = runTicks(withTrap({ ore: 3 }, 'ore'), DEFS, 600)
+    expect(s.creatures.map((c) => c.species)).toEqual(['beetle'])
+    let m = createGame(DEFS, 'm')
+    m.planets.mire.stock = { spores: 3, coal: 3 }
+    for (const [x, item] of [[4, 'spores'], [5, 'coal']] as const) {
+      m = ok(m, { type: 'place', planet: 'mire', kind: 'trap', x, y: 0, dir: 0 })
+      m = ok(m, { type: 'configure', planet: 'mire', x, y: 0, bait: item })
+      m = ok(m, { type: 'loadBait', planet: 'mire', x, y: 0 })
+    }
+    m = runTicks(m, DEFS, 600)
+    expect(m.creatures.map((c) => c.species).sort()).toEqual(['grub', 'moth'])
+  })
+})
+
+describe('trapTiles', () => {
+  it('createGame places one idle trap building per trapTiles entry with consecutive ids', () => {
+    const defs: Defs = {
+      ...DEFS,
+      planets: {
+        ember: { ...DEFS.planets.ember, trapTiles: [{ x: 2, y: 0 }, { x: 3, y: 0 }] },
+        mire: { ...DEFS.planets.mire, freeTraps: 1, trapTiles: [{ x: 2, y: 0 }] },
+      },
+    }
+    const s = createGame(defs, 'tiles')
+    expect(s.nextId).toBe(4)
+    expect(s.planets.ember.buildings).toEqual([
+      { id: 1, kind: 'trap', x: 2, y: 0, dir: 1, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false },
+      { id: 2, kind: 'trap', x: 3, y: 0, dir: 1, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false },
+    ])
+    expect(s.planets.ember.tiles[2]).toBe(1)
+    expect(s.planets.ember.tiles[3]).toBe(2)
+    expect(s.planets.mire.tiles[2]).toBe(3)
+    expect(s.version).toBe(2)
+  })
+})
+
+describe('baitReserved', () => {
+  const setup = (stock: Record<string, number>, bait: string | null): GameState => {
+    let s = fresh(stock)
+    s = ok(s, place(4))
+    return bait === null ? s : ok(s, cfgBait(4, bait))
+  }
+  const dispenserAt = { x: 8, y: 3, dir: 1 as const }
+
+  it('holds a non-diet bait back while a trap waits empty and stock is at most baitCost', () => {
+    const p = setup({ ore: 3 }, 'ore').planets.ember
+    expect(baitReserved(p, DEFS, 'ore', dispenserAt)).toBe(true)
+    p.stock.ore = 4
+    expect(baitReserved(p, DEFS, 'ore', dispenserAt)).toBe(false)
+  })
+
+  it('does not hold back diet items, other items, loaded or armed traps', () => {
+    expect(baitReserved(setup({ coal: 3 }, 'coal').planets.ember, DEFS, 'coal', dispenserAt)).toBe(false)
+    expect(baitReserved(setup({ ore: 3, coal: 3 }, 'ore').planets.ember, DEFS, 'coal', dispenserAt)).toBe(false)
+    const loaded = ok(setup({ ore: 6 }, 'ore'), load(4, 3))
+    loaded.planets.ember.stock.ore = 3
+    expect(baitReserved(loaded.planets.ember, DEFS, 'ore', dispenserAt)).toBe(false)
+  })
+
+  it('never holds back a dispenser whose front tile is a trap', () => {
+    const p = setup({ ore: 3 }, 'ore').planets.ember
+    expect(baitReserved(p, DEFS, 'ore', { x: 3, y: 0, dir: 1 })).toBe(false)
+    expect(baitReserved(p, DEFS, 'ore', { x: 4, y: 1, dir: 0 })).toBe(false)
+    expect(baitReserved(p, DEFS, 'ore', { x: 4, y: 2, dir: 0 })).toBe(true)
   })
 })

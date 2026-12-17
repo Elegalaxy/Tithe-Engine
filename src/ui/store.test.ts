@@ -51,8 +51,8 @@ describe('store', () => {
 
   it('applies a named layout (dispenser, 6 belts, intake) and ignores unknown ones', () => {
     const { store } = make()
-    expect(store.getState().planets.ember.buildings).toHaveLength(8)
-    expect(newGameState(DEFS, 'nope').planets.ember.buildings).toHaveLength(0)
+    expect(store.getState().planets.ember.buildings).toHaveLength(10) // 2 starter traps + 8 layout tiles
+    expect(newGameState(DEFS, 'nope').planets.ember.buildings).toHaveLength(2)
   })
 
   it('notifies subscribers at most 5 times a second while ticking', () => {
@@ -90,7 +90,7 @@ describe('store', () => {
     const snap = store.getSnapshot()
     expect(store.dispatch({ type: 'place', planet: 'ember', kind: 'belt', x: 0, y: 0, dir: 1 }).ok).toBe(true)
     expect(store.getSnapshot()).not.toBe(snap)
-    expect(store.getSnapshot().state.planets.ember.buildings).toHaveLength(9)
+    expect(store.getSnapshot().state.planets.ember.buildings).toHaveLength(11)
     store.setSpeed(4)
     expect(store.getSnapshot().speed).toBe(4)
   })
@@ -130,12 +130,12 @@ describe('subscribeCommands (Step 21)', () => {
     const stop = store.subscribeCommands(() => (n += 1))
     store.advance(5)
     expect(n).toBe(0)
-    expect(store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 99, bait: null }).ok).toBe(false)
+    expect(store.dispatch({ type: 'configure', planet: 'ember', x: 11, y: 7, bait: null }).ok).toBe(false)
     expect(n).toBe(0)
-    expect(store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'coal' }).ok).toBe(true)
+    expect(store.dispatch({ type: 'configure', planet: 'ember', x: 2, y: 0, bait: 'coal' }).ok).toBe(true)
     expect(n).toBe(1)
     stop()
-    store.dispatch({ type: 'setTrapBait', planet: 'ember', trap: 0, bait: null })
+    store.dispatch({ type: 'configure', planet: 'ember', x: 2, y: 0, bait: null })
     expect(n).toBe(1)
   })
 })

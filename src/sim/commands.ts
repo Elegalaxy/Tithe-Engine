@@ -2,7 +2,7 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: loadBait (trap buildings), place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, setTrapBait, buyTrap, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
+// Handled now: loadBait (trap buildings), place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
@@ -379,49 +379,6 @@ function loadBait(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'l
   return { state: next, result: { ok: true } }
 }
 
-/** setTrapBait: set or clear (null) a trap's bait. Changing it while armed disarms and refunds the consumed bait. */
-function setTrapBait(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'setTrapBait' }>): ApplyOutcome {
-  if (!isPlanetId(cmd.planet)) return reject(state, cmd, 'invalid command')
-  const planet = state.planets[cmd.planet]
-  if (!planet.unlocked) return reject(state, cmd, 'planet locked')
-  if (!Number.isInteger(cmd.trap) || cmd.trap < 0 || cmd.trap >= planet.traps.length) {
-    return reject(state, cmd, 'no such trap')
-  }
-  if (cmd.bait !== null) {
-    if (typeof cmd.bait !== 'string' || !baitItems(cmd.planet, defs).includes(cmd.bait)) {
-      return reject(state, cmd, 'not a bait here')
-    }
-  }
-  const next = structuredClone(state)
-  const p = next.planets[cmd.planet]
-  const trap = p.traps[cmd.trap]
-  if (trap.bait !== cmd.bait) {
-    if (trap.armed && trap.bait !== null) {
-      p.stock[trap.bait] = (p.stock[trap.bait] ?? 0) + defs.tuning.trap.baitCost
-    }
-    trap.bait = cmd.bait
-    trap.armed = false
-    trap.progress = 0
-  }
-  return { state: next, result: { ok: true } }
-}
-
-/** buyTrap: add an empty trap, paid from the planet's stock (extraTrapCost). */
-function buyTrap(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'buyTrap' }>): ApplyOutcome {
-  if (!isPlanetId(cmd.planet)) return reject(state, cmd, 'invalid command')
-  const planet = state.planets[cmd.planet]
-  if (!planet.unlocked) return reject(state, cmd, 'planet locked')
-  const cost = defs.tuning.trap.extraTrapCost
-  for (const [item, qty] of Object.entries(cost)) {
-    if ((planet.stock[item] ?? 0) < qty) return reject(state, cmd, `need ${qty} ${item}`)
-  }
-  const next = structuredClone(state)
-  const p = next.planets[cmd.planet]
-  for (const [item, qty] of Object.entries(cost)) p.stock[item] = (p.stock[item] ?? 0) - qty
-  p.traps.push({ bait: null, progress: 0, armed: false })
-  return { state: next, result: { ok: true } }
-}
-
 /** breed: two penned creatures of one species on one planet make an egg (essence cost, one free slot). */
 function breed(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'breed' }>): ApplyOutcome {
   if (!Number.isInteger(cmd.a) || !Number.isInteger(cmd.b)) return reject(state, cmd, 'invalid command')
@@ -539,10 +496,6 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return retire(state, defs, cmd)
     case 'loadBait':
       return loadBait(state, defs, cmd)
-    case 'setTrapBait':
-      return setTrapBait(state, defs, cmd)
-    case 'buyTrap':
-      return buyTrap(state, defs, cmd)
     case 'breed':
       return breed(state, defs, cmd)
     case 'repairShip':

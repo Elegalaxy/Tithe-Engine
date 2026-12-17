@@ -8,7 +8,7 @@
 // own reason; older versions go through `MIGRATIONS`), then every field of `GameState`: exact key sets,
 // integer-ness, enums, array lengths (`tiles.length === width * height`), buildings in bounds and matching
 // their tiles, creature <-> harness rig consistency, ids unique across buildings, creatures and eggs and
-// below `nextId`, eggs hatching in the future, armed traps holding bait, flow samples, rng streams.
+// below `nextId`, eggs hatching in the future, armed trap buildings holding bait, flow samples, rng streams.
 // The validated object itself is returned, so key order (and with it `stateHash`) survives a round trip.
 
 import { RNG_STREAM_NAMES } from '../sim/types.ts'
@@ -17,7 +17,7 @@ import type { GameState } from '../sim/types.ts'
 export const SAVE_KEY = 'tithe-engine.save.v1'
 /** The raw text of a save that failed to load is kept here so it is not lost. */
 export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 
 export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
 
@@ -239,7 +239,7 @@ type PlanetInfo = { harnesses: Map<number, BuildingInfo>; buildingIds: number[];
 function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
   const path = `state.planets.${key}`
   const p = exact(v, path, [
-    'id', 'unlocked', 'size', 'tiles', 'deposits', 'buildings', 'stock', 'slots', 'slotBuys', 'trough', 'traps', 'eggs', 'flow',
+    'id', 'unlocked', 'size', 'tiles', 'deposits', 'buildings', 'stock', 'slots', 'slotBuys', 'trough', 'eggs', 'flow',
   ])
   if (p.id !== key) bad(`${path}.id`, `expected "${key}"`)
   bool(p.unlocked, `${path}.unlocked`)
@@ -283,13 +283,6 @@ function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
   int(p.slots, `${path}.slots`, 0, 1000)
   int(p.slotBuys, `${path}.slotBuys`, 0, 1000)
   int(p.trough, `${path}.trough`, 0, 1_000_000)
-  arr(p.traps, `${path}.traps`, MAX_SMALL_LIST).forEach((t, i) => {
-    const tp = `${path}.traps[${i}]`
-    const o = exact(t, tp, ['bait', 'progress', 'armed'])
-    maybeId(o.bait, `${tp}.bait`)
-    int(o.progress, `${tp}.progress`)
-    if (bool(o.armed, `${tp}.armed`) && o.bait === null) bad(`${tp}.armed`, 'is armed without bait')
-  })
   arr(p.eggs, `${path}.eggs`, MAX_SMALL_LIST).forEach((e, i) => {
     const ep = `${path}.eggs[${i}]`
     const o = exact(e, ep, ['id', 'species', 'traits', 'hatchTick'])
@@ -431,8 +424,75 @@ export function validateState(v: unknown): GameState {
 
 // ---------------------------------------------------------------- envelope
 
-/** Upgrades an envelope from version N to N + 1. Add `1: (env) => ...` when the format moves to v2. */
-export const MIGRATIONS: Record<number, (env: Obj) => Obj> = {}
+/**
+ * Upgrades an envelope from version N to N + 1.
+ * v1 -> v2 (trap buildings): the pen-panel slot traps become `trap` buildings. Pure and deterministic, defensive about
+ * shapes (anything odd is left for the validator to reject). Each old trap, in index order, goes on the first tile
+ * scanning row by row from (0, 0) that holds no building and no deposit, with the next `nextId`. An armed trap keeps
+ * its bait, progress and flag; an unarmed one keeps its bait with an empty buffer. With no free tile the trap is
+ * dropped and an armed one returns its bait (3 items, the old `baitCost`) to the planet stock.
+ */
+const V1_BAIT_COST = 3
+
+function migrateV1(env: Obj): Obj {
+  const state = env.state
+  if (isObj(state) && isObj(state.planets) && typeof state.nextId === 'number') {
+    let nextId = state.nextId
+    for (const key of Object.keys(state.planets)) {
+      const p = state.planets[key]
+      if (!isObj(p) || !Array.isArray(p.traps)) continue
+      const size = isObj(p.size) ? p.size : null
+      const width = size !== null && typeof size.width === 'number' ? size.width : 0
+      const height = size !== null && typeof size.height === 'number' ? size.height : 0
+      const tiles = Array.isArray(p.tiles) ? p.tiles : null
+      const buildings = Array.isArray(p.buildings) ? p.buildings : null
+      if (tiles === null || buildings === null || tiles.length !== width * height) {
+        delete p.traps
+        continue
+      }
+      const deposits = new Set<number>()
+      if (Array.isArray(p.deposits)) {
+        for (const d of p.deposits) if (isObj(d) && typeof d.x === 'number' && typeof d.y === 'number') deposits.add(d.y * width + d.x)
+      }
+      const occupied = new Set<number>()
+      for (const b of buildings) if (isObj(b) && typeof b.x === 'number' && typeof b.y === 'number') occupied.add(b.y * width + b.x)
+      let cursor = 0
+      for (const t of p.traps) {
+        if (!isObj(t)) continue
+        while (cursor < tiles.length && (tiles[cursor] !== null || occupied.has(cursor) || deposits.has(cursor))) cursor += 1
+        const armed = t.armed === true
+        if (cursor >= tiles.length) {
+          if (armed && typeof t.bait === 'string' && isObj(p.stock)) {
+            p.stock[t.bait] = (typeof p.stock[t.bait] === 'number' ? (p.stock[t.bait] as number) : 0) + V1_BAIT_COST
+          }
+          continue
+        }
+        const id = nextId
+        nextId += 1
+        buildings.push({
+          id,
+          kind: 'trap',
+          x: cursor % width,
+          y: Math.floor(cursor / width),
+          dir: 1,
+          status: 'idle',
+          bait: t.bait,
+          buffer: 0,
+          progress: armed ? t.progress : 0,
+          armed,
+        })
+        tiles[cursor] = id
+        occupied.add(cursor)
+      }
+      delete p.traps
+    }
+    state.nextId = nextId
+    state.version = 2
+  }
+  return { ...env, version: 2 }
+}
+
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1 }
 
 /** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
 export function serialize(state: GameState, savedAtMs = 0): string {

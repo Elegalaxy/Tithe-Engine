@@ -29,6 +29,10 @@ function makeDefs(): Defs {
         deposits: [{ x: 1, y: 1, item: 'coal' }],
         slots: 8,
         freeTraps: 2,
+        trapTiles: [
+          { x: 2, y: 0 },
+          { x: 3, y: 0 },
+        ],
         startStock: { coal: 12, ore: 6 },
         startsUnlocked: true,
       },
@@ -40,6 +44,7 @@ function makeDefs(): Defs {
         deposits: [],
         slots: 6,
         freeTraps: 1,
+        trapTiles: [{ x: 2, y: 0 }],
         startStock: {},
         startsUnlocked: false,
       },
@@ -85,8 +90,11 @@ describe('createGame', () => {
     expect(s.planets.ember.unlocked).toBe(true)
     expect(s.planets.mire.unlocked).toBe(false)
     expect(s.planets.ember.tiles).toHaveLength(96)
-    expect(s.planets.ember.traps).toHaveLength(2)
-    expect(s.planets.mire.traps).toHaveLength(1)
+    expect(s.planets.ember.buildings.map((b) => [b.id, b.kind, b.x, b.y])).toEqual([[1, 'trap', 2, 0], [2, 'trap', 3, 0]])
+    expect(s.planets.mire.buildings.map((b) => [b.id, b.kind, b.x, b.y])).toEqual([[3, 'trap', 2, 0]])
+    expect(s.planets.ember.tiles[2]).toBe(1)
+    expect(s.planets.mire.tiles[2]).toBe(3)
+    expect(s.nextId).toBe(4)
     expect(s.planets.ember.stock).toEqual({ coal: 12, ore: 6 })
     expect(s.planets.mire.stock).toEqual({})
   })

@@ -152,13 +152,13 @@ export function trapView(state: GameState, defs: Defs, planet: PlanetId, trap: T
       return { ...base, icon: 'empty', tone: 'muted', word: 'No bait', note: 'Pick a bait to start catching.', progress: 0, secondsLeft: null }
     case 'waitingBait': {
       const bait = trap.bait ?? ''
-      const missing = Math.max(0, cfg.baitCost - (state.planets[planet].stock[bait] ?? 0))
+      const missing = Math.max(0, cfg.baitCost - trap.buffer)
       return {
         ...base,
         icon: 'clock',
         tone: 'warn',
         word: 'Needs bait',
-        note: missing > 0 ? `Needs ${missing} more ${itemName(defs, bait)} in stock.` : 'Baiting on the next tick.',
+        note: missing > 0 ? `Needs ${missing} more ${itemName(defs, bait)} loaded.` : 'Baiting on the next tick.',
         progress: 0,
         secondsLeft: null,
       }
@@ -171,16 +171,6 @@ export function trapView(state: GameState, defs: Defs, planet: PlanetId, trap: T
       return { ...base, icon: 'trap', tone: 'good', word: 'Armed', note: 'Waiting for a catch.', progress, secondsLeft }
     }
   }
-}
-
-/** Why Buy trap is unavailable, or null. Costs are the planet-stock items in `extraTrapCost`. */
-export function buyTrapReason(state: GameState, defs: Defs, planet: PlanetId): string | null {
-  const stock = state.planets[planet].stock
-  for (const [item, qty] of Object.entries(defs.tuning.trap.extraTrapCost)) {
-    const have = stock[item] ?? 0
-    if (have < qty) return `Needs ${qty - have} more ${itemName(defs, item)}`
-  }
-  return null
 }
 
 // ---------------------------------------------------------------- eggs

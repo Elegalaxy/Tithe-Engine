@@ -44,7 +44,7 @@ import { applyCommand } from '../sim/commands.ts'
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import { stateHash } from '../sim/hash.ts'
-import { buildingAt } from '../sim/grid.ts'
+import { buildingAt, trapCount } from '../sim/grid.ts'
 import { shieldPoints } from '../sim/shield.ts'
 import { freeSlots } from '../sim/pen.ts'
 import { runTicks } from '../sim/tick.ts'
@@ -61,6 +61,7 @@ import type {
   RecipeId,
   SimEvent,
   SpeciesId,
+  Trap,
 } from '../sim/types.ts'
 
 export const STEP_TICKS = 20
@@ -546,6 +547,11 @@ function missingSpecies(state: GameState, planet: PlanetId, wanted: Station[]): 
   return missing
 }
 
+/** Trap buildings of a planet in id order. */
+function trapsOf(planet: PlanetState): Trap[] {
+  return planet.buildings.filter((b): b is Trap => b.kind === 'trap').sort((a, b) => a.id - b.id)
+}
+
 function tendTraps(run: Run, wanted: Station[]): void {
   const { defs } = run
   for (const pid of ['ember', 'mire'] as const) {
@@ -555,9 +561,10 @@ function tendTraps(run: Run, wanted: Station[]): void {
     if (run.casual !== null) demand.push(...surplusDemand(run, pid, demand.length))
     const baitCost = defs.tuning.trap.baitCost
     const stock = { ...planet.stock }
-    const choice: (string | null)[] = planet.traps.map(() => null)
+    const traps = trapsOf(planet)
+    const choice: (string | null)[] = traps.map(() => null)
     // Pass 1: a trap that is already working toward a still-missing species keeps its bait.
-    planet.traps.forEach((trap, i) => {
+    traps.forEach((trap, i) => {
       if (trap.bait === null || (!trap.armed && trap.progress === 0)) return
       const sp = Object.values(defs.species).find((s) => s.planet === pid && s.bait === trap.bait)
       const at = sp === undefined ? -1 : demand.indexOf(sp.id)
@@ -566,7 +573,7 @@ function tendTraps(run: Run, wanted: Station[]): void {
       choice[i] = trap.bait
     })
     // Pass 2: free traps take the first missing species whose bait can be paid, else the first missing one.
-    planet.traps.forEach((_trap, i) => {
+    traps.forEach((_trap, i) => {
       if (choice[i] !== null || demand.length === 0) return
       let pick = demand.findIndex((sp) => (stock[defs.species[sp].bait] ?? 0) >= baitCost)
       if (pick < 0) pick = 0
@@ -575,9 +582,15 @@ function tendTraps(run: Run, wanted: Station[]): void {
       demand.splice(pick, 1)
       choice[i] = bait
     })
-    planet.traps.forEach((trap, i) => {
-      if (noticed(run, `trap:${pid}:${i}`, trap.bait !== choice[i])) issue(run, { type: 'setTrapBait', planet: pid, trap: i, bait: choice[i] })
+    traps.forEach((trap, i) => {
+      if (noticed(run, `trap:${pid}:${i}`, trap.bait !== choice[i])) issue(run, { type: 'configure', planet: pid, x: trap.x, y: trap.y, bait: choice[i] })
     })
+    // An unarmed baited trap draws the cost from stock (the old slot trap did this when it armed): load only when the stock can pay it.
+    for (const trap of trapsOf(run.state.planets[pid])) {
+      if (trap.bait === null || trap.armed || trap.buffer >= baitCost) continue
+      const qty = baitCost - trap.buffer
+      if ((run.state.planets[pid].stock[trap.bait] ?? 0) >= qty) issue(run, { type: 'loadBait', planet: pid, x: trap.x, y: trap.y, qty })
+    }
     // A trap that cannot pay its bait makes the consumer dispensers hold that item back until it can.
     for (const bait of choice) {
       if (bait === null || (planet.stock[bait] ?? 0) >= baitCost) continue
@@ -761,6 +774,12 @@ function tendClutter(run: Run): void {
   }
 }
 
+/** Open top-row Ember tiles the casual bot puts extra trap buildings on, in order. */
+const CASUAL_TRAP_TILES = [
+  { x: 4, y: 0 },
+  { x: 5, y: 0 },
+]
+
 /** Buy pen slots (when the pen is nearly full) and traps once ingots exceed the price by a margin. */
 function tendPurchases(run: Run): void {
   const c = run.casual
@@ -777,8 +796,9 @@ function tendPurchases(run: Run): void {
     return
   }
   const trapCost = run.defs.tuning.trap.extraTrapCost.ingot ?? 0
-  if (planet.traps.length < c.cfg.trapCap && noticed(run, 'buyTrap', ingots >= trapCost + c.cfg.purchaseMargin + saved)) {
-    if (issue(run, { type: 'buyTrap', planet: 'ember' })) c.counts.trapsBought += 1
+  const spot = CASUAL_TRAP_TILES.find((t) => buildingAt(planet, t.x, t.y) === null)
+  if (spot !== undefined && trapCount(planet) < c.cfg.trapCap && noticed(run, 'buyTrap', ingots >= trapCost + c.cfg.purchaseMargin + saved)) {
+    if (issue(run, { type: 'place', planet: 'ember', kind: 'trap', x: spot.x, y: spot.y, dir: 1 })) c.counts.trapsBought += 1
   }
 }
 
@@ -1058,7 +1078,7 @@ function sample(run: Run, diag: Diagnostics, stepMin: number): void {
       else row.idle += stepMin
     }
     const cfg = run.defs.tuning.trap
-    for (const trap of planet.traps) {
+    for (const trap of trapsOf(planet)) {
       if (trap.bait === null) continue
       if (trap.armed && trap.progress >= cfg.catchTicks && freeSlots(s, pid) === 0) diag.trapPenFullMinutes += stepMin
       if (!trap.armed) diag.trapWaitingBaitMinutes += stepMin

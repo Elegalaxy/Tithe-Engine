@@ -4,28 +4,45 @@
 
 import { SHIELD_UNITS_PER_POINT } from './constants.ts'
 import { createRng } from './rng.ts'
-import type { Defs, GameState, PlanetDef, PlanetId, PlanetState, Trap } from './types.ts'
+import type { Defs, GameState, PlanetDef, PlanetId, PlanetState } from './types.ts'
 
 const PLANET_IDS: PlanetId[] = ['ember', 'mire']
 
-function newPlanet(def: PlanetDef): PlanetState {
-  const traps: Trap[] = []
-  for (let i = 0; i < def.freeTraps; i += 1) traps.push({ bait: null, progress: 0, armed: false })
-  return {
+function newPlanet(def: PlanetDef, firstId: number): { planet: PlanetState; nextId: number } {
+  const tiles = new Array<number | null>(def.width * def.height).fill(null)
+  const buildings: PlanetState['buildings'] = []
+  let nextId = firstId
+  for (const t of def.trapTiles ?? []) {
+    buildings.push({
+      id: nextId,
+      kind: 'trap',
+      x: t.x,
+      y: t.y,
+      dir: 1,
+      status: 'idle',
+      bait: null,
+      buffer: 0,
+      progress: 0,
+      armed: false,
+    })
+    tiles[t.y * def.width + t.x] = nextId
+    nextId += 1
+  }
+  const planet: PlanetState = {
     id: def.id,
     unlocked: def.startsUnlocked,
     size: { width: def.width, height: def.height },
-    tiles: new Array<number | null>(def.width * def.height).fill(null),
+    tiles,
     deposits: def.deposits.map((d) => ({ ...d })),
-    buildings: [],
+    buildings,
     stock: { ...def.startStock },
     slots: def.slots,
     slotBuys: 0,
     trough: 0,
-    traps,
     eggs: [],
     flow: [],
   }
+  return { planet, nextId }
 }
 
 function copyManifest(
@@ -36,13 +53,18 @@ function copyManifest(
 
 export function createGame(defs: Defs, seed: string): GameState {
   const planets = {} as Record<PlanetId, PlanetState>
-  for (const id of PLANET_IDS) planets[id] = newPlanet(defs.planets[id])
+  let nextId = 1
+  for (const id of PLANET_IDS) {
+    const made = newPlanet(defs.planets[id], nextId)
+    planets[id] = made.planet
+    nextId = made.nextId
+  }
   return {
-    version: 1,
+    version: 2,
     seed,
     rng: createRng(seed),
     tick: 0,
-    nextId: 1,
+    nextId,
     planets,
     creatures: [],
     essence: 0,

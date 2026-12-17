@@ -61,10 +61,6 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
       const bad = species(e.species, `${pid} egg`)
       if (bad !== null) return bad
     }
-    for (const t of p.traps) {
-      const bad = item(t.bait, `${pid} trap bait`)
-      if (bad !== null) return bad
-    }
     const stock = counts(p.stock, `${pid} stock`)
     if (stock !== null) return stock
     for (const f of p.flow) {
@@ -86,6 +82,9 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
           break
         case 'dispenser':
           bad = item(b.item, 'dispenser')
+          break
+        case 'trap':
+          bad = item(b.bait, 'trap bait')
           break
         case 'harness':
           if (b.recipe !== null && defs.recipes[b.recipe] === undefined) bad = `unknown recipe "${b.recipe}" (harness)`

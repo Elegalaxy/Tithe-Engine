@@ -125,9 +125,12 @@ function withEgg(): GameState {
 
 function withTraps(): GameState {
   let s = coalLine()
-  s = applyCommand(s, DEFS, { type: 'setTrapBait', planet: 'ember', trap: 0, bait: 'coal' }).state
+  s = applyCommand(s, DEFS, put('trap', 8, 5)).state
+  s = applyCommand(s, DEFS, { type: 'configure', planet: 'ember', x: 8, y: 5, bait: 'coal' }).state
+  s = applyCommand(s, DEFS, { type: 'loadBait', planet: 'ember', x: 8, y: 5 }).state
   s = runTicks(s, DEFS, 300)
-  expect(s.planets.ember.traps[0]?.armed).toBe(true)
+  const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap')
+  expect(trap?.kind === 'trap' && trap.armed).toBe(true)
   return s
 }
 
@@ -244,7 +247,7 @@ describe('versions', () => {
 
   it('rejects a save from a future version with a clear reason', () => {
     const env = good()
-    env.version = 2
+    env.version = 3
     const r = parseSave(JSON.stringify(env))
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/newer version/)
@@ -261,12 +264,16 @@ describe('versions', () => {
 
   it('rejects a state with the wrong inner version', () => {
     const env = good()
-    env.state.version = 2
+    env.state.version = 3
     expect(parseSave(JSON.stringify(env)).ok).toBe(false)
+    const old = good()
+    old.state.version = 1
+    expect(parseSave(JSON.stringify(old)).ok).toBe(false)
   })
 
   it('has a migration hook that runs for older versions', () => {
-    expect(Object.keys(MIGRATIONS)).toEqual([])
+    expect(Object.keys(MIGRATIONS)).toEqual(['1'])
+    expect(SAVE_VERSION).toBe(2)
     // Version 0 is below the supported floor, so it is refused rather than migrated.
     const env = good()
     env.version = 0
@@ -373,9 +380,7 @@ describe('rejections (none may throw)', () => {
     ['two eggs with one id', (s) => s.planets.ember.eggs.push(structuredClone(s.planets.ember.eggs[0])), /twice/],
     ['egg bad traits', (s) => (s.planets.ember.eggs[0].traits.speed = 99)],
     ['egg missing species', (s) => delete s.planets.ember.eggs[0].species],
-    ['trap armed without bait', (s) => (s.planets.ember.traps[0] = { bait: null, progress: 0, armed: true }), /without bait/],
-    ['trap negative progress', (s) => (s.planets.ember.traps[0].progress = -2)],
-    ['trap bait number', (s) => (s.planets.ember.traps[0].bait = 5)],
+    ['removed traps field comes back', (s) => (s.planets.ember.traps = []), /not a known field/],
     ['stock negative', (s) => (s.planets.ember.stock.coal = -1)],
     ['stock fractional', (s) => (s.planets.ember.stock.coal = 0.5)],
     ['stock string', (s) => (s.planets.ember.stock.coal = '9')],
@@ -501,10 +506,98 @@ describe('trap building in a save (TB1)', () => {
       ['negative buffer', (s) => (s.planets.ember.buildings[0].buffer = -1)],
       ['buffer too big', (s) => (s.planets.ember.buildings[0].buffer = 1000)],
       ['missing armed', (s) => delete s.planets.ember.buildings[0].armed],
+      ['negative progress', (s) => (s.planets.ember.buildings[0].progress = -2)],
+      ['bait number', (s) => (s.planets.ember.buildings[0].bait = 5)],
     ]
     for (const [name, edit] of edits) {
       const r = parseSave(tampered(base, edit))
       expect(r.ok, name).toBe(false)
     }
+  })
+})
+
+// ---------------------------------------------------------------- v1 -> v2 migration (TB2)
+
+type V1Trap = { bait: string | null; progress: number; armed: boolean }
+
+/** A v1 save text: a fresh game's state with the trap buildings removed and the old `traps` slots put back. */
+function v1Save(traps: V1Trap[], edit: (s: Record<string, any>) => void = () => {}): string {
+  const s = structuredClone(createGame(DEFS, 'v1-seed')) as unknown as Record<string, any>
+  s.version = 1
+  s.planets.ember.traps = traps
+  s.planets.mire.traps = []
+  edit(s)
+  return JSON.stringify({ version: 1, savedAt: 99, state: s })
+}
+
+const trapsOn = (s: GameState, planet: 'ember' | 'mire' = 'ember') =>
+  s.planets[planet].buildings.filter((b) => b.kind === 'trap')
+
+describe('migration v1 to v2', () => {
+  it('places armed, unarmed and unbaited traps on the first free tiles in index order', () => {
+    const r = parseSave(v1Save([
+      { bait: 'coal', progress: 250, armed: true },
+      { bait: 'ore', progress: 0, armed: false },
+      { bait: null, progress: 0, armed: false },
+    ]))
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.savedAtMs).toBe(99)
+    expect(r.state.version).toBe(2)
+    expect('traps' in r.state.planets.ember).toBe(false)
+    expect(trapsOn(r.state)).toEqual([
+      { id: 1, kind: 'trap', x: 0, y: 0, dir: 1, status: 'idle', bait: 'coal', buffer: 0, progress: 250, armed: true },
+      { id: 2, kind: 'trap', x: 1, y: 0, dir: 1, status: 'idle', bait: 'ore', buffer: 0, progress: 0, armed: false },
+      { id: 3, kind: 'trap', x: 2, y: 0, dir: 1, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false },
+    ])
+    expect(r.state.planets.ember.tiles.slice(0, 3)).toEqual([1, 2, 3])
+    expect(r.state.nextId).toBe(4)
+  })
+
+  it('skips occupied and deposit tiles, and bumps nextId past existing ids', () => {
+    const r = parseSave(v1Save([{ bait: 'coal', progress: 0, armed: false }, { bait: null, progress: 0, armed: false }], (s) => {
+      const p = s.planets.ember
+      p.deposits.push({ x: 0, y: 0, item: 'coal' })
+      p.buildings.push({ id: 1, kind: 'intake', x: 1, y: 0, dir: 1, status: 'idle' })
+      p.tiles[1] = 1
+      s.nextId = 2
+    }))
+    if (!r.ok) throw new Error(r.reason)
+    expect(trapsOn(r.state).map((b) => [b.id, b.x, b.y])).toEqual([[2, 2, 0], [3, 3, 0]])
+    expect(r.state.nextId).toBe(4)
+  })
+
+  it('drops a trap when the grid is full and refunds an armed trap bait (3) to stock', () => {
+    const r = parseSave(v1Save([{ bait: 'coal', progress: 10, armed: true }, { bait: 'ore', progress: 0, armed: false }], (s) => {
+      const p = s.planets.ember
+      p.deposits = []
+      p.tiles = p.tiles.map((_: unknown, i: number) => i + 1)
+      p.buildings = p.tiles.map((id: number, i: number) => ({ id, kind: 'intake', x: i % 12, y: Math.floor(i / 12), dir: 1, status: 'idle' }))
+      s.nextId = 97
+    }))
+    if (!r.ok) throw new Error(r.reason)
+    expect(trapsOn(r.state)).toHaveLength(0)
+    expect(r.state.planets.ember.stock).toEqual({ coal: 15, ore: 6 })
+    expect(r.state.nextId).toBe(97)
+  })
+
+  it('migrate then serialise reloads to the same hash, and the run continues', () => {
+    const r = parseSave(v1Save([{ bait: 'coal', progress: 100, armed: true }]))
+    if (!r.ok) throw new Error(r.reason)
+    const again = parseSave(serialize(r.state, 5))
+    if (!again.ok) throw new Error(again.reason)
+    expect(stateHash(again.state)).toBe(stateHash(r.state))
+    const after = runTicks(again.state, DEFS, 600)
+    expect(after.creatures).toHaveLength(1)
+  })
+
+  it('still rejects a v1 save with an armed trap without bait or unknown trap keys', () => {
+    expect(parseSave(v1Save([{ bait: null, progress: 0, armed: true }])).ok).toBe(false)
+    expect(parseSave(v1Save([], (s) => (s.planets.ember.extra = 1))).ok).toBe(false)
+  })
+
+  it('loads a v2 save as is', () => {
+    const s = withTraps()
+    const r = parseSave(serialize(s))
+    expect(r.ok && stateHash(r.state)).toBe(stateHash(s))
   })
 })

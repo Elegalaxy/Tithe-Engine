@@ -82,7 +82,7 @@ export function stepDispenser(
     b.status = 'empty'
     return
   }
-  if (baitReserved(planet, defs, b.item)) {
+  if (baitReserved(planet, defs, b.item, b)) {
     b.status = 'blocked'
     return
   }

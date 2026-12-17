@@ -61,6 +61,8 @@ export type PlanetDef = {
   deposits: DepositDef[]
   slots: number
   freeTraps: number
+  /** Start tiles of the free trap buildings (length equals freeTraps). */
+  trapTiles?: { x: number; y: number }[]
   startStock: Record<ItemId, number>
   startsUnlocked: boolean
 }
@@ -259,10 +261,8 @@ export type Creature = {
   dropIndex: number
 }
 
-/** A trap building (TB1); the old pen-panel slot below is removed in TB2. */
-export type TrapBuilding = Extract<Building, { kind: 'trap' }>
-
-export type Trap = { bait: ItemId | null; progress: number; armed: boolean }
+/** A trap building: holds bait, catches a creature when armed for `catchTicks`. */
+export type Trap = Extract<Building, { kind: 'trap' }>
 
 export type Egg = { id: number; species: SpeciesId; traits: Traits; hatchTick: number }
 
@@ -281,7 +281,6 @@ export type PlanetState = {
   slots: number
   slotBuys: number
   trough: number
-  traps: Trap[]
   eggs: Egg[]
   flow: FlowSample[]
 }
@@ -318,7 +317,7 @@ export type SimEvent =
   | { type: 'milestone'; tick: number; id: string }
 
 export type GameState = {
-  version: 1
+  version: 2
   seed: string
   rng: RngState
   tick: number
@@ -358,8 +357,6 @@ export type Command =
   | { type: 'topUp'; creatureId: number }
   | { type: 'retire'; creatureId: number }
   | { type: 'breed'; a: number; b: number }
-  | { type: 'setTrapBait'; planet: PlanetId; trap: number; bait: ItemId | null }
-  | { type: 'buyTrap'; planet: PlanetId }
   | { type: 'loadBait'; planet: PlanetId; x: number; y: number; qty?: number }
   | { type: 'buySlots'; planet: PlanetId }
   | { type: 'repairShip' }
