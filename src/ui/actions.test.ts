@@ -80,3 +80,23 @@ describe('Mire tutorial shortcut', () => {
     expect(ctx.ui.get().activePlanet).toBe('mire')
   })
 })
+
+describe('first rig tutorial shortcut', () => {
+  it('uses the coal harness by default and clears the active placement tool', () => {
+    const { ctx } = make()
+    ctx.store.getState().planets.ember.stock = { coal: 20, ore: 20 }
+    selectTool(ctx, 'harness')
+    expect(placeAt(ctx, { x: 0, y: 1 })).toBe(true)
+    const current = ctx.store.getState().planets.ember
+    const coal = current.deposits.find((d) => d.item === 'coal')!
+    expect(placeAt(ctx, coal)).toBe(true)
+    const built = ctx.store.getState().planets.ember.buildings
+    const coalHarness = built.find((b) => b.x === coal.x && b.y === coal.y)!
+    const otherHarness = built.find((b) => b.x === 0 && b.y === 1)!
+    hintAction(ctx, 'openRig', 'ember')
+    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: coalHarness.id, tool: null })
+    ctx.ui.set({ selectedId: otherHarness.id })
+    hintAction(ctx, 'openRig', 'ember')
+    expect(ctx.ui.get().selectedId).toBe(otherHarness.id)
+  })
+})

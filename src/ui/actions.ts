@@ -3,7 +3,7 @@
 // it refuses, or short feedback (placed, removed, undone). No DOM in here, so it is tested with
 // a plain game store and ui store.
 
-import { buildingAt, inBounds } from '../sim/grid.ts'
+import { buildingAt, depositAt, inBounds } from '../sim/grid.ts'
 import type { Point } from '../sim/grid.ts'
 import type { BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
@@ -361,6 +361,16 @@ export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId):
     case 'openPen':
       ctx.ui.set({ sideTab: 'pen' })
       return
+    case 'openRig': {
+      const current = ctx.store.getState().planets[planetOf(ctx)]
+      const empty = current.buildings.filter((b) => b.kind === 'harness' && b.creatureId === null)
+      const harness = empty.find((b) => b.id === ctx.ui.get().selectedId)
+        ?? empty.find((b) => depositAt(current, b.x, b.y) === 'coal')
+        ?? empty[0]
+      ctx.ui.set({ sideTab: 'pen', selectedId: harness?.id ?? null, tool: null, drag: null })
+      debugLog('[ui] tutorial', 'opened Pen for rigging', harness?.id ?? null)
+      return
+    }
     case 'selectTrap': {
       const trap = ctx.store.getState().planets[ctx.ui.get().activePlanet].buildings.find((b) => b.kind === 'trap')
       if (trap !== undefined) showTrapAction(ctx, trap.id)

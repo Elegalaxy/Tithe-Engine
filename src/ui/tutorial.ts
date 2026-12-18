@@ -22,7 +22,7 @@ export type TutorialId =
   | 'stamp' | 'altar'
 export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
-export type TutorialAction = 'openPen' | 'selectTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
+export type TutorialAction = 'openPen' | 'openRig' | 'selectTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
 
 export type TutorialActionDef = { type: TutorialAction; label: string; /** Planet to show first (the action's grid). */ planet?: PlanetId }
 
@@ -101,8 +101,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'rig',
         title: 'Rig a creature',
-        text: 'Click the harness on the grid to select it, then press Rig on a penned creature in the Pen tab. A coal mole on a coal seam feeds itself, so there is nothing else to supply.',
-        action: { type: 'openPen', label: 'Open Pen', planet: 'ember' },
+        text: 'Open the Pen and press Rig on your mole. The shortcut selects a harness for you. A coal mole on a coal seam feeds itself.',
+        action: { type: 'openRig', label: 'Open Pen', planet: 'ember' },
         done: (s) => s.creatures.some((c) => c.rig !== null),
       },
       {

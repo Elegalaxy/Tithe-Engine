@@ -4,6 +4,7 @@
 
 import { useEffect } from 'react'
 import type { PlanetId } from '../sim/types.ts'
+import { hintAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import BuildPalette from './BuildPalette.tsx'
 import { spotlightTarget } from './guide.ts'
@@ -24,14 +25,28 @@ const TABS: { id: SideTab; name: string; icon: IconName }[] = [
   { id: 'stock', name: 'Stock', icon: 'ingot' },
 ]
 
+// Match the single-column workspace breakpoint in styles.css.
+const PHONE_LAYOUT = '(max-width: 767px)'
+
 export default function SidePanel({ ctx, snap, ui, planet }: { ctx: Ctx; snap: Snapshot; ui: UiState; planet: PlanetId }) {
   const slots = slotsView(snap.state, ctx.store.defs, planet)
   const ship = shipHead(snap.state, ctx.store.defs)
   const spot = spotlightTarget(snap.state, ui, ui.hintsOff)
   // Bring a ringed control into view once when the target changes (no focus change, no smooth scroll).
   useEffect(() => {
-    if (spot !== null) document.querySelector('.side .is-spot')?.scrollIntoView({ block: 'nearest' })
+    if (spot !== null) {
+      document.querySelector('.side .is-spot')?.scrollIntoView({
+        block: window.matchMedia(PHONE_LAYOUT).matches ? 'center' : 'nearest',
+      })
+    }
   }, [spot])
+  // Picking a tool on a stacked layout should take the player back to the board to use it.
+  useEffect(() => {
+    if (ui.tool === null || !window.matchMedia(PHONE_LAYOUT).matches) return
+    const grid = document.querySelector<HTMLCanvasElement>('.grid-canvas')
+    grid?.scrollIntoView({ block: 'center' })
+    grid?.focus({ preventScroll: true })
+  }, [ui.tool])
   return (
     <div className="side-tabs-wrap">
       <div className="side-tabs" role="tablist" aria-label="Side panel">
@@ -44,7 +59,10 @@ export default function SidePanel({ ctx, snap, ui, planet }: { ctx: Ctx; snap: S
             className={spot === `tab-${t.id}` ? 'side-tab is-spot' : 'side-tab'}
             aria-selected={ui.sideTab === t.id}
             aria-controls={`side-panel-${t.id}`}
-            onClick={() => ctx.ui.set({ sideTab: t.id })}
+            onClick={() => {
+              if (t.id === 'pen' && spot === 'tab-pen') hintAction(ctx, 'openRig', planet)
+              else ctx.ui.set({ sideTab: t.id })
+            }}
           >
             <span className="side-tab-name">
               <Icon name={t.icon} size={16} />
