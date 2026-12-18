@@ -56,6 +56,19 @@ const launched = (s: GameState): boolean => s.milestones.firstLaunch !== undefin
 const onMire = (s: GameState): boolean => s.flags.landedOnMire || has(s, 'landedOnMire')
 const sealed = (s: GameState): boolean => s.tribute.offeredTotal > 0 || s.flags.tier1Complete || has(s, 'firstSeal')
 
+/** Shortage guidance for the first harness; bait and trough coal aren't build stock. */
+export function firstHarnessCoalHint(state: GameState): { have: number; need: number; recovery: string } | null {
+  const ember = state.planets.ember
+  const have = ember.stock.coal ?? 0
+  const need = DEFS.buildings.harness?.cost.ember.coal ?? 0
+  if (have >= need) return null
+  const heldByTrap = ember.buildings.some((b) => b.kind === 'trap' && b.bait === 'coal' && (b.armed || b.buffer > 0))
+  const recover = heldByTrap
+    ? 'Pause and set the coal trap’s Bait to None to reclaim unused bait. If still short, resume and wait for coal relief.'
+    : 'Wait for coal relief, then pause to build before the trough takes more.'
+  return { have, need, recovery: `${ember.trough > 0 ? 'The pen trough takes coal from stock. ' : ''}${recover}` }
+}
+
 export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
   {
     id: 'firstLine',
@@ -64,7 +77,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'bait',
         title: 'Bait a trap',
-        text: `Select a trap on the grid, choose coal as bait in the Inspector and press Load bait. It holds up to ${DEFS.tuning.trap.bufferCap} and spends ${DEFS.tuning.trap.baitCost} per catch.`,
+        text: 'Select one trap, choose Coal in the Inspector, and press Load bait once. Save the rest of your coal for a harness.',
         action: { type: 'selectTrap', label: 'Select trap', planet: 'ember' },
         done: (s) =>
           s.milestones.firstCatch !== undefined ||
@@ -74,7 +87,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'catch',
         title: 'Wait for a catch',
-        text: `A baited trap catches one creature a minute while it has bait and the pen has room. Each catch uses ${DEFS.tuning.trap.baitCost} of its ${DEFS.tuning.trap.bufferCap} bait; top up with Load bait or a belt.`,
+        text: 'Wait for the first mole. Leave the other trap empty and don’t load more bait until you’ve built the harness.',
         action: null,
         done: (s) => s.milestones.firstCatch !== undefined || s.creatures.length > 0,
       },

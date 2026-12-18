@@ -11,11 +11,14 @@ import type { Ctx } from './actions.ts'
 import { debugLog } from './debug.ts'
 import Icon from './Icon.tsx'
 import type { Snapshot } from './store.ts'
-import { hintsVisible, newlyDone, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
+import { firstHarnessCoalHint, hintsVisible, newlyDone, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 import type { TutorialView } from './tutorial.ts'
 
 export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snapshot; hintsOff: boolean }) {
   const view = tutorialView(snap.state)
+  const step = view.current === null ? undefined : TUTORIAL_STEPS[view.current]
+  const coal = !hintsOff && step?.id === 'harness' ? firstHarnessCoalHint(snap.state) : null
+  const coalBlocked = coal !== null
   const prev = useRef<TutorialView | null>(null)
   useEffect(() => {
     if (prev.current !== null) {
@@ -25,9 +28,10 @@ export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snaps
     }
     prev.current = view
   })
-  if (!hintsVisible(view, hintsOff) || view.current === null || view.chapter === null) return null
-  const step = TUTORIAL_STEPS[view.current]
-  if (step === undefined) return null
+  useEffect(() => {
+    if (coalBlocked) debugLog('[ui] tutorial', 'first harness blocked by coal')
+  }, [coalBlocked])
+  if (!hintsVisible(view, hintsOff) || step === undefined || view.chapter === null) return null
   const ch = view.chapter
   const side = view.side
   return (
@@ -44,7 +48,8 @@ export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snaps
           </span>
         </p>
         <p className="hint-text">
-          <strong>{step.title}.</strong> {step.text}
+          <strong>{step.title}.</strong>{' '}
+          {coal === null ? step.text : <><strong className="num">{coal.have} / {coal.need} coal in stock.</strong> {coal.recovery}</>}
         </p>
         <p className="hint-side" title={side === null ? undefined : side.text}>
           {side !== null && `Optional: ${side.text}`}

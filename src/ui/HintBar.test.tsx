@@ -16,8 +16,29 @@ describe('HintBar', () => {
     const out = html(createGame(DEFS, 'hb'))
     expect(out).toContain('Chapter 1: First line, step 1 of 6')
     expect(out).toContain('Bait a trap.')
+    expect(out).toContain('press Load bait once')
     expect(out).toContain('Hide hints')
     expect(out).not.toContain('Optional:')
+  })
+
+  it('explains a first-harness coal shortage until enough coal returns to stock', () => {
+    const s = createGame(DEFS, 'hb')
+    s.milestones.firstCatch = 1
+    const ember = s.planets.ember
+    const trap = ember.buildings.find((b) => b.kind === 'trap')!
+    trap.bait = 'coal'
+    trap.armed = true
+    ember.trough = 5
+    ember.stock.coal = 2
+    const blocked = html(s)
+    expect(blocked).toContain('2 / 4 coal in stock')
+    expect(blocked).toContain('The pen trough takes coal from stock')
+    expect(blocked).toContain('Bait to None')
+    trap.armed = false
+    expect(html(s)).toContain('Wait for coal relief')
+    ember.stock.coal = 4
+    expect(html(s)).toContain('Put a harness on a coal seam')
+    expect(html(s)).not.toContain('Wait for coal relief')
   })
 
   it('shows the optional breeding line beside an ingot chapter step', () => {
