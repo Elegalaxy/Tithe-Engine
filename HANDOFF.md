@@ -18,7 +18,7 @@ First playable per `doc/plans/2026-12-05-first-playable.md` (Pages live at https
 - Floor 10.3 / 21.0 / 22.7. Casual 15.3 / 26.4 / 29.3. Slow (cap 240): tier 1 in 18/20 (median 182), lockdown in 6/20 (4 recovered); was 19/20 and 4/20 before traps. GAME_DESIGN 12 casual column (~15/~26/~31) still fits.
 
 ## Active Decisions / Constraints
-- GAME_DESIGN closed out; open items in section 16. D7 (offline drain `shieldDrainPermille` [150,100,75]) awaits user confirmation. `bufferCap` 6 is PROVISIONAL (fallback 3 if slow lockdowns matter).
+- GAME_DESIGN closed out; open items in section 16. D7 (offline drain `shieldDrainPermille` [150,100,75]) confirmed by the user 2026-12-18. `bufferCap` 6 is PROVISIONAL (fallback 3 if slow lockdowns matter).
 - Rejected command returns original state; event in `result.event`. Save format strict: new `GameState` field needs a version bump + migration.
 - Style: procedural only. Assessors' UI = cold ledger; world = organic.
 - Cut takes 10% of every Ember stack except seals; Ember coal still overproduces (less than before).
@@ -27,4 +27,4 @@ First playable per `doc/plans/2026-12-05-first-playable.md` (Pages live at https
 Pen-full badge and tip live, `trapEmpty` tip live, a real catch after Load bait in a visible tab, loading an old v1 save in the browser (unit-tested only), Mire palette, reduced motion, small pips at 24 px tiles, phone hint bar (192 px on the catch step), keyboard/screen readers, hidden-tab return, file import/export, tier 2 nozzle side.
 
 ## Exact Next Step
-User cold-plays the first 15 minutes (tutorial T5, now with trap buildings) and hand-plays to close Step 24; user confirms D7. Delete untracked `tmp-measure.ts` and `tmp-casual-journey.json` in the repo root by hand (not mine).
+User cold-plays the first 15 minutes (tutorial T5, now with trap buildings) and hand-plays to close Step 24. Delete untracked `tmp-measure.ts` and `tmp-casual-journey.json` in the repo root by hand (not mine).
