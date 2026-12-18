@@ -75,8 +75,8 @@ describe('end-stock (overproduction) report', { timeout: 20000 }, () => {
     const t = DEFS.tuning
     const needs = tier1Needs(DEFS)
     expect(needs.seal).toBeUndefined()
-    // ingots: repair + one per seal + the Mire harnesses (3 stations); ore: two per ingot + the Ember harnesses (8)
-    expect(needs.ingot).toBe((t.ship.repairCost.ingot ?? 0) + t.tiers[0].needed + t.harness.buildCost.mire.ingot * 3)
+    // ingots: repair + the stamp recipe's ingots per seal + the Mire harnesses (3 stations); ore: two per ingot + the Ember harnesses (8)
+    expect(needs.ingot).toBe((t.ship.repairCost.ingot ?? 0) + t.tiers[0].needed * (DEFS.recipes.stamp.inputs.ingot ?? 0) + t.harness.buildCost.mire.ingot * 3)
     expect(needs.ore).toBe(needs.ingot * 2 + t.harness.buildCost.ember.ore * 8)
     expect(needs.cloth).toBe(t.tiers[0].needed)
   })

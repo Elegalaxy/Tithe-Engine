@@ -118,7 +118,7 @@ export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
     ],
   },
   fuelLine: {
-    stock: { ember: { coal: 200, ore: 30 } },
+    stock: { ember: { coal: 400, ore: 30 } },
     creatures: [
       { species: 'beetle', planet: 'ember', speed: 2, yield: 0, appetite: 5, rig: { x: 5, y: 4 }, recipe: 'render' },
     ],

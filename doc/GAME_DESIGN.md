@@ -122,11 +122,11 @@ Each planet has a stock (warehouse) used by bait, build costs, troughs and ship 
 | Species | Planet | Role | Rigged work | Diet | Bait |
 | --- | --- | --- | --- | --- | --- |
 | Cinder mole | Ember | harvester | on a coal seam or ore vein: 1 coal or 1 ore per cycle | coal | coal |
-| Furnace beetle | Ember | processor | Smelt 2 ore → 1 ingot; Render 3 coal → 1 fuel; Stamp 1 ingot + 1 cloth → 1 seal | coal | ore |
+| Furnace beetle | Ember | processor | Smelt 2 ore → 1 ingot; Render 6 coal → 1 fuel; Stamp 3 ingot + 1 cloth → 1 seal | coal | ore |
 | Spore grub | Mire | harvester | on a spore bed: 1 spore | spores | coal (shipped from Ember) |
 | Spinner moth | Mire | processor | Weave 3 spores → 1 cloth | spores | spores |
 
-Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Species list and recipes **[CONFIRMED 2026-12-05]**.
+Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Species list and recipes **[CONFIRMED 2026-12-05]**; Render and Stamp input counts raised from 3 coal and 1 ingot **[CONFIRMED 2026-12-18]** (Step 24e: the economy made 2 to 4 times the coal and ingots tier 1 needs).
 
 ```
 Ember: coal seam --mole--> coal --beetle(render)--> fuel ---> ship

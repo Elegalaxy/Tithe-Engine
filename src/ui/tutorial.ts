@@ -142,7 +142,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'fuel',
         title: 'Make fuel',
-        text: 'The ship burns 4 fuel each time it leaves Ember. Rig a furnace beetle and set its recipe to Render. Belt 3 coal in; 1 fuel comes out the spout. Send that fuel into an Intake.',
+        text: 'The ship burns 4 fuel each time it leaves Ember. Rig a furnace beetle and set its recipe to Render. Belt 6 coal in; 1 fuel comes out the spout. Send that fuel into an Intake.',
         action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
         done: (s) => {
           if (has(s, 'firstFuel') || launched(s)) return true
@@ -211,7 +211,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'stamp',
         title: 'Stamp a seal',
-        text: 'Rig a furnace beetle on Ember and set its recipe to Stamp. Belt in 1 ingot and 1 cloth for each seal.',
+        text: 'Rig a furnace beetle on Ember and set its recipe to Stamp. Belt in 3 ingot and 1 cloth for each seal.',
         action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
         done: (s) =>
           sealed(s) ||

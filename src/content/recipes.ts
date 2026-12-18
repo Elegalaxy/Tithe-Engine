@@ -4,8 +4,8 @@ import type { RecipeDef, RecipeId } from '../sim/types.ts'
 
 export const RECIPES: Record<RecipeId, RecipeDef> = {
   smelt: { id: 'smelt', name: 'Smelt', inputs: { ore: 2 }, output: 'ingot', baseTicks: 80 },
-  render: { id: 'render', name: 'Render', inputs: { coal: 3 }, output: 'fuel', baseTicks: 100 },
-  stamp: { id: 'stamp', name: 'Stamp', inputs: { ingot: 1, cloth: 1 }, output: 'seal', baseTicks: 60 },
+  render: { id: 'render', name: 'Render', inputs: { coal: 6 }, output: 'fuel', baseTicks: 100 },
+  stamp: { id: 'stamp', name: 'Stamp', inputs: { ingot: 3, cloth: 1 }, output: 'seal', baseTicks: 60 },
   weave: { id: 'weave', name: 'Weave', inputs: { spores: 3 }, output: 'cloth', baseTicks: 80 },
 }
 
