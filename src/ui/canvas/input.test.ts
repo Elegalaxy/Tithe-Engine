@@ -5,7 +5,7 @@ import type { GameState } from '../../sim/types.ts'
 import { createUiStore } from '../uiState.ts'
 import type { UiState } from '../uiState.ts'
 import { applyCommand } from '../../sim/commands.ts'
-import { computeOverlay, costText, lPath, planBeltDrag, tileAt, tileInfo } from './input.ts'
+import { computeOverlay, costText, cursorAnnouncement, lPath, planBeltDrag, tileAt, tileInfo } from './input.ts'
 
 const game = (): GameState => createGame(DEFS, 'input-test')
 const uiWith = (patch: Partial<UiState>): UiState => ({ ...createUiStore().get(), ...patch })
@@ -160,5 +160,16 @@ describe('tileInfo for a trap', () => {
     const o2 = computeOverlay(s, DEFS, uiWith({ tool: 'trap', cursor: { x: 6, y: 3 } }))
     expect(o2.label?.text).toBe('✓ 5 ingot')
     expect(o2.ghosts[0]).toMatchObject({ kind: 'trap', status: 'ok' })
+  })
+})
+
+describe('cursorAnnouncement', () => {
+  it('speaks the tile and its label for keyboard moves only', () => {
+    const s = game()
+    const at = { x: 1, y: 1 }
+    expect(cursorAnnouncement(s, DEFS, uiWith({ cursor: at, cursorFromKeys: true }))).toBe('Tile 1, 1: Coal seam: harness a Cinder mole here')
+    expect(cursorAnnouncement(s, DEFS, uiWith({ tool: 'belt', cursor: at, cursorFromKeys: true }))).toBe('Tile 1, 1: ✕ Deposits take only a harness')
+    expect(cursorAnnouncement(s, DEFS, uiWith({ cursor: at }))).toBeNull()
+    expect(cursorAnnouncement(s, DEFS, uiWith({}))).toBeNull()
   })
 })

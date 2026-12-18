@@ -192,6 +192,17 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
   return text
 }
 
+/**
+ * What a screen reader is told when the keyboard moves the grid cursor: the tile and the same
+ * label the canvas draws (tile purpose, or the ghost's cost or refusal). Null for pointer use.
+ */
+export function cursorAnnouncement(state: GameState, defs: Defs, ui: UiState): string | null {
+  const c = ui.cursor
+  if (c === null || !ui.cursorFromKeys) return null
+  const label = computeOverlay(state, defs, ui).label
+  return label === null ? `Tile ${c.x}, ${c.y}` : `Tile ${c.x}, ${c.y}: ${label.text}`
+}
+
 export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
   const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), spotTile: spotTile(state, ui), label: null, selection: null, hover: null, keyCursor: null, clickable: false }
   const planet = state.planets[ui.activePlanet]

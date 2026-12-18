@@ -7,15 +7,16 @@
 // A touch tap with no tool keeps the cursor for TAP_NOTE_MS, so the tile-name label
 // stays readable after the finger lifts (touch has no hover).
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { beginDrag, endDrag, primaryAt, removeAt } from '../actions.ts'
 import type { Ctx } from '../actions.ts'
 import { debugLog } from '../debug.ts'
 import type { GameStore } from '../store.ts'
+import { useUi } from '../uiState.ts'
 import type { UiStore } from '../uiState.ts'
 import { drawOverlay, drawScene, fitTile, readPalettes } from './draw.ts'
-import { computeOverlay, tileAt, tileInfo } from './input.ts'
+import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
@@ -23,6 +24,21 @@ import type { Creature, PlanetId } from '../../sim/types.ts'
 
 const TICK_MS = 100
 const TAP_NOTE_MS = 3000
+
+// Its text is read only when the cursor, tool or planet changes, never per tick, so a trap's
+// countdown is not announced every second.
+function CursorStatus({ store, ui }: { store: GameStore; ui: UiStore }) {
+  const { cursor, cursorFromKeys, tool, dir, activePlanet } = useUi(ui)
+  const text = useMemo(
+    () => cursorAnnouncement(store.getState(), store.defs, { ...ui.get(), cursor, cursorFromKeys, tool, dir, activePlanet }),
+    [store, ui, cursor, cursorFromKeys, tool, dir, activePlanet],
+  )
+  return (
+    <p className="visually-hidden" role="status">
+      {text}
+    </p>
+  )
+}
 
 export default function GridCanvas({ store, ui, className }: { store: GameStore; ui: UiStore; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -191,6 +207,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         }}
         onContextMenu={onContextMenu}
       />
+      <CursorStatus store={store} ui={ui} />
     </div>
   )
 }
