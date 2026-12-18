@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { Trap } from '../sim/types.ts'
-import { loadBaitAction, setBaitAction, showTrapAction } from './actions.ts'
+import { hintAction, loadBaitAction, placeAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -65,5 +65,18 @@ describe('trap actions', () => {
     ctx.ui.set({ tool: 'belt' })
     showTrapAction(ctx, trap().id)
     expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, tool: null })
+  })
+})
+
+describe('Mire tutorial shortcut', () => {
+  it('cannot leave Ember or break building before landing, but can switch after it', () => {
+    const { ctx } = make()
+    hintAction(ctx, 'switchPlanet', 'mire')
+    expect(ctx.ui.get().activePlanet).toBe('ember')
+    selectTool(ctx, 'belt')
+    expect(placeAt(ctx, { x: 0, y: 1 })).toBe(true)
+    ctx.store.getState().planets.mire.unlocked = true
+    hintAction(ctx, 'switchPlanet', 'mire')
+    expect(ctx.ui.get().activePlanet).toBe('mire')
   })
 })

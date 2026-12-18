@@ -187,9 +187,9 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'land',
         title: 'Land on Mire',
-        text: 'When the ship lands, open the Mire grid. Its harnesses cost shipped ingots, so check the manifest sends some.',
-        action: { type: 'switchPlanet', label: 'Go to Mire', planet: 'mire' },
-        done: (s) => onMire(s) || has(s, ...PAST_GRUB) || sealed(s),
+        text: 'Mire opens when the ship lands. Its harnesses cost shipped ingots, so check the manifest sends some.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => s.planets.mire.unlocked || onMire(s) || has(s, ...PAST_GRUB) || sealed(s),
       },
       {
         id: 'grub',

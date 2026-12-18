@@ -8,6 +8,7 @@ import type { Point } from '../sim/grid.ts'
 import type { BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
 import { planBeltDrag, stepTile } from './canvas/input.ts'
+import { debugLog } from './debug.ts'
 import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
 import { savePrefs } from './prefs.ts'
@@ -349,7 +350,13 @@ export function markTipSeenAction(ctx: Ctx, id: string): void {
 
 /** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */
 export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId): void {
-  if (planet !== undefined) ctx.ui.setPlanet(planet)
+  if (planet !== undefined) {
+    if (!ctx.store.getState().planets[planet].unlocked) {
+      debugLog('[ui] tutorial', 'ignored action for locked planet', action, planet)
+      return
+    }
+    ctx.ui.setPlanet(planet)
+  }
   switch (action) {
     case 'openPen':
       ctx.ui.set({ sideTab: 'pen' })
@@ -367,6 +374,7 @@ export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId):
       ctx.ui.set({ sideTab: 'ship' })
       return
     case 'switchPlanet':
+      debugLog('[ui] tutorial', 'opened planet', planet)
       return
     case 'pickHarness':
       if (ctx.ui.get().tool !== 'harness') selectTool(ctx, 'harness')

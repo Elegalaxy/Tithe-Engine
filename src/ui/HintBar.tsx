@@ -6,15 +6,18 @@
 // Reserved height: it does not resize between steps.
 
 import { useEffect, useRef } from 'react'
+import type { PlanetId } from '../sim/types.ts'
 import { hintAction, setHintsOffAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { debugLog } from './debug.ts'
 import Icon from './Icon.tsx'
+import { secondsText } from './penView.ts'
+import { shipTimer } from './shipView.ts'
 import type { Snapshot } from './store.ts'
 import { firstHarnessCoalHint, hintsVisible, newlyDone, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
-import type { TutorialView } from './tutorial.ts'
+import type { TutorialActionDef, TutorialView } from './tutorial.ts'
 
-export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snapshot; hintsOff: boolean }) {
+export default function HintBar({ ctx, snap, hintsOff, planet }: { ctx: Ctx; snap: Snapshot; hintsOff: boolean; planet: PlanetId }) {
   const view = tutorialView(snap.state)
   const step = view.current === null ? undefined : TUTORIAL_STEPS[view.current]
   const coal = !hintsOff && step?.id === 'harness' ? firstHarnessCoalHint(snap.state) : null
@@ -34,6 +37,11 @@ export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snaps
   if (!hintsVisible(view, hintsOff) || step === undefined || view.chapter === null) return null
   const ch = view.chapter
   const side = view.side
+  const readyToVisit = step.id === 'grub' && planet !== 'mire' && snap.state.planets.mire.unlocked
+  const arrival = step.id === 'land' && snap.state.ship.at === 'toMire' ? shipTimer(snap.state, ctx.store.defs) : null
+  const action: TutorialActionDef | null = readyToVisit
+    ? { type: 'switchPlanet', label: 'Go to Mire', planet: 'mire' }
+    : step.action
   return (
     <section className="hint-bar" aria-label="Getting started">
       <div className="hint-main">
@@ -48,17 +56,20 @@ export default function HintBar({ ctx, snap, hintsOff }: { ctx: Ctx; snap: Snaps
           </span>
         </p>
         <p className="hint-text">
-          <strong>{step.title}.</strong>{' '}
-          {coal === null ? step.text : <><strong className="num">{coal.have} / {coal.need} coal in stock.</strong> {coal.recovery}</>}
+          <strong>{readyToVisit ? 'Mire is open' : step.title}.</strong>{' '}
+          {coal !== null ? <><strong className="num">{coal.have} / {coal.need} coal in stock.</strong> {coal.recovery}</>
+            : readyToVisit ? 'Open the Mire grid and check its stock for the coal and ingots you shipped.'
+            : step.text}
+          {arrival?.secondsLeft != null && <> <span className="num">Arrival in {secondsText(arrival.secondsLeft)}.</span></>}
         </p>
         <p className="hint-side" title={side === null ? undefined : side.text}>
           {side !== null && `Optional: ${side.text}`}
         </p>
       </div>
       <div className="hint-actions">
-        {step.action !== null && (
-          <button type="button" className="btn btn-primary" onClick={() => hintAction(ctx, step.action?.type ?? 'openBuild', step.action?.planet)}>
-            {step.action.label}
+        {action !== null && (
+          <button type="button" className="btn btn-primary" onClick={() => hintAction(ctx, action.type, action.planet)}>
+            {action.label}
           </button>
         )}
         <button type="button" className="btn" onClick={() => setHintsOffAction(ctx, true)}>

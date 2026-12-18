@@ -116,7 +116,7 @@ export default function App() {
       >
         <PlanetTabs snap={snap} active={active} ui={uiStore} />
       </TopBar>
-      <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} />
+      <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} planet={active} />
       <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />
       <div className="workspace">
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
