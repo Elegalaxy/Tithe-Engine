@@ -53,19 +53,20 @@ export default function App() {
       if (t !== null) uiStore.showToast(t.text, t.tone, t.voice)
     })
     const ctx: Ctx = { store, ui: uiStore }
-    // Keys. Space is "pause" everywhere, except on the focused grid with a tool active,
-    // where it places (like Enter). Default is prevented on keydown and keyup so a focused
-    // button does not also "click". Arrows and Enter only act while the grid has focus; Enter
-    // on a button keeps its normal click behaviour. Text fields and selects keep their keys.
+    // Buttons keep native Space/Enter activation. Elsewhere Space pauses, or places if a tool
+    // is active on the focused grid. Text fields and selects keep their own keys.
     const onKeyDown = (e: KeyboardEvent): void => {
       if (isTextField(e.target)) return
       // A modal dialog (help, end receipt) owns the keys: Space, Enter and Esc act on its own controls.
       if (inDialog(e.target)) return
       const onGrid = isGrid(e.target)
       if (e.code === 'Space') {
+        const onButton = e.target instanceof Element && e.target.closest('button') !== null
+        const action = spaceAction(onGrid, uiStore.get().tool !== null, onButton)
+        if (action === 'native') return
         e.preventDefault()
         if (e.repeat) return
-        if (spaceAction(onGrid, uiStore.get().tool !== null) === 'place') confirmAction(ctx)
+        if (action === 'place') confirmAction(ctx)
         else store.togglePause()
         return
       }
@@ -75,11 +76,7 @@ export default function App() {
       if (action.type === 'confirm' && !onGrid) return
       if (handleHotkey(ctx, action, onGrid)) e.preventDefault()
     }
-    const onKeyUp = (e: KeyboardEvent): void => {
-      if (!isTextField(e.target) && !inDialog(e.target) && e.code === 'Space') e.preventDefault()
-    }
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
     // Autosave, and hidden-tab catch-up (D9).
     const stopSession = session.start()
     const onVisibility = (): void => (document.visibilityState === 'hidden' ? session.onHidden() : session.onVisible())
@@ -93,7 +90,6 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('keyup', onKeyUp)
     }
   }, [store, uiStore, session])
 

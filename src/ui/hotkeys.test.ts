@@ -45,10 +45,12 @@ describe('hotkeys', () => {
     expect(key('x', { altKey: true })).toBeNull()
   })
 
-  it('Space places only on the focused grid with a tool, otherwise pauses', () => {
-    expect(spaceAction(true, true)).toBe('place')
-    expect(spaceAction(true, false)).toBe('pause')
-    expect(spaceAction(false, true)).toBe('pause')
-    expect(spaceAction(false, false)).toBe('pause')
+  it('Space activates a focused button, places on the focused grid with a tool, or pauses', () => {
+    expect(spaceAction(false, false, true)).toBe('native')
+    expect(spaceAction(false, true, true)).toBe('native')
+    expect(spaceAction(true, true, false)).toBe('place')
+    expect(spaceAction(true, false, false)).toBe('pause')
+    expect(spaceAction(false, true, false)).toBe('pause')
+    expect(spaceAction(false, false, false)).toBe('pause')
   })
 })

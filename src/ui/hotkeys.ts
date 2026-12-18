@@ -1,9 +1,8 @@
 // Keyboard mapping (plan Step 18), kept pure so it can be unit-tested without a DOM.
 // 1-9 pick palette entries 1..9 (0 = entry 10, none yet). R rotates, X or Delete or Backspace
 // removes, Esc cancels, Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, arrows
-// move the tile cursor, Enter places or selects, Space places (only while the grid has focus
-// and a tool is active; every other Space is "pause", see App.tsx). Arrows, Enter and Space
-// only act while the grid has focus.
+// move the tile cursor, Enter places or selects, Space activates focused buttons or places
+// while the grid has focus and a tool is active. Otherwise Space pauses (see App.tsx).
 
 export type KeyInfo = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey?: boolean }
 
@@ -71,10 +70,11 @@ export function interpretKey(e: KeyInfo): HotkeyAction | null {
 }
 
 /**
- * Space rule (Step 17 owns Space = pause): with the grid focused and a tool active Space
- * places like Enter; in every other case it stays "pause".
+ * Focused buttons keep native activation. Space places on the focused grid with an
+ * active tool and pauses elsewhere.
  */
-export function spaceAction(onGrid: boolean, toolActive: boolean): 'place' | 'pause' {
+export function spaceAction(onGrid: boolean, toolActive: boolean, onButton: boolean): 'native' | 'place' | 'pause' {
+  if (onButton) return 'native'
   return onGrid && toolActive ? 'place' : 'pause'
 }
 
@@ -85,7 +85,7 @@ export const KEY_HELP: readonly { keys: string; does: string }[] = [
   { keys: 'X, Delete', does: 'Remove the selected building' },
   { keys: 'Esc', does: 'Cancel a drag, leave the tool, deselect' },
   { keys: 'Ctrl+Z, Ctrl+Y', does: 'Undo, redo' },
-  { keys: 'Space', does: 'Pause or resume (places while the grid has focus and a tool is active)' },
+  { keys: 'Space', does: 'Activate a focused button, place with an active grid tool, or pause/resume' },
   { keys: 'Arrows', does: 'Move the tile cursor (grid focused)' },
   { keys: 'Enter', does: 'Place or select at the cursor (grid focused)' },
   { keys: '?', does: 'Open or close this help' },
