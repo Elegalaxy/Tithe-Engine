@@ -152,6 +152,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     const t = tileOf(e)
     if (t === null) return
     clearTapTimer()
+    // Native pointer focus can take focus back from the Inspector after selection.
+    if (ui.get().tool === null) e.preventDefault()
     canvasRef.current?.focus({ preventScroll: true })
     ui.setCursor(t, false)
     if (ui.get().tool === null) debugLog('[canvas]', `tile ${t.x},${t.y} (${e.pointerType}): ${tileInfo(store.getState(), store.defs, ui.get().activePlanet, t.x, t.y) ?? 'none'}`)
