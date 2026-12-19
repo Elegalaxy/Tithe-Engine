@@ -36,6 +36,10 @@ function isGrid(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.classList.contains('grid-canvas')
 }
 
+function focusGrid(): void {
+  document.querySelector<HTMLCanvasElement>('.grid-canvas')?.focus()
+}
+
 export default function App() {
   // Boot reads the URL, the save and the clock once (dev params `?layout`, `?shield`, `?planet` skip the save).
   const [{ store, ui: uiStore, session }] = useState(bootBrowser)
@@ -101,7 +105,7 @@ export default function App() {
         className="skip-link"
         onClick={(e) => {
           e.preventDefault()
-          document.querySelector<HTMLElement>('.grid-canvas')?.focus()
+          focusGrid()
         }}
       >
         Skip to the grid
@@ -116,9 +120,17 @@ export default function App() {
       <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />
       <div className="workspace">
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
+        <Inspector
+          ctx={ctx}
+          snap={snap}
+          selectedId={ui.selectedId}
+          focusRequest={ui.inspectorRequest}
+          planet={active}
+          spot={spotlightTarget(snap.state, ui, ui.hintsOff)}
+          onClose={focusGrid}
+        />
         <aside className="side">
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
-          <Inspector ctx={ctx} snap={snap} selectedId={ui.selectedId} planet={active} spot={spotlightTarget(snap.state, ui, ui.hintsOff)} />
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>
       </div>

@@ -42,6 +42,8 @@ export type UiState = {
   cursorFromKeys: boolean
   drag: { from: Point } | null
   selectedId: number | null
+  /** An explicit request to focus the Inspector; rigging can select a target without one. */
+  inspectorRequest: { id: number } | null
   sideTab: SideTab
   toast: Toast | null
   /** Help overlay open (Step 22). */
@@ -84,6 +86,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     cursorFromKeys: false,
     drag: null,
     selectedId: null,
+    inspectorRequest: null,
     sideTab: 'build',
     toast: null,
     helpOpen: false,
@@ -108,6 +111,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
       return () => listeners.delete(listener)
     },
     set(patch) {
+      if ('selectedId' in patch && !('inspectorRequest' in patch)) patch = { ...patch, inspectorRequest: null }
       const keys = Object.keys(patch) as (keyof UiState)[]
       if (keys.every((k) => Object.is(state[k], patch[k]))) return
       commit({ ...state, ...patch })
@@ -120,7 +124,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     },
     setPlanet(planet) {
       if (planet === state.activePlanet) return
-      commit({ ...state, activePlanet: planet, selectedId: null, drag: null, cursor: null, cursorFromKeys: false })
+      commit({ ...state, activePlanet: planet, selectedId: null, inspectorRequest: null, drag: null, cursor: null, cursorFromKeys: false })
     },
     showToast(text, tone = 'bad', voice = 'game') {
       toastId += 1

@@ -584,14 +584,48 @@ kbd {
   gap: 4px;
 }
 
-.info-name {
+.panel.inspector {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+  border-color: var(--border-strong);
+}
+
+.inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.inspector-header .panel-title {
+  margin-bottom: var(--sp-1);
+}
+
+.inspector-title {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  margin: 0 0 var(--sp-2);
+  margin: 0;
   font-family: var(--font-display);
   font-size: var(--fs-lg);
   font-weight: 700;
+}
+
+.inspector-body {
+  min-height: 0;
+  padding: var(--sp-3) var(--sp-4);
+  overflow: auto;
+  scroll-padding-block: var(--sp-2);
+}
+
+.inspector .select {
+  min-width: 0;
 }
 
 .why {
@@ -949,8 +983,16 @@ kbd {
   letter-spacing: 0.1em;
 }
 
-/* One row from 1200 px: the stock strip takes the leftover width and the speed control never wraps. */
 @media (min-width: 1200px) {
+  /* The board comes first for keyboard navigation; dock the Inspector on its left visually. */
+  .inspector {
+    order: -1;
+    flex: none;
+    width: clamp(16rem, 22vw, 21.25rem);
+    max-height: 100%;
+  }
+
+  /* The stock strip takes the leftover width and the speed control never wraps. */
   .topbar {
     flex-wrap: nowrap;
   }
@@ -990,6 +1032,25 @@ kbd {
 
   .stock-chip {
     flex: none;
+  }
+}
+
+/* Tablet: put the capped Inspector below the board so neither the board nor the tabs lose width. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .workspace:has(.inspector) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .workspace:has(.inspector) .side {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .inspector {
+    width: min(100%, 22rem);
+    max-height: min(17rem, 38dvh);
   }
 }
 
@@ -1061,6 +1122,27 @@ kbd {
     flex: none;
     width: 100%;
     aspect-ratio: 12 / 8;
+  }
+
+  .panel.inspector {
+    align-self: stretch;
+  }
+
+  .inspector-body {
+    overflow: visible;
+  }
+
+  .workspace {
+    --ledger-clearance: calc(56px + var(--sp-3));
+  }
+
+  .workspace:has(.ledger.is-open) {
+    --ledger-clearance: calc(176px + var(--sp-3));
+  }
+
+  .inspector,
+  .inspector .is-spot {
+    scroll-margin-top: var(--ledger-clearance);
   }
 
   .ledger {

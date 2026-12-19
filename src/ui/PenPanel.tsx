@@ -120,10 +120,7 @@ function TrapSummary({ ctx, snap, planet, trap, index, selected }: { ctx: Ctx; s
         type="button"
         className="btn"
         aria-pressed={selected}
-        onClick={() => {
-          showTrapAction(ctx, trap.id)
-          document.querySelector('[aria-label="Inspector"]')?.scrollIntoView({ block: 'nearest' })
-        }}
+        onClick={() => showTrapAction(ctx, trap.id)}
       >
         <span className="btn-main">
           <Icon name="rig" /> {selected ? 'Shown in Inspector' : 'Show'}

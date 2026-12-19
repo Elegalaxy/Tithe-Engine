@@ -97,20 +97,19 @@ On `--surface-3`: faint text is 4.73 (Ember) / **4.13 (Mire, fails; hence the ru
 `<main className="app" data-planet={active}>`; `.app` background `--surface-0` plus a faint accent vignette.
 
 ```
->=1024
+>=1200
 + top bar: [wordmark] [planet tabs] [clock] [stock chips ....] [speed seg] +
-+-------------- grid (canvas) ---------------+---- side 340px ----+
-|                                             | LEDGER STRIP (sticky)|
-|                                             | Inspector (if any)   |
-|                                             | side tabs (S19):     |
-|                                             | Build|Pen|Ship|Stock |
-+---------------------------------------------+----------------------+
++--------------------+--------- grid (canvas) ---------+---- side 340px -----+
+| Inspector (if any) |                                 | LEDGER STRIP (sticky)|
+|                    |                                 | Build|Pen|Ship|Stock |
++--------------------+---------------------------------+----------------------+
 ```
 
-- **Top bar** (one row at >= 1024): wordmark in `--font-display` 1.25rem with a brass rivet; planet tabs inline; clock; stock as compact chips (icon, `.num` quantity, item name as visually hidden text and `title`); speed control right.
+- **Top bar** (one row at >= 1200): wordmark in `--font-display` 1.25rem with a brass rivet; planet tabs inline; clock; stock as compact chips (icon, `.num` quantity, item name as visually hidden text and `title`); speed control right.
 - **Side column** 340px, flex column, gap `--sp-3`. The ledger strip is `position: sticky; top: 0`, fixed height 120px so stage changes never shift layout.
-- **768-1023:** side column 300px; stock chips wrap to a second top-bar row.
-- **< 768:** one column. Top bar: wordmark and speed (full width at 375). Stock chips on a second scrollable row with a right fade mask. Ledger becomes a 56px sticky compact bar (stamp icon, stamp word, shield value, tribute count; tap expands). Then planet tabs (2 columns), canvas (`height: calc((100vw - 16px) * 8 / 12)`), then side panels stacked. Every control >= 44px tall. Breakpoints 1023 and 767 replace the old 600/800.
+- **Inspector:** a nonmodal building panel with its own heading and Close button; absent without a valid selection. The board comes first in keyboard order. Selecting a building to inspect focuses its title; Close or Escape from the panel returns focus to the grid. The rigging shortcut selects its target without moving focus into the Inspector.
+- **768–1199:** the Inspector sits below the board with a capped, scrollable body, preserving the board and side column widths. Stock chips wrap to a second top-bar row. The side column narrows to 300px below 1024.
+- **< 768:** one column. Top bar: wordmark and speed (full width at 375). Stock chips wrap. Ledger becomes a 56px sticky compact bar (stamp icon, stamp word, shield value, tribute count; tap expands). The Inspector sits directly after the canvas and before the side tabs; newly inspected buildings scroll into view below the ledger. Every control >= 44px tall.
 
 ### Ledger strip (`ShieldLedger.tsx`, ledger style)
 
@@ -172,7 +171,7 @@ Feed ring: 4 arc segments with 10-degree gaps, r 0.46 tile, 2.5px; filled in `--
 - **Key-value rows** `.kv`/`.kv-row`: `dt` muted `--fs-sm`; `dd` `--text` weight 600 right-aligned `.num`; groups separated by space, not dividers.
 - **Status chip** `.chip`: 24px, pill, `--surface-2`, 1px status-colour border, icon + word ("Blocked", "Dormant", "Working"). Replaces colour-only `.status-*` spans.
 - **Creature card (Step 19):** 36px glow disc with species icon (dim/hollow by hunger, same rule as canvas), name in `--font-display`, `#id` faint, hunger chip; 3-column trait grid (Speed, Yield, Appetite with sub-label "lower is better"), each a `.num` value plus 10 pips; feed meter.
-- **Building inspector:** header (icon, name, status chip), KV rows, why-row (3px `--warn` bar + icon), config fields, action row (secondary Rotate, destructive Remove).
+- **Building Inspector:** header (building icon and name, Close), status chip and KV rows, why-row (3px `--warn` bar + icon), config fields, action row (secondary Rotate, destructive Remove).
 - **Meters:** feed = 4 segments, 2px gaps, 10px tall, track `--surface-0` with `--border-strong`, fill `--glow` (hungry `--warn`; dormant dashed border + moon icon), label "3 / 4 - Well-fed" with icon, width eases `--dur-med`. Shield (ledger) = 6px, square ends, track `--ledger-bg-2`, 1px `--ledger-rule`, fill `--shield`, ticks at 50/25/10 labelled in small caps, hatched below the cut line, no transition. Progress (egg, trap, ship) = 4px rounded `--accent` fill with time left as `.num`.
 - **Tabs:** planet tabs show a 12px planet disc (`--planet-ember` flame / `--planet-mire` spore cluster; fixed colours since a tab shows its own planet), name, note. Selected = `--surface-1` + 3px `--accent` bottom bar + weight 650. Locked = dashed border, lock icon, "Ship has not landed". Side tabs (Step 19) same pattern at 44px.
 - **Toasts:** `Toast` gets `voice: 'game' | 'ledger'` and tone `'good'`; `showToast(text, tone, voice = 'game')`. Game voice: chitin plate, 3px left bar in tone colour, tone icon. Ledger voice: `--ledger-bg`, `--ledger-ink`, hairline double rules top and bottom, square corners, small-caps header "ASSESSORS' NOTICE", shown 6 s instead of 3.2 s. Fixed position (no layout shift), existing `aria-live`. Only one toast at a time; newest replaces. Limit the "Placed X" toast (noisy when laying belts).

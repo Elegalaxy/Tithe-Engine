@@ -84,7 +84,8 @@ export function removeAt(ctx: Ctx, at: Point): boolean {
 
 export function selectAt(ctx: Ctx, at: Point): void {
   const id = buildingAt(ctx.store.getState().planets[planetOf(ctx)], at.x, at.y)
-  ctx.ui.set({ selectedId: id === ctx.ui.get().selectedId ? null : id })
+  const selectedId = id === ctx.ui.get().selectedId ? null : id
+  ctx.ui.set({ selectedId, inspectorRequest: selectedId === null ? null : { id: selectedId } })
 }
 
 /** Click on a tile (not a belt drag): place with a tool, otherwise select. */
@@ -282,9 +283,13 @@ export function loadBaitAction(ctx: Ctx, at: Point): boolean {
   return ok
 }
 
-/** Select a trap (from the Pen summary): the Inspector above the side tabs then shows its controls. */
+/** Select a trap from the Pen or tutorial, and bring up its controls in the Inspector. */
 export function showTrapAction(ctx: Ctx, id: number): void {
-  ctx.ui.set({ selectedId: id, tool: null, drag: null })
+  if (!ctx.store.getState().planets[planetOf(ctx)].buildings.some((b) => b.id === id && b.kind === 'trap')) {
+    debugLog('[ui] inspector', 'ignored missing trap', planetOf(ctx), id)
+    return
+  }
+  ctx.ui.set({ selectedId: id, inspectorRequest: { id }, tool: null, drag: null })
 }
 
 export function breedAction(ctx: Ctx, a: number, b: number): boolean {

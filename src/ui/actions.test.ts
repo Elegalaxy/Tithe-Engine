@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { Trap } from '../sim/types.ts'
-import { hintAction, loadBaitAction, placeAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
+import { confirmAction, hintAction, loadBaitAction, placeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -60,11 +60,31 @@ describe('trap actions', () => {
     expect(trap().bait).toBeNull()
   })
 
-  it('showTrapAction selects the building and drops the tool', () => {
+  it('Show selects the trap, drops the tool and requests Inspector focus on each click', () => {
     const { ctx, trap } = make()
     ctx.ui.set({ tool: 'belt' })
     showTrapAction(ctx, trap().id)
-    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, tool: null })
+    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, inspectorRequest: { id: trap().id }, tool: null })
+    const request = ctx.ui.get().inspectorRequest
+    showTrapAction(ctx, trap().id)
+    expect(ctx.ui.get().inspectorRequest).not.toBe(request)
+  })
+
+  it('the tutorial requests Inspector focus for the first trap', () => {
+    const { ctx, trap } = make()
+    hintAction(ctx, 'selectTrap', 'ember')
+    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, inspectorRequest: { id: trap().id } })
+  })
+
+  it('grid selection requests Inspector focus by pointer or keyboard, and deselection clears it', () => {
+    const { ctx, trap, at } = make()
+    selectAt(ctx, at)
+    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, inspectorRequest: { id: trap().id } })
+    ctx.ui.setCursor(at, true)
+    confirmAction(ctx)
+    expect(ctx.ui.get()).toMatchObject({ selectedId: null, inspectorRequest: null })
+    confirmAction(ctx)
+    expect(ctx.ui.get()).toMatchObject({ selectedId: trap().id, inspectorRequest: { id: trap().id } })
   })
 })
 
@@ -93,8 +113,14 @@ describe('first rig tutorial shortcut', () => {
     const built = ctx.store.getState().planets.ember.buildings
     const coalHarness = built.find((b) => b.x === coal.x && b.y === coal.y)!
     const otherHarness = built.find((b) => b.x === 0 && b.y === 1)!
+    selectTool(ctx, null)
+    selectAt(ctx, coalHarness)
+    expect(ctx.ui.get().inspectorRequest?.id).toBe(coalHarness.id)
     hintAction(ctx, 'openRig', 'ember')
-    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: coalHarness.id, tool: null })
+    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: coalHarness.id, inspectorRequest: null, tool: null })
+    ctx.ui.set({ selectedId: null, tool: 'harness' })
+    hintAction(ctx, 'openRig', 'ember')
+    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: coalHarness.id, inspectorRequest: null, tool: null })
     ctx.ui.set({ selectedId: otherHarness.id })
     hintAction(ctx, 'openRig', 'ember')
     expect(ctx.ui.get().selectedId).toBe(otherHarness.id)
@@ -130,6 +156,6 @@ describe('ore tutorial shortcuts', () => {
     const oreHarness = buildings.find((b) => b.x === ore.x && b.y === ore.y)!
     ctx.ui.set({ selectedId: coalHarness.id })
     hintAction(ctx, 'openOreRig', 'ember')
-    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: oreHarness.id, tool: null })
+    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: oreHarness.id, inspectorRequest: null, tool: null })
   })
 })
