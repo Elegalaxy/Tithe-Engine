@@ -1,6 +1,6 @@
 // Side tabs (UI_DESIGN section 4, plan Steps 19-20): Build, Pen, Ship and Stock, same look as the
-// planet tabs. The Pen tab shows `used / total` slots so a full pen is visible from the Build tab;
-// the Ship tab shows a one-word status. Counts sit under the name so every tab keeps one height.
+// planet tabs. The Pen tab separates creatures in the pen from `used / total` slots; the Ship tab
+// shows a one-word status. Counts sit under the name so every tab keeps one height.
 
 import { useEffect } from 'react'
 import type { PlanetId } from '../sim/types.ts'
@@ -69,9 +69,12 @@ export default function SidePanel({ ctx, snap, ui, planet }: { ctx: Ctx; snap: S
               {t.name}
             </span>
             {t.id === 'pen' && (
-              <span className="num side-tab-count" title="Pen slots used">
-                {slots.used} / {slots.total}
-              </span>
+              <>
+                <span className="side-tab-count"><span className="num">{slots.penned}</span> in pen</span>
+                <span className="side-tab-count" title="Slots used by penned creatures, rigged creatures, and eggs">
+                  <span className="num">{slots.used}/{slots.total}</span> slots
+                </span>
+              </>
             )}
             {t.id === 'ship' && (
               <span className="side-tab-count" title="Ship status">

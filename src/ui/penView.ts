@@ -81,6 +81,8 @@ export function pipRow(value: number, max: number): boolean[] {
 // ---------------------------------------------------------------- pen: slots and trough
 
 export type SlotsView = {
+  /** Creatures actually in the pen; rigged creatures and eggs still use slots. */
+  penned: number
   used: number
   total: number
   free: number
@@ -94,7 +96,7 @@ export function slotsView(state: GameState, defs: Defs, planet: PlanetId): Slots
   const p = state.planets[planet]
   const pen = defs.tuning.pen
   const used = populationOf(state, planet)
-  const base = { used, total: p.slots, free: freeSlots(state, planet) }
+  const base = { penned: pennedOf(state, planet).length, used, total: p.slots, free: freeSlots(state, planet) }
   if (p.slotBuys >= pen.slotBuyCosts.length) return { ...base, next: null, reason: 'All slot upgrades bought' }
   const cost = pen.slotBuyCosts[p.slotBuys]
   const have = p.stock[SLOT_ITEM] ?? 0

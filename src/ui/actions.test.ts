@@ -100,3 +100,36 @@ describe('first rig tutorial shortcut', () => {
     expect(ctx.ui.get().selectedId).toBe(otherHarness.id)
   })
 })
+
+describe('ore tutorial shortcuts', () => {
+  it('uses the coal trap rather than a trap baited for beetles', () => {
+    const { ctx, trap } = make()
+    const traps = ctx.store.getState().planets.ember.buildings.filter((b) => b.kind === 'trap')
+    trap().bait = 'ore'
+    const coal = traps[1]
+    ctx.ui.set({ tool: 'belt' })
+    hintAction(ctx, 'selectMoleTrap', 'ember')
+    expect(ctx.ui.get()).toMatchObject({ selectedId: coal.id, tool: null })
+    coal.bait = 'coal'
+    hintAction(ctx, 'selectMoleTrap', 'ember')
+    expect(ctx.ui.get().selectedId).toBe(coal.id)
+  })
+
+  it('opens the Pen with the ore harness selected, ignoring the currently selected coal harness', () => {
+    const { ctx } = make()
+    const ember = ctx.store.getState().planets.ember
+    ember.stock = { ...DEFS.buildings.harness!.cost.ember }
+    const coal = ember.deposits.find((d) => d.item === 'coal')!
+    const ore = ember.deposits.find((d) => d.item === 'ore')!
+    selectTool(ctx, 'harness')
+    expect(placeAt(ctx, coal)).toBe(true)
+    ctx.store.getState().planets.ember.stock = { ...DEFS.buildings.harness!.cost.ember }
+    expect(placeAt(ctx, ore)).toBe(true)
+    const buildings = ctx.store.getState().planets.ember.buildings
+    const coalHarness = buildings.find((b) => b.x === coal.x && b.y === coal.y)!
+    const oreHarness = buildings.find((b) => b.x === ore.x && b.y === ore.y)!
+    ctx.ui.set({ selectedId: coalHarness.id })
+    hintAction(ctx, 'openOreRig', 'ember')
+    expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: oreHarness.id, tool: null })
+  })
+})

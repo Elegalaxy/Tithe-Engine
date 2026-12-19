@@ -11,8 +11,9 @@
 // ledger voice only for the shield warning at launch and the first seal.
 
 import { DEFS } from '../content/index.ts'
-import { depositAt } from '../sim/grid.ts'
-import type { GameState, PlanetId } from '../sim/types.ts'
+import { depositAt, missingItem, placeCost } from '../sim/grid.ts'
+import type { Building, GameState, PlanetId, Trap } from '../sim/types.ts'
+import { itemName, pennedOf } from './penView.ts'
 
 export type TutorialId =
   | 'bait' | 'catch' | 'harness' | 'rig' | 'intake' | 'line'
@@ -22,7 +23,7 @@ export type TutorialId =
   | 'stamp' | 'altar'
 export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
-export type TutorialAction = 'openPen' | 'openRig' | 'selectTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
+export type TutorialAction = 'openPen' | 'openRig' | 'openOreRig' | 'selectTrap' | 'selectMoleTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
 
 export type TutorialActionDef = { type: TutorialAction; label: string; /** Planet to show first (the action's grid). */ planet?: PlanetId }
 
@@ -67,6 +68,51 @@ export function firstHarnessCoalHint(state: GameState): { have: number; need: nu
     ? 'Pause and set the coal trap’s Bait to None to reclaim unused bait. If still short, resume and wait for coal relief.'
     : 'Wait for coal relief, then pause to build before the trough takes more.'
   return { have, need, recovery: `${ember.trough > 0 ? 'The pen trough takes coal from stock. ' : ''}${recover}` }
+}
+
+export function emptyOreHarness(state: GameState): Building | undefined {
+  const ember = state.planets.ember
+  return ember.buildings.find((b) => b.kind === 'harness' && b.creatureId === null && depositAt(ember, b.x, b.y) === 'ore')
+}
+
+function readyForMole(trap: Trap): boolean {
+  return trap.bait === 'coal' && (trap.armed || trap.buffer >= DEFS.tuning.trap.baitCost)
+}
+
+/** Reuse a coal trap if possible, otherwise leave other bait alone when an unset trap exists. */
+export function oreMoleTrap(state: GameState): Trap | undefined {
+  const traps = state.planets.ember.buildings.filter((b): b is Trap => b.kind === 'trap')
+  return traps.find(readyForMole) ?? traps.find((t) => t.bait === 'coal') ?? traps.find((t) => t.bait === null) ?? traps[0]
+}
+
+type OreStepHint = {
+  phase: 'bait' | 'catch' | 'save' | 'build' | 'rig'
+  text: string
+  action: TutorialActionDef | null
+}
+
+/** The ore step's instructions follow the mole, the existing rig and current build stock. */
+export function oreStepHint(state: GameState): OreStepHint {
+  const keep = 'Keep the mole in the Pen to drop coal and ore into stock.'
+  if (!pennedOf(state, 'ember').some((c) => c.species === 'mole')) {
+    const trap = oreMoleTrap(state)
+    if (trap !== undefined && readyForMole(trap)) {
+      return { phase: 'catch', text: `Wait for the coal-baited trap to catch a mole. ${keep}`, action: null }
+    }
+    return trap === undefined
+      ? { phase: 'bait', text: `Place a trap and load it with coal to catch a mole. ${keep}`, action: { type: 'openBuild', label: 'Open Build', planet: 'ember' } }
+      : { phase: 'bait', text: `Set a trap’s bait to Coal and press Load bait to catch another mole. ${keep}`, action: { type: 'selectMoleTrap', label: 'Select trap', planet: 'ember' } }
+  }
+  if (emptyOreHarness(state) !== undefined) {
+    return { phase: 'rig', text: 'You already have an empty harness on an ore vein. Open the Pen and press Rig on a mole to mine ore.', action: { type: 'openOreRig', label: 'Open Pen', planet: 'ember' } }
+  }
+  const stock = state.planets.ember.stock
+  const cost = placeCost(state, DEFS, 'ember', 'harness')
+  const missing = missingItem(stock, cost, DEFS.itemOrder)
+  if (missing !== null) {
+    return { phase: 'save', text: `${keep} A harness needs ${missing.amount} more ${itemName(DEFS, missing.item)}.`, action: { type: 'openPen', label: 'Open Pen', planet: 'ember' } }
+  }
+  return { phase: 'build', text: 'You have enough stock. Place a harness on an ore vein, then rig the penned mole in it to mine ore.', action: { type: 'pickHarness', label: 'Pick harness', planet: 'ember' } }
 }
 
 export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
@@ -128,8 +174,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       {
         id: 'ore',
         title: 'Mine ore',
-        text: 'Put a second harness on an ore vein and rig a mole in it. Keep one mole penned: it drops a little ore now and then.',
-        action: { type: 'pickHarness', label: 'Pick harness', planet: 'ember' },
+        text: 'Catch a mole with coal bait and keep it in the Pen to collect ore.',
+        action: null,
         done: (s) => riggedOn(s, 'ore') || has(s, ...PAST_INGOT),
       },
       {

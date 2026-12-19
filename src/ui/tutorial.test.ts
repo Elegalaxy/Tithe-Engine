@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { GameState } from '../sim/types.ts'
-import { hintsVisible, newlyDone, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
+import { hintsVisible, newlyDone, oreStepHint, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 
 const harness = (id: number, x: number, y: number, creatureId: number | null, recipe: string | null = null) =>
   ({ id, kind: 'harness', x, y, dir: 1, tier: 1, creatureId, recipe, input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle' }) as never
@@ -63,7 +63,7 @@ describe('tutorialView', () => {
     expect(v.chapter).toMatchObject({ number: 2, name: 'Ingots', step: 1, stepCount: 3 })
   })
 
-  it('ore step wants a rigged harness on an ore vein', () => {
+  it('keeps the ore step current until the ore harness is rigged, then moves to beetle bait', () => {
     const s = createGame(DEFS, 'tut')
     s.milestones = { firstCatch: 1, firstLine: 2 }
     const coal = depositTile(s, 'ember', 'coal')
@@ -71,9 +71,16 @@ describe('tutorialView', () => {
     s.planets.ember.buildings.push(harness(5, coal.x, coal.y, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
     expect(tutorialView(s).steps.find((r) => r.id === 'ore')?.done).toBe(false)
     const ore = depositTile(s, 'ember', 'ore')
-    s.creatures.push(creature(2, 'mole', 7))
-    s.planets.ember.buildings.push(harness(7, ore.x, ore.y, 2))
+    s.creatures.push(creature(2, 'mole', null))
+    s.planets.ember.buildings.push(harness(7, ore.x, ore.y, null))
+    expect(tutorialView(s).steps.find((r) => r.id === 'ore')?.done).toBe(false)
+    s.creatures[1].rig = 7
+    const b = s.planets.ember.buildings.find((b) => b.id === 7)
+    if (b?.kind !== 'harness') throw new Error('no ore harness')
+    b.creatureId = 2
     expect(tutorialView(s).steps.find((r) => r.id === 'ore')?.done).toBe(true)
+    const v = tutorialView(s)
+    expect(v.steps[v.current ?? 0]?.id).toBe('beetle')
   })
 
   it('skips ahead when later milestones are already reached and ends when all are done', () => {
@@ -200,5 +207,61 @@ describe('hintsVisible', () => {
     expect(hintsVisible(v, false)).toBe(true)
     expect(hintsVisible(v, true)).toBe(false)
     expect(hintsVisible({ ...v, current: null }, false)).toBe(false)
+  })
+})
+
+describe('oreStepHint', () => {
+  const cost = DEFS.buildings.harness!.cost.ember
+
+  it('asks for a coal-baited mole even with build stock if no Ember mole is penned', () => {
+    const s = createGame(DEFS, 'tut')
+    s.planets.ember.stock = { ...cost }
+    s.creatures.push(creature(11, 'mole', 5), creature(12, 'beetle', null), creature(13, 'mole', null, 'mire'))
+    const bait = oreStepHint(s)
+    expect(bait).toMatchObject({ phase: 'bait', action: { type: 'selectMoleTrap' } })
+    expect(bait.text).toContain('Coal')
+    expect(bait.text).toContain('Keep the mole in the Pen')
+
+    const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap')!
+    trap.bait = 'coal'
+    trap.buffer = DEFS.tuning.trap.baitCost - 1
+    expect(oreStepHint(s).phase).toBe('bait')
+    trap.buffer += 1
+    expect(oreStepHint(s)).toMatchObject({ phase: 'catch', action: null })
+    trap.buffer = 0
+    trap.armed = true
+    expect(oreStepHint(s).phase).toBe('catch')
+  })
+
+  it('opens the Pen while either harness material is short, then offers to build at exact cost', () => {
+    const s = createGame(DEFS, 'tut')
+    s.creatures.push(creature(11, 'mole', null))
+    s.planets.ember.stock = { ...cost, ore: cost.ore - 1 }
+    expect(oreStepHint(s)).toMatchObject({ phase: 'save', action: { type: 'openPen' }, text: expect.stringContaining('1 more ore') })
+    s.planets.ember.stock.ore = cost.ore
+    s.planets.ember.stock.coal = cost.coal - 1
+    expect(oreStepHint(s)).toMatchObject({ phase: 'save', action: { type: 'openPen' }, text: expect.stringContaining('1 more coal') })
+    s.planets.ember.stock.coal = cost.coal
+    expect(oreStepHint(s)).toMatchObject({ phase: 'build', action: { type: 'pickHarness', label: 'Pick harness' } })
+  })
+
+  it('offers to rig an empty ore harness without requiring enough stock to replace it', () => {
+    const s = createGame(DEFS, 'tut')
+    s.planets.ember.stock = {}
+    const ore = depositTile(s, 'ember', 'ore')
+    const coal = depositTile(s, 'ember', 'coal')
+    s.planets.ember.buildings.push(harness(5, coal.x, coal.y, null))
+    s.creatures.push(creature(11, 'mole', null))
+    expect(oreStepHint(s).phase).toBe('save')
+    s.planets.ember.buildings.push(harness(6, ore.x, ore.y, null))
+    expect(oreStepHint(s)).toMatchObject({ phase: 'rig', action: { type: 'openOreRig', label: 'Open Pen' } })
+    s.creatures.length = 0
+    expect(oreStepHint(s).phase).toBe('bait')
+  })
+
+  it('offers Build when there is no trap to select', () => {
+    const s = createGame(DEFS, 'tut')
+    s.planets.ember.buildings = []
+    expect(oreStepHint(s)).toMatchObject({ phase: 'bait', action: { type: 'openBuild' } })
   })
 })

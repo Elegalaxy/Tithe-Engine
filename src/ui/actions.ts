@@ -13,6 +13,7 @@ import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
 import { savePrefs } from './prefs.ts'
 import type { GameStore } from './store.ts'
+import { emptyOreHarness, oreMoleTrap } from './tutorial.ts'
 import type { TutorialAction } from './tutorial.ts'
 import type { UiStore } from './uiState.ts'
 
@@ -361,12 +362,14 @@ export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId):
     case 'openPen':
       ctx.ui.set({ sideTab: 'pen' })
       return
-    case 'openRig': {
-      const current = ctx.store.getState().planets[planetOf(ctx)]
+    case 'openRig':
+    case 'openOreRig': {
+      const state = ctx.store.getState()
+      const current = state.planets[planetOf(ctx)]
       const empty = current.buildings.filter((b) => b.kind === 'harness' && b.creatureId === null)
-      const harness = empty.find((b) => b.id === ctx.ui.get().selectedId)
-        ?? empty.find((b) => depositAt(current, b.x, b.y) === 'coal')
-        ?? empty[0]
+      const harness = action === 'openOreRig'
+        ? emptyOreHarness(state)
+        : empty.find((b) => b.id === ctx.ui.get().selectedId) ?? empty.find((b) => depositAt(current, b.x, b.y) === 'coal') ?? empty[0]
       ctx.ui.set({ sideTab: 'pen', selectedId: harness?.id ?? null, tool: null, drag: null })
       debugLog('[ui] tutorial', 'opened Pen for rigging', harness?.id ?? null)
       return
@@ -375,6 +378,13 @@ export function hintAction(ctx: Ctx, action: TutorialAction, planet?: PlanetId):
       const trap = ctx.store.getState().planets[ctx.ui.get().activePlanet].buildings.find((b) => b.kind === 'trap')
       if (trap !== undefined) showTrapAction(ctx, trap.id)
       else ctx.ui.set({ sideTab: 'build' })
+      return
+    }
+    case 'selectMoleTrap': {
+      const trap = oreMoleTrap(ctx.store.getState())
+      if (trap !== undefined) showTrapAction(ctx, trap.id)
+      else ctx.ui.set({ sideTab: 'build' })
+      debugLog('[ui] tutorial', 'selected trap for mole', trap?.id ?? null)
       return
     }
     case 'openBuild':

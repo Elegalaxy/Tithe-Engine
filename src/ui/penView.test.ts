@@ -81,11 +81,14 @@ describe('pipRow and icons', () => {
 })
 
 describe('slots and trough', () => {
-  it('counts penned, rigged and eggs against the slot total', () => {
-    const s = game([creature(1), creature(2)])
+  it('separates creatures in the pen from slots used, on the selected planet only', () => {
+    const s = game([creature(1), creature(2, { rig: 5 }), creature(3, { planet: 'mire', species: 'grub' })])
     s.planets.ember.eggs.push({ id: 9, species: 'mole', traits: { speed: 1, yield: 1, appetite: 5 }, hatchTick: 900 })
     const v = slotsView(s, DEFS, 'ember')
-    expect(v).toMatchObject({ used: 3, total: s.planets.ember.slots, free: s.planets.ember.slots - 3 })
+    expect(v).toMatchObject({ penned: 1, used: 3, total: s.planets.ember.slots, free: s.planets.ember.slots - 3 })
+    expect(slotsView(s, DEFS, 'mire')).toMatchObject({ penned: 1, used: 1, total: s.planets.mire.slots })
+    s.creatures[0].rig = 6
+    expect(slotsView(s, DEFS, 'ember')).toMatchObject({ penned: 0, used: 3 })
   })
 
   it('reports the next cost, the shortfall, and the end of the upgrades', () => {

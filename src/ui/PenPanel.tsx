@@ -1,7 +1,5 @@
-// Pen panel (plan Step 19): slots `used / total` with Buy slots, trough `have / cap`, essence, the
-// read-only trap summary (TB5; the controls are in the Inspector), the creature list (Rig / Top up / Retire, or Unrig / Top up when rigged),
-// the Breed picker and the eggs with countdowns. Rig from here uses the empty harness currently
-// selected on the grid; the harness Inspector offers the same from the other side.
+// Pen panel (plan Step 19): creature list and pen drops first, then slots, trough, essence, traps,
+// the Breed picker and eggs. Rig uses the selected empty harness; trap controls are in the Inspector.
 
 import type { Building, Creature, PlanetId, Trap } from '../sim/types.ts'
 import { buySlotsAction, retireAction, rigAction, showTrapAction, topUpAction, unrigAction } from './actions.ts'
@@ -11,7 +9,7 @@ import ActionButton from './ActionButton.tsx'
 import BreedPicker from './BreedPicker.tsx'
 import CreatureCard from './CreatureCard.tsx'
 import Icon from './Icon.tsx'
-import { creaturesOf, eggView, nextCatchText, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, trapView, troughView } from './penView.ts'
+import { creaturesOf, eggView, itemName, nextCatchText, penDropRates, retireEssence, rigReason, secondsText, slotsView, topUpItems, topUpReason, trapView, troughView } from './penView.ts'
 import type { SpotTarget } from './guide.ts'
 import RetireButton from './RetireButton.tsx'
 import type { Snapshot } from './store.ts'
@@ -21,7 +19,9 @@ function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot
   const rigged = c.rig !== null
   const rigWhy = rigReason(snap.state, defs, c, harness)
   const feedWhy = topUpReason(snap.state, defs, c)
-  const diet = defs.species[c.species]?.diet ?? ''
+  const species = defs.species[c.species]
+  const diet = species?.diet ?? ''
+  const drops = species?.role === 'harvester' ? species.penDrops : []
   const rigPlace = rigged ? snap.state.planets[c.planet].buildings.find((b) => b.id === c.rig) : undefined
   return (
     <li className="pen-item">
@@ -33,7 +33,7 @@ function PenCreature({ ctx, snap, c, harness, spot }: { ctx: Ctx; snap: Snapshot
               Rigged at <span className="num">{rigPlace === undefined ? '?' : `${rigPlace.x}, ${rigPlace.y}`}</span>
             </>
           ) : (
-            'In the pen'
+            <span>In the pen · {drops.length === 0 ? 'No drops' : `Drops ${drops.map((item) => itemName(defs, item)).join(', ')}`}</span>
           )}
         </p>
         <div className="creature-btns">
@@ -146,6 +146,37 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
   const eggs = p.eggs.map((e) => eggView(snap.state, defs, e))
   return (
     <>
+      <section className="panel" aria-label="Creatures">
+        <h2 className="panel-title">
+          Creatures <span className="num panel-count">{creatures.length}</span>
+        </h2>
+        <dl className="kv">
+          <div className="kv-row">
+            <dt title="Idle harvesters in the pen add these to stock, even when hungry">Pen drops / min</dt>
+            <dd>
+              {drops.length === 0 ? (
+                'None'
+              ) : (
+                drops.map((d) => (
+                  <span key={d.item} className="drop-rate">
+                    <Icon name={itemIconName(d.item)} size={14} /> <span className="num">+{d.perMinute.toFixed(1)}</span> {itemName(defs, d.item)}
+                  </span>
+                ))
+              )}
+            </dd>
+          </div>
+        </dl>
+        {creatures.length === 0 ? (
+          <p className="empty-note">No creatures yet. Set bait in a trap and wait for a catch.</p>
+        ) : (
+          <ul className="pen-list">
+            {creatures.map((c) => (
+              <PenCreature key={c.id} ctx={ctx} snap={snap} c={c} harness={harness} spot={spot === 'rig-btn' && c.id === firstUnrigged?.id} />
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="panel" aria-label="Pen">
         <h2 className="panel-title">Pen</h2>
         <dl className="kv">
@@ -164,20 +195,6 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
               <span className="num">
                 {trough.have} / {trough.cap}
               </span>
-            </dd>
-          </div>
-          <div className="kv-row">
-            <dt title="Idle harvesters in the pen add these to stock, even when hungry">Pen drops / min</dt>
-            <dd>
-              {drops.length === 0 ? (
-                'None'
-              ) : (
-                drops.map((d) => (
-                  <span key={d.item} className="drop-rate">
-                    <Icon name={itemIconName(d.item)} size={14} /> <span className="num">+{d.perMinute.toFixed(1)}</span> {defs.items[d.item]?.name.toLowerCase() ?? d.item}
-                  </span>
-                ))
-              )}
             </dd>
           </div>
           <div className="kv-row">
@@ -212,21 +229,6 @@ export default function PenPanel({ ctx, snap, planet, selectedId, spot = null }:
           ))}
         </ul>
         {traps.length === 0 && <p className="empty-note">No traps. Place one from the palette (9).</p>}
-      </section>
-
-      <section className="panel" aria-label="Creatures">
-        <h2 className="panel-title">
-          Creatures <span className="num panel-count">{creatures.length}</span>
-        </h2>
-        {creatures.length === 0 ? (
-          <p className="empty-note">No creatures yet. Set bait in a trap and wait for a catch.</p>
-        ) : (
-          <ul className="pen-list">
-            {creatures.map((c) => (
-              <PenCreature key={c.id} ctx={ctx} snap={snap} c={c} harness={harness} spot={spot === 'rig-btn' && c.id === firstUnrigged?.id} />
-            ))}
-          </ul>
-        )}
       </section>
 
       <BreedPicker ctx={ctx} snap={snap} planet={planet} />
