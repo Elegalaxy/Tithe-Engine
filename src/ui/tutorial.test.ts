@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { GameState } from '../sim/types.ts'
-import { hintsVisible, newlyDone, oreStepHint, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
+import { hintsVisible, newlyDone, oreStepHint, SIDE_STEPS, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
 
 const harness = (id: number, x: number, y: number, creatureId: number | null, recipe: string | null = null) =>
   ({ id, kind: 'harness', x, y, dir: 1, tier: 1, creatureId, recipe, input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle' }) as never
@@ -176,6 +176,9 @@ describe('tutorialView', () => {
     expect(base.total).toBe(TUTORIAL_STEPS.length)
     s.essence = 4
     expect(tutorialView(s).side?.id).toBe('breed')
+    expect(SIDE_STEPS.find((step) => step.id === 'breed')?.text).toContain('unrigged')
+    expect(SIDE_STEPS.find((step) => step.id === 'breed')?.text).toContain('same species')
+    expect(SIDE_STEPS.find((step) => step.id === 'breed')?.text).toContain('free pen slot')
     s.milestones.firstBreed = 5
     expect(tutorialView(s).side).toBeNull()
     // doneCount and current are the same with or without breeding

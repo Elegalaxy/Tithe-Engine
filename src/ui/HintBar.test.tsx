@@ -51,6 +51,9 @@ describe('HintBar', () => {
     const out = html(s)
     expect(out).toContain('Chapter 3: Ship, step 1 of 3')
     expect(out).toContain('Optional: Retire a weak creature')
+    s.essence = 8
+    expect(html(s)).toContain('two unrigged creatures of the same species')
+    expect(html(s)).toContain('free pen slot')
   })
 
   it('counts down to landing, then offers the Mire shortcut while still on Ember', () => {

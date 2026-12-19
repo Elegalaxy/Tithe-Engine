@@ -215,7 +215,7 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
               </div>
               <div className="kv-row">
                 <dt>
-                  Fuel to leave {defs.planets.ember.name} ({fuel.name.toLowerCase()})
+                  Ember stock fuel to leave ({fuel.name.toLowerCase()})
                 </dt>
                 <dd>
                   <Icon name={fuel.enough ? 'ok' : 'warning'} size={14} />{' '}
@@ -238,14 +238,15 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
                 <span className="hint">Hold is empty.</span>
               ) : (
                 cargo.items.map((c) => (
-                  <span key={c.item} className="held-item" title={c.name}>
+                  <span key={c.item} className="held-item" title={c.item === fuel.item ? `${c.name} cargo` : c.name}>
                     <Icon name={itemIconName(c.item)} size={14} />
                     <span className="num">{c.qty}</span>
-                    <span className="visually-hidden">{c.name}</span>
+                    <span className="visually-hidden">{c.item === fuel.item ? `${c.name} cargo` : c.name}</span>
                   </span>
                 ))
               )}
             </p>
+            <p className="hint">Loaded fuel is cargo. Cargo does not power the ship.</p>
             {head.status === 'noFuel' && (
               <p className="why">
                 <Icon name="warning" size={14} /> Not enough {fuel.name.toLowerCase()} on {defs.planets.ember.name} to leave: needs {fuel.need - fuel.have} more.

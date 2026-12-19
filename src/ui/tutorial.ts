@@ -300,7 +300,7 @@ export const SIDE_STEPS: readonly SideStep[] = [
   {
     id: 'breed',
     title: 'Breed two of a kind',
-    text: 'Breed two of a kind in a full pen with the essence, then watch the egg.',
+    text: 'Breed two unrigged creatures of the same species. You need a free pen slot and the essence, then watch the egg.',
     action: { type: 'openPen', label: 'Open Pen' },
     done: (s) => has(s, 'firstBreed'),
   },
