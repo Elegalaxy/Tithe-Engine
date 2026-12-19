@@ -83,6 +83,17 @@ describe('tutorialView', () => {
     expect(v.steps[v.current ?? 0]?.id).toBe('beetle')
   })
 
+  it('sends Catch a beetle to a trap and keeps Smelt copy compact', () => {
+    const beetle = TUTORIAL_STEPS.find((s) => s.id === 'beetle')
+    expect(beetle?.action).toEqual({ type: 'selectTrap', label: 'Select trap', planet: 'ember' })
+    const smelt = TUTORIAL_STEPS.find((s) => s.id === 'smelt')
+    expect(smelt?.text).toContain('plain ground')
+    expect(smelt?.text).toContain('Smelt uses ore')
+    expect(smelt?.text).toContain('coal feeds the beetle')
+    expect(smelt?.text).toContain('suggested arrangement')
+    expect(smelt?.text).toContain('Intake')
+  })
+
   it('skips ahead when later milestones are already reached and ends when all are done', () => {
     const s = createGame(DEFS, 'tut')
     s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3, firstLaunch: 4 }

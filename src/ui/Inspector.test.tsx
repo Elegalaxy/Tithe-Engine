@@ -41,4 +41,24 @@ describe('Inspector', () => {
     expect(load).not.toContain('class="select is-spot"')
     expect(load).toMatch(/class="btn[^"]* is-spot"/)
   })
+
+  it('shows why an idle smelter is waiting, using one batch of ore', () => {
+    const store = createStore(DEFS, createGame(DEFS, 'inspector-smelt'))
+    const ctx = { store, ui: createUiStore() }
+    const s = store.getState()
+    s.creatures.push({
+      id: 20, species: 'beetle', planet: 'ember', speed: 2, yield: 0, appetite: 5,
+      feed: DEFS.tuning.hunger.feedMaxUnits, rig: 8, dropProgress: 0, dropIndex: 0,
+    })
+    s.planets.ember.buildings.push({
+      id: 8, kind: 'harness', x: 5, y: 5, dir: 1, tier: 1, creatureId: 20, recipe: 'smelt',
+      input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle',
+    })
+    const out = renderToStaticMarkup(
+      <Inspector ctx={ctx} snap={store.getSnapshot()} selectedId={8} focusRequest={null} planet="ember" onClose={() => undefined} />,
+    )
+    expect(out).toContain('Idle')
+    expect(out).toContain('Smelt needs 2 ore.')
+    expect(out).not.toContain('Smelt needs 4 ore')
+  })
 })

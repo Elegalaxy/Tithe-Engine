@@ -1,11 +1,50 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
+import { LAYOUT_SETUP, LAYOUTS } from '../content/layouts.ts'
+import { applyCommand } from '../sim/commands.ts'
 import { createGame } from '../sim/game.ts'
-import type { GameState } from '../sim/types.ts'
+import { applyLayout } from '../sim/layout.ts'
+import { runTicks } from '../sim/tick.ts'
+import type { Building, Creature, GameState } from '../sim/types.ts'
 import { buildingWhy, paletteReason, reasonText } from './blockReason.ts'
 import { paletteKinds } from './palette.ts'
 
 const game = (): GameState => createGame(DEFS, 'test')
+
+type Harness = Extract<Building, { kind: 'harness' }>
+
+function creature(id: number, species: string, over: Partial<Creature> = {}): Creature {
+  return {
+    id,
+    species,
+    planet: species === 'moth' || species === 'grub' ? 'mire' : 'ember',
+    speed: 2,
+    yield: 0,
+    appetite: 5,
+    feed: DEFS.tuning.hunger.feedMaxUnits,
+    rig: null,
+    dropProgress: 0,
+    dropIndex: 0,
+    ...over,
+  }
+}
+
+function harness(over: Partial<Harness> & Pick<Harness, 'id' | 'x' | 'y'>): Harness {
+  return {
+    kind: 'harness',
+    dir: 1,
+    tier: 1,
+    creatureId: null,
+    recipe: null,
+    input: {},
+    output: [],
+    progress: 0,
+    rr: 0,
+    side2: false,
+    status: 'idle',
+    ...over,
+  }
+}
 
 describe('reasonText', () => {
   it('turns sim reasons into short text', () => {
@@ -88,6 +127,68 @@ describe('buildingWhy', () => {
     }
     expect(buildingWhy(s, DEFS, 'ember', harness)).toMatch(/dormant/)
     expect(planet.size.width).toBe(12)
+  })
+
+  it('names the missing batch for an idle smelter, not the input buffer cap', () => {
+    const s = game()
+    const beetle = creature(20, 'beetle', { rig: 8 })
+    s.creatures.push(beetle)
+    const empty = harness({ id: 8, x: 5, y: 5, creatureId: 20, recipe: 'smelt', input: {}, status: 'idle' })
+    expect(buildingWhy(s, DEFS, 'ember', empty)).toBe('Smelt needs 2 ore.')
+    expect(buildingWhy(s, DEFS, 'ember', empty)).not.toMatch(/4/)
+    const one = { ...empty, input: { ore: 1 } }
+    expect(buildingWhy(s, DEFS, 'ember', one)).toBe('Smelt needs 1 more ore.')
+  })
+
+  it('uses the automatic Weave recipe when a moth harness has no stored recipe', () => {
+    const s = game()
+    s.planets.mire.unlocked = true
+    s.creatures.push(creature(21, 'moth', { rig: 9 }))
+    const moth = harness({ id: 9, x: 4, y: 4, creatureId: 21, recipe: null, input: { spores: 1 }, status: 'idle' })
+    expect(buildingWhy(s, DEFS, 'mire', moth)).toBe('Weave needs 2 more spores.')
+  })
+
+  it('does not warn about missing inputs while a batch is running, and keeps blocked and dormant first', () => {
+    const s = game()
+    s.creatures.push(creature(20, 'beetle', { rig: 8 }))
+    const running = harness({
+      id: 8, x: 5, y: 5, creatureId: 20, recipe: 'smelt', input: {}, progress: 40, status: 'ok',
+    })
+    expect(buildingWhy(s, DEFS, 'ember', running)).toBeNull()
+    const blocked = harness({
+      id: 8, x: 11, y: 0, creatureId: 20, recipe: 'smelt', input: {}, status: 'blocked',
+      output: [{ id: 90, type: 'ingot', made: true }],
+    })
+    expect(buildingWhy(s, DEFS, 'ember', blocked)).toBe('It faces the edge of the grid.')
+    s.creatures[0]!.feed = 0
+    const dormant = harness({ id: 8, x: 5, y: 5, creatureId: 20, recipe: 'smelt', input: {}, status: 'dormant' })
+    expect(buildingWhy(s, DEFS, 'ember', dormant)).toBe('The creature is dormant (out of coal). Top up, or belt coal into the harness.')
+  })
+
+  it('explains an idle smelter after the ore belt is cut on the ingot line', () => {
+    const laid = applyLayout(createGame(DEFS, 'ingot-why'), DEFS, LAYOUTS.ingotLine ?? [], LAYOUT_SETUP.ingotLine)
+    expect(laid.rejected).toEqual([])
+    let s = laid.state
+    for (let i = 0; i < 400 && s.milestones.firstIngot === undefined; i += 1) s = runTicks(s, DEFS, 1)
+    expect(s.milestones.firstIngot).toBeDefined()
+    const cut = applyCommand(s, DEFS, { type: 'remove', planet: 'ember', x: 4, y: 5 })
+    expect(cut.result.ok).toBe(true)
+    s = cut.state
+    const beetleOf = (state: GameState) => {
+      const b = state.planets.ember.buildings.find((o) => o.kind === 'harness' && o.x === 5 && o.y === 5)
+      if (b?.kind !== 'harness') throw new Error('no smelter')
+      return b
+    }
+    for (let i = 0; i < 400; i += 1) {
+      s = runTicks(s, DEFS, 1)
+      const b = beetleOf(s)
+      if (b.status === 'idle' && b.progress === 0 && (b.input.ore ?? 0) < 2) break
+    }
+    const idle = beetleOf(s)
+    const have = idle.input.ore ?? 0
+    expect(idle.status).toBe('idle')
+    expect(have).toBeLessThan(2)
+    expect(buildingWhy(s, DEFS, 'ember', idle)).toBe(have === 0 ? 'Smelt needs 2 ore.' : 'Smelt needs 1 more ore.')
   })
 })
 

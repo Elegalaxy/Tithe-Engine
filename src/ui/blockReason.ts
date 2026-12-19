@@ -5,6 +5,7 @@
 // The sim's own `canPlace` / `missingItem` stay the single source of truth for the rules.
 
 import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
+import { activeRecipe } from '../sim/harness.ts'
 import type { Building, BuildingKind, Defs, GameState, PlanetId } from '../sim/types.ts'
 import { dirName } from './format.ts'
 import { trapView } from './penView.ts'
@@ -19,6 +20,50 @@ function planetName(defs: Defs, id: string): string {
 
 function capitalize(text: string): string {
   return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1)
+}
+
+function joinNeeds(parts: string[]): string {
+  if (parts.length <= 1) return parts[0] ?? ''
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}
+
+function riggedOn(state: GameState, b: Building) {
+  if (b.kind !== 'harness' || b.creatureId === null) return undefined
+  return state.creatures.find((c) => c.id === b.creatureId)
+}
+
+/** Dormant harness: name the diet and a feed action. Unknown species keep the generic line. */
+function dormantWhy(state: GameState, defs: Defs, b: Building): string {
+  const creature = riggedOn(state, b)
+  const species = creature === undefined ? undefined : defs.species[creature.species]
+  if (species === undefined) return 'The creature is dormant (out of food). Feed it.'
+  const diet = itemName(defs, species.diet)
+  return `The creature is dormant (out of ${diet}). Top up, or belt ${diet} into the harness.`
+}
+
+/**
+ * Idle processor at a batch boundary: name the missing quantity for one recipe batch.
+ * Buffer capacity is not the batch size. A running cycle (progress > 0) has already spent its inputs.
+ */
+function idleProcessorWhy(state: GameState, defs: Defs, b: Building): string | null {
+  if (b.kind !== 'harness' || b.progress !== 0) return null
+  const creature = riggedOn(state, b)
+  if (creature === undefined) return null
+  const species = defs.species[creature.species]
+  if (species === undefined) return null
+  const recipe = activeRecipe(defs, species, b)
+  if (recipe === null) return null
+  const missing: string[] = []
+  for (const [item, qty] of Object.entries(recipe.inputs)) {
+    const have = b.input[item] ?? 0
+    const need = qty - have
+    if (need <= 0) continue
+    const name = itemName(defs, item)
+    missing.push(have === 0 ? `${need} ${name}` : `${need} more ${name}`)
+  }
+  if (missing.length === 0) return null
+  return `${recipe.name} needs ${joinNeeds(missing)}.`
 }
 
 /** Short player-facing text for a sim reject reason. Unknown reasons are shown capitalised. */
@@ -100,9 +145,16 @@ export function buildingWhy(state: GameState, defs: Defs, planet: PlanetId, b: B
     case 'empty':
       return b.kind === 'harness' ? 'No creature is rigged here.' : null
     case 'dormant':
-      return 'The creature is dormant (out of food). Feed it.'
+      return dormantWhy(state, defs, b)
     case 'blocked':
       break
+    case 'idle':
+      if (b.kind === 'harness') {
+        const idle = idleProcessorWhy(state, defs, b)
+        if (idle !== null) return idle
+      }
+      if (b.kind === 'dispenser' && b.item === null) return 'No item chosen: pick what to dispense.'
+      return null
     default:
       if (b.kind === 'dispenser' && b.item === null) return 'No item chosen: pick what to dispense.'
       return null
