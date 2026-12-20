@@ -108,7 +108,7 @@ On `--surface-3`: faint text is 4.73 (Ember) / **4.13 (Mire, fails; hence the ru
 - **Top bar** (one row at >= 1200): wordmark in `--font-display` 1.25rem with a brass rivet; planet tabs inline; clock; stock as compact chips (icon, `.num` quantity, item name as visually hidden text and `title`); speed control right.
 - **Side column** 340px, flex column, gap `--sp-3`. The ledger strip is `position: sticky; top: 0`, fixed height 120px so stage changes never shift layout.
 - **Inspector:** a nonmodal building panel with its own heading and Close button; absent without a valid selection. The board comes first in keyboard order. Selecting a building to inspect focuses its title; Close or Escape from the panel returns focus to the grid. The rigging shortcut selects its target without moving focus into the Inspector.
-- **768–1199:** the Inspector sits below the board with a capped, scrollable body, preserving the board and side column widths. Stock chips wrap to a second top-bar row. The side column narrows to 300px below 1024.
+- **768–1199:** the Inspector takes the top of the side column (at most 65% of its height, scrollable body) with the ledger (as its 56px compact bar, tap expands) and tabs below it, so the board keeps its full size. Stock chips wrap to a second top-bar row. The side column narrows to 300px below 1024.
 - **< 768:** one column. Top bar: wordmark and speed (full width at 375). Stock chips wrap. Ledger becomes a 56px sticky compact bar (stamp icon, stamp word, shield value, tribute count; tap expands). The Inspector sits directly after the canvas and before the side tabs; newly inspected buildings scroll into view below the ledger. Every control >= 44px tall.
 
 ### Ledger strip (`ShieldLedger.tsx`, ledger style)

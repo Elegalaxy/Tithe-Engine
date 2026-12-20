@@ -215,7 +215,7 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
               </div>
               <div className="kv-row">
                 <dt>
-                  Ember stock fuel to leave ({fuel.name.toLowerCase()})
+                  {`Ember stock ${fuel.name.toLowerCase()} to leave`}
                 </dt>
                 <dd>
                   <Icon name={fuel.enough ? 'ok' : 'warning'} size={14} />{' '}
