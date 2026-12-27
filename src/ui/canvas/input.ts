@@ -162,7 +162,9 @@ function trapInfo(state: GameState, defs: Defs, planetId: PlanetId, b: Trap): st
   const held = `${b.buffer}/${cfg.bufferCap} held`
   switch (trapStatus(state, defs, planetId, b)) {
     case 'waitingBait':
-      return `Trap: ${bait} bait, ${held}. Needs ${Math.max(0, cfg.baitCost - b.buffer)} more bait loaded to arm.`
+      return b.buffer >= cfg.baitCost
+        ? `Trap: ${bait} bait, ${held}. Arms when the game runs.`
+        : `Trap: ${bait} bait, ${held}. Needs ${cfg.baitCost - b.buffer} more bait loaded to arm.`
     case 'penFull':
       return `Trap: ${bait} bait, ${held}. Pen full: the catch waits for a free slot.`
     default:

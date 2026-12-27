@@ -155,12 +155,14 @@ export function trapView(state: GameState, defs: Defs, planet: PlanetId, trap: T
     case 'waitingBait': {
       const bait = trap.bait ?? ''
       const missing = Math.max(0, cfg.baitCost - trap.buffer)
+      // Loaded but not ticked yet (a paused game): not short of bait.
+      if (missing === 0) return { ...base, icon: 'clock', tone: 'muted', word: 'Ready', note: 'Arms when the game runs.', progress: 0, secondsLeft: null }
       return {
         ...base,
         icon: 'clock',
         tone: 'warn',
         word: 'Needs bait',
-        note: missing > 0 ? `Needs ${missing} more ${itemName(defs, bait)} loaded.` : 'Baiting on the next tick.',
+        note: `Needs ${missing} more ${itemName(defs, bait)} loaded.`,
         progress: 0,
         secondsLeft: null,
       }
@@ -183,7 +185,7 @@ export function nextCatchText(v: TrapView): string {
     case 'penFull':
       return 'Held: pen full'
     case 'waitingBait':
-      return 'Waiting for bait'
+      return v.word === 'Ready' ? 'Starts when running' : 'Waiting for bait'
     case 'idle':
       return 'No bait set'
   }

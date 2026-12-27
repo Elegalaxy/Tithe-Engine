@@ -125,6 +125,11 @@ describe('trapView', () => {
     const waiting = trapView(s, DEFS, 'ember', trap, 0)
     expect(waiting).toMatchObject({ status: 'waitingBait', word: 'Needs bait', catches: 'Cinder mole' })
     expect(waiting.note).toBe(`Needs ${DEFS.tuning.trap.baitCost - trap.buffer} more coal loaded.`)
+    const short = trap.buffer
+    trap.buffer = DEFS.tuning.trap.baitCost
+    const ready = trapView(s, DEFS, 'ember', trap, 0)
+    expect([ready.word, nextCatchText(ready)]).toEqual(['Ready', 'Starts when running'])
+    trap.buffer = short
     trap.armed = true
     trap.progress = catchTicks / 2
     const armed = trapView(s, DEFS, 'ember', trap, 0)
