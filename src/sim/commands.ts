@@ -11,7 +11,7 @@ import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
 import { unlockedRecipes } from './harness.ts'
 import { freeSlots } from './pen.ts'
-import { isManifestItem } from './ship.ts'
+import { isManifestItem, shipCapacity } from './ship.ts'
 import { baitItems } from './traps.ts'
 import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, placeCost, removeRefund, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
@@ -441,11 +441,11 @@ function repairShip(state: GameState, defs: Defs, cmd: Extract<Command, { type: 
   return { state: next, result: { ok: true } }
 }
 
-/** setManifest: quota (0..manifestMax) of one item loaded when docked at `from`. */
+/** setManifest: quota (0..shipCapacity) of one item loaded when docked at `from`. */
 function setManifest(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'setManifest' }>): ApplyOutcome {
   if (!isPlanetId(cmd.from)) return reject(state, cmd, 'invalid command')
   if (typeof cmd.item !== 'string' || !isManifestItem(cmd.item, defs)) return reject(state, cmd, 'unknown item')
-  const max = defs.tuning.ship.manifestMax
+  const max = shipCapacity(state, defs)
   if (!Number.isInteger(cmd.qty) || cmd.qty < 0 || cmd.qty > max) return reject(state, cmd, `quota must be 0 to ${max}`)
   const next = structuredClone(state)
   next.ship.manifest[cmd.from][cmd.item] = cmd.qty

@@ -43,7 +43,6 @@ const DEFS: Defs = {
       dockWaitTicks: 600,
       fuelPerTrip: 4,
       fuelItem: 'fuel',
-      manifestMax: 40,
       defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 } },
     },
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },

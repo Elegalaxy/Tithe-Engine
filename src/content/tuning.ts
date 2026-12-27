@@ -77,7 +77,6 @@ export const TUNING: Tuning = {
     dockWaitTicks: 60 * SECOND,
     fuelPerTrip: 4,
     fuelItem: 'fuel',
-    manifestMax: 40,
     defaultManifest: {
       ember: { coal: 10, ingot: 8 },
       mire: { cloth: 40 },
@@ -100,10 +99,10 @@ export const TUNING: Tuning = {
     lockdownEndsAtPoints: 10,
   },
   // GAME_DESIGN 11 tier table: tier 1 = 25 seals, +2 shield each, +2 pen slots per planet;
-  // tier 2 = 30 censers, +3 shield each.
+  // tier 2 = 30 censers, +3 shield each, then the hold takes 60 and both planets grow to 12 x 12.
   tiers: [
     { good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 },
-    { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0 },
+    { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0, shipCapacity: 60, expandGrid: true },
   ],
   // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% of online drain
   // (7.5% returns with tier 3; lookups clamp to the last entry);

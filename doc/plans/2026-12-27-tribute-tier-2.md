@@ -56,7 +56,7 @@ Status: done
 
 ## T2-3: hold 60 and grid 12x12
 
-Status: todo
+Status: done
 
 - Tier entry gains `shipCapacity?: number` and `expandGrid?: boolean`; `PlanetDef.expansion?: { width, height, deposits }`.
 - Tier 2: `shipCapacity: 60`, `expandGrid: true`. Expansion is 12x12, new rows at the bottom. New deposits: Ember coal (1,9), ore (1,10); Mire spores (1,9) and (1,10).
@@ -118,3 +118,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 - 2026-12-28: T2-1 done. Save v3, golden hash `58bb2e054b354134` -> `c0b07ae7dd0f2385` (state shape only: the new run converted back to the v2 layout hashes to the old value). Floor and casual 20-seed output identical before and after. Floor median tier 1 22.7 min, casual 29.3 min.
 - 2026-12-28: T2-2 done. Resin, censer, Cure and Cast (locked until tribute tier 2), tier-2 entry, drain clamps at 1.5/min. No save or golden-hash change; floor and casual 20-seed output identical before and after. Resin and censer use the fallback art until T2-4. The tier-2 receipt still shows tier-1 copy until T2-5.
 - 2026-12-28: T2-4 done. Resin and censer art and `--item-resin`, recipe icon row, buffer pips capped at 12, `--grid-ratio`, `?tier=2|3` (never loads or saves). Browser check at 375/768/1024/1440 not yet done.
+- 2026-12-28: T2-3 done. Tier 2 gives hold 60 (also the quota limit) and 12x12 planets with 2 new deposits each (`sim/grow.ts`). `checkTiers` rechecks growth every call, so saves that had already completed tier 2 grow on their first tick or offline catch-up. No save or hash change; floor and casual 20-seed output identical before and after. Not checked in a browser.

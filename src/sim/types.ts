@@ -71,6 +71,8 @@ export type PlanetDef = {
   trapTiles?: { x: number; y: number }[]
   startStock: Record<ItemId, number>
   startsUnlocked: boolean
+  /** The larger grid a tier with `expandGrid` opens; `deposits` are only the new ones. */
+  expansion?: { width: number; height: number; deposits: DepositDef[] }
 }
 
 export type Traits = { speed: number; yield: number; appetite: number }
@@ -149,7 +151,6 @@ export type Tuning = {
     dockWaitTicks: number
     fuelPerTrip: number
     fuelItem: ItemId
-    manifestMax: number
     /** Default quota per direction, keyed by origin planet. */
     defaultManifest: Record<PlanetId, Record<ItemId, number>>
   }
@@ -174,6 +175,10 @@ export type Tuning = {
     needed: number
     shieldPerGood: number
     bonusSlotsPerPlanet: number
+    /** Ship hold once this tier is complete (omitted = no change). */
+    shipCapacity?: number
+    /** Completing this tier grows every planet to its `expansion`. */
+    expandGrid?: boolean
   }[]
   /** GAME_DESIGN 4 and 15 D6, D7, D9 (offline catch-up). */
   offline: {

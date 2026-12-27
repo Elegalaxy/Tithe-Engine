@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from '../sim/commands.ts'
 import { createGame } from '../sim/game.ts'
+import { growPlanet } from '../sim/grow.ts'
 import { stateHash } from '../sim/hash.ts'
 import { applyLayout } from '../sim/layout.ts'
 import { applyOffline } from '../sim/offline.ts'
@@ -71,7 +72,7 @@ const DEFS: Defs = {
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
     ship: {
       repairCost: { ingot: 4 }, capacity: 40, travelTicks: 1200, dockWaitTicks: 600, fuelPerTrip: 4, fuelItem: 'fuel',
-      manifestMax: 40, defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 } },
+      defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 } },
     },
     breeding: { essenceCost: 8, incubationTicks: 900, mutationPct: 20, mutationStep: 1 },
     trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 }, bufferCap: 6 },
@@ -227,6 +228,18 @@ describe('round trip', () => {
     const before = stateHash(s)
     serialize(s)
     expect(stateHash(s)).toBe(before)
+  })
+})
+
+describe('grown grid (tier 2)', () => {
+  it('round-trips a 12 x 12 planet with its new deposits and a building on the new rows', () => {
+    const grown = coalLine()
+    growPlanet(grown.planets.ember, { width: 12, height: 12, deposits: [{ x: 1, y: 9, item: 'coal' }] })
+    const s = applyCommand(grown, DEFS, put('belt', 4, 11)).state
+    const r = parseSave(serialize(s))
+    expect(r.ok && r.state.planets.ember.size).toEqual({ width: 12, height: 12 })
+    expect(r.ok && stateHash(r.state)).toBe(stateHash(s))
+    expect(s.planets.ember.tiles[11 * 12 + 4]).not.toBeNull()
   })
 })
 

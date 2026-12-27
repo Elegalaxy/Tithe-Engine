@@ -1,9 +1,9 @@
 // Ship panel logic (plan Step 20), pure: where the ship is, its timer, cargo, the fuel check, the
 // repair cost with a reason, and the manifest rows with their warnings. Rules come from
-// `sim/ship.ts` (status, cargo) and `defs.tuning.ship`; nothing is hard-coded here.
+// `sim/ship.ts` (status, cargo, hold size) and `defs.tuning.ship`; nothing is hard-coded here.
 
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
-import { cargoTotal, fuelNeeded, shipStatus } from '../sim/ship.ts'
+import { cargoTotal, fuelNeeded, shipCapacity, shipStatus } from '../sim/ship.ts'
 import type { ShipStatus } from '../sim/ship.ts'
 import type { Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
 import { itemOrder } from './knownItems.ts'
@@ -49,7 +49,7 @@ export function shipTimer(state: GameState, defs: Defs): ShipTimer | null {
     return { label: `Lands on ${dest} in`, secondsLeft: Math.ceil(left / TICKS_PER_SECOND), progress: clamp01(ship.timer / cfg.travelTicks) }
   }
   if (status === 'noFuel') return { label: 'Waiting for fuel', secondsLeft: null, progress: 1 }
-  const full = cargoTotal(state) >= cfg.capacity
+  const full = cargoTotal(state) >= shipCapacity(state, defs)
   if (full) return { label: 'Hold is full, leaving', secondsLeft: 0, progress: 1 }
   const left = Math.max(0, cfg.dockWaitTicks - ship.timer)
   return { label: 'Leaves when loaded, full, or in', secondsLeft: Math.ceil(left / TICKS_PER_SECOND), progress: clamp01(ship.timer / cfg.dockWaitTicks) }
@@ -67,7 +67,7 @@ export function cargoView(state: GameState, defs: Defs): CargoView {
     const qty = state.ship.cargo[item] ?? 0
     if (qty > 0) items.push({ item, name: defs.items[item]?.name ?? item, qty })
   }
-  return { total: cargoTotal(state), capacity: defs.tuning.ship.capacity, items }
+  return { total: cargoTotal(state), capacity: shipCapacity(state, defs), items }
 }
 
 export type FuelView = { item: ItemId; name: string; need: number; have: number; enough: boolean }
@@ -116,6 +116,7 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
   const cfg = defs.tuning.ship
   const quotas = state.ship.manifest[from]
   const stock = state.planets[from].stock
+  const capacity = shipCapacity(state, defs)
   const to: PlanetId = from === 'ember' ? 'mire' : 'ember'
   const rows: ManifestRow[] = []
   const addable: ManifestView['addable'] = []
@@ -125,7 +126,7 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
     const qty = quotas[item] ?? 0
     const name = defs.items[item]?.name ?? item
     if (qty > 0) {
-      rows.push({ item, name, qty, stock: stock[item] ?? 0, max: cfg.manifestMax })
+      rows.push({ item, name, qty, stock: stock[item] ?? 0, max: capacity })
       total += qty
     } else if (known.includes(item)) addable.push({ item, name })
   }
@@ -138,13 +139,13 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
       warnings.push(`${row.name} quota draws on ${home} stock: the trip needs ${cfg.fuelPerTrip} ${itemLabel(defs, cfg.fuelItem)} to leave.`)
     }
   }
-  if (total > cfg.capacity) {
-    warnings.push(`Quotas total ${total} but the hold takes ${cfg.capacity}; items later in the list may not fit.`)
+  if (total > capacity) {
+    warnings.push(`Quotas total ${total} but the hold takes ${capacity}; items later in the list may not fit.`)
   }
-  return { from, to, rows, addable, total, capacity: cfg.capacity, warnings }
+  return { from, to, rows, addable, total, capacity, warnings }
 }
 
-/** Next quota after a stepper press, kept inside 0..manifestMax. */
+/** Next quota after a stepper press, kept inside 0..max. */
 export function stepQuota(qty: number, delta: number, max: number): number {
   return Math.max(0, Math.min(max, Math.round(qty + delta)))
 }

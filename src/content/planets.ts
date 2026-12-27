@@ -1,4 +1,4 @@
-// Planets (GAME_DESIGN 8.1 grid 12 x 8, 5.4 slots, 6 traps, 9 start kit, 15 D8 and D10 deposits).
+// Planets (GAME_DESIGN 8.1 grid 12 x 8, 12 x 12 after tribute tier 2, 5.4 slots, 6 traps, 9 start kit, 15 D8 and D10 deposits).
 
 import type { PlanetDef, PlanetId } from '../sim/types.ts'
 
@@ -23,6 +23,14 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
     ],
     startStock: { coal: 12, ore: 6 },
     startsUnlocked: true,
+    expansion: {
+      width: 12,
+      height: 12,
+      deposits: [
+        { x: 1, y: 9, item: 'coal' },
+        { x: 1, y: 10, item: 'ore' },
+      ],
+    },
   },
   mire: {
     id: 'mire',
@@ -40,5 +48,13 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
     trapTiles: [{ x: 2, y: 0 }],
     startStock: {},
     startsUnlocked: false,
+    expansion: {
+      width: 12,
+      height: 12,
+      deposits: [
+        { x: 1, y: 9, item: 'spores' },
+        { x: 1, y: 10, item: 'spores' },
+      ],
+    },
   },
 }

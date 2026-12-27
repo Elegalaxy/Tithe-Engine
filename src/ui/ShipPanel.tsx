@@ -33,7 +33,7 @@ function Meter({ label, value, max }: { label: string; value: number; max: numbe
 
 function Manifest({ ctx, view }: { ctx: Ctx; view: ManifestView }) {
   const { defs } = ctx.store
-  const max = defs.tuning.ship.manifestMax
+  const max = view.capacity
   const fromName = defs.planets[view.from]?.name ?? view.from
   const toName = defs.planets[view.to]?.name ?? view.to
   const set = (item: string, qty: number): void => {

@@ -11,10 +11,13 @@
 //   Lockdown: starts at 0 units, ends at lockdownEndsAtPoints or more (hysteresis); harness workPct reads it.
 //   Tier n ends when `tribute.given[tiers[n - 1].good]` reaches its needed count: tribute.tier n + 1,
 //     +bonusSlotsPerPlanet slots on each planet, milestone `tier<n>`; tier 1 also sets `flags.tier1Complete`
-//     (unlocks harness tier 2 in Step 14). Each tier is applied once, in order.
+//     (unlocks harness tier 2 in Step 14). Each tier is applied once, in order. A completed tier with
+//     `expandGrid` grows the planets (grow.ts); this is rechecked on every call, so a save that completed the
+//     tier before growth existed grows too.
 //   `tuning.shield.enabled` off skips drain, warnings, cut and lockdown (tribute still counts).
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
+import { growPlanet } from './grow.ts'
 import type { Defs, GameState, ItemId, PlanetId } from './types.ts'
 
 const PLANETS: PlanetId[] = ['ember', 'mire']
@@ -96,12 +99,22 @@ function stepDrain(state: GameState, defs: Defs): void {
   }
 }
 
+/** Grows the planets when a completed tier asks for it; `growPlanet` does nothing on a grown planet. */
+function growForTiers(state: GameState, defs: Defs): void {
+  const completed = defs.tuning.tiers?.slice(0, state.tribute.tier - 1) ?? []
+  if (!completed.some((t) => t.expandGrid === true)) return
+  for (const id of PLANETS) {
+    const expansion = defs.planets[id].expansion
+    if (expansion !== undefined) growPlanet(state.planets[id], expansion)
+  }
+}
+
 /** Completes every tier whose quota is met, in order (also used by offline catch-up). */
 export function checkTiers(state: GameState, defs: Defs): void {
   for (;;) {
     const n = state.tribute.tier
     const tier = defs.tuning.tiers?.[n - 1]
-    if (tier === undefined || (state.tribute.given[tier.good] ?? 0) < tier.needed) return
+    if (tier === undefined || (state.tribute.given[tier.good] ?? 0) < tier.needed) break
     state.tribute.tier = n + 1
     if (n === 1) state.flags.tier1Complete = true
     for (const id of PLANETS) state.planets[id].slots += tier.bonusSlotsPerPlanet
@@ -109,6 +122,7 @@ export function checkTiers(state: GameState, defs: Defs): void {
     state.events.push({ type: 'tierComplete', tick: state.tick, tier: n })
     state.events.push({ type: 'milestone', tick: state.tick, id: `tier${n}` })
   }
+  growForTiers(state, defs)
 }
 
 /** Shield and tribute hook, run after the ship each tick. Mutates `state`. */
