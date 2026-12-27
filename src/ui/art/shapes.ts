@@ -18,8 +18,12 @@ export const SHAPES = {
   ingot: 'M7 6h10l5 12H2z M8.2 8h7.6l3.4 8H4.8z',
   cloth:
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 8h10v1.6H7z M7 11.2h10v1.6H7z M7 14.4h10v1.6H7z',
+  resin:
+    'M8 3h8l5 7-3 9-7 2-7-7z M9.500 6L7 11.500l3.500 2.500 1.200-6z M13.500 16l4-3-1.500 4.500z',
   fuel: 'M12 2c4 5 7 8.5 7 12.5a7 7 0 0 1-14 0C5 10.5 8 7 12 2z M11.2 9h1.6v8h-1.6z',
   seal: 'M12 1.5l10.5 10.5L12 22.5 1.5 12z M12 4.5l7.5 7.5-7.5 7.5L4.5 12z M12 9l3 3-3 3-3-3z',
+  censer:
+    'M9 1.500h6V4H9z M12 4.500l9 9-9 9-9-9z M8 12h1.800v3H8z M11.100 11h1.800v5h-1.800z M14.200 12H16v3h-1.800z',
 
   // buildings
   belt: 'M3 9h11V5l7 7-7 7v-4H3z',
@@ -106,6 +110,8 @@ export function itemIconName(id: string): IconName {
     case 'cloth':
     case 'fuel':
     case 'seal':
+    case 'resin':
+    case 'censer':
       return id
     default:
       return 'noRecipe'

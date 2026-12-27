@@ -67,7 +67,7 @@ Status: todo
 
 ## T2-4: UI only
 
-Status: todo
+Status: done
 
 - `art/shapes.ts`, `canvas/draw.ts`, `styles.css`: resin is a faceted nugget, token `--item-resin: #8fd6c4`; censer is a ledger-ink diamond with a cap and three vents. Add them to `itemIconName`, `itemColor`, the item drawing switch and `Palette`; extend `tests/contrast.test.ts` (3:1 against both belt sheaths).
 - `HarnessControls`: show the recipe inputs and output as icon + count under the select; cap buffer pips at 12 segments filled proportionally, keep the exact `n / max`.
@@ -117,3 +117,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 - 2026-12-28: plan approved and written out in full.
 - 2026-12-28: T2-1 done. Save v3, golden hash `58bb2e054b354134` -> `c0b07ae7dd0f2385` (state shape only: the new run converted back to the v2 layout hashes to the old value). Floor and casual 20-seed output identical before and after. Floor median tier 1 22.7 min, casual 29.3 min.
 - 2026-12-28: T2-2 done. Resin, censer, Cure and Cast (locked until tribute tier 2), tier-2 entry, drain clamps at 1.5/min. No save or golden-hash change; floor and casual 20-seed output identical before and after. Resin and censer use the fallback art until T2-4. The tier-2 receipt still shows tier-1 copy until T2-5.
+- 2026-12-28: T2-4 done. Resin and censer art and `--item-resin`, recipe icon row, buffer pips capped at 12, `--grid-ratio`, `?tier=2|3` (never loads or saves). Browser check at 375/768/1024/1440 not yet done.

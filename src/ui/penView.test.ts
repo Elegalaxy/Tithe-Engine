@@ -9,6 +9,7 @@ import {
   breedReason,
   eggView,
   hungerView,
+  bufferPips,
   pipRow,
   recipeChoices,
   retireEssence,
@@ -66,6 +67,25 @@ describe('topUp', () => {
     s.planets.ember.stock.coal = 5
     expect(topUpReason(s, DEFS, c)).toBeNull()
     expect(topUpReason(s, DEFS, creature(2))).toBe('Meter is full')
+  })
+})
+
+describe('bufferPips', () => {
+  const lit = (have: number, max: number) => bufferPips(have, max).filter(Boolean).length
+
+  it('draws one segment per item up to 12', () => {
+    expect(bufferPips(2, 6)).toHaveLength(6)
+    expect(lit(2, 6)).toBe(2)
+    expect(lit(12, 12)).toBe(12)
+  })
+
+  it('caps at 12 segments and fills them proportionally', () => {
+    expect(bufferPips(12, 24)).toHaveLength(12)
+    expect(lit(12, 24)).toBe(6)
+    expect(lit(0, 24)).toBe(0)
+    expect(lit(1, 24)).toBe(1)
+    expect(lit(23, 24)).toBe(11)
+    expect(lit(30, 24)).toBe(12)
   })
 })
 

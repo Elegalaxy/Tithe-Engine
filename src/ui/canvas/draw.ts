@@ -58,6 +58,7 @@ export type Palette = {
   itemSpores: string
   itemIngot: string
   itemCloth: string
+  itemResin: string
   itemFuel: string
   itemSeal: string
   itemOutline: string
@@ -103,6 +104,7 @@ function readOne(el: Element, id: PlanetId): Palette {
     itemSpores: v('--item-spores'),
     itemIngot: v('--item-ingot'),
     itemCloth: v('--item-cloth'),
+    itemResin: v('--item-resin'),
     itemFuel: v('--item-fuel'),
     itemSeal: v('--item-seal'),
     itemOutline: v('--item-outline'),
@@ -184,6 +186,10 @@ function itemColor(id: string, p: Palette): string {
       return p.itemIngot
     case 'cloth':
       return p.itemCloth
+    case 'resin':
+      return p.itemResin
+    case 'censer':
+      return p.ledgerInk
     case 'fuel':
       return p.itemFuel
     case 'seal':
@@ -1368,6 +1374,39 @@ export function drawItem(ctx: CanvasRenderingContext2D, type: string, cx: number
       ctx.strokeStyle = withAlpha(p.itemOutline, 0.45)
       ctx.lineWidth = 1 / r
       ctx.stroke()
+      break
+    }
+    case 'resin': {
+      poly([[-0.4, -0.95], [0.5, -0.9], [1, -0.15], [0.65, 0.8], [-0.2, 1], [-0.95, 0.25]])
+      ctx.fillStyle = p.itemResin
+      ctx.fill()
+      ctx.stroke()
+      // Facet edges meeting inside the nugget.
+      ctx.beginPath()
+      ctx.moveTo(-0.4, -0.95)
+      ctx.lineTo(0.05, -0.1)
+      ctx.lineTo(1, -0.15)
+      ctx.moveTo(0.05, -0.1)
+      ctx.lineTo(-0.2, 1)
+      ctx.strokeStyle = withAlpha(p.itemOutline, 0.55)
+      ctx.lineWidth = 1 / r
+      ctx.stroke()
+      break
+    }
+    case 'censer': {
+      // Cap, diamond body, three vents.
+      ctx.fillStyle = p.ledgerInk
+      ctx.beginPath()
+      ctx.rect(-0.45, -1.35, 0.9, 0.4)
+      ctx.fill()
+      ctx.stroke()
+      poly([[0, -1], [1.2, 0.2], [0, 1.4], [-1.2, 0.2]])
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = p.ledgerBg
+      ctx.fillRect(-0.55, 0, 0.22, 0.4)
+      ctx.fillRect(-0.11, -0.15, 0.22, 0.7)
+      ctx.fillRect(0.33, 0, 0.22, 0.4)
       break
     }
     case 'fuel': {

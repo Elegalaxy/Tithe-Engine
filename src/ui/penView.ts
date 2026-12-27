@@ -79,6 +79,17 @@ export function pipRow(value: number, max: number): boolean[] {
   return Array.from({ length: max }, (_, i) => i < value)
 }
 
+/** Most segments a harness buffer meter draws; bigger buffers fill them proportionally. */
+export const MAX_BUFFER_PIPS = 12
+
+/** Buffer meter segments. Past the cap, any held item lights one and only a full buffer lights all. */
+export function bufferPips(have: number, max: number): boolean[] {
+  const held = Math.min(Math.max(have, 0), max)
+  if (max <= MAX_BUFFER_PIPS) return pipRow(held, max)
+  const filled = held === 0 ? 0 : Math.max(1, Math.floor((held * MAX_BUFFER_PIPS) / max))
+  return pipRow(filled, MAX_BUFFER_PIPS)
+}
+
 // ---------------------------------------------------------------- pen: slots and trough
 
 export type SlotsView = {

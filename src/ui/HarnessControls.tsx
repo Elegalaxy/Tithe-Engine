@@ -2,7 +2,7 @@
 // species with a choice, buffer pips (inputs and output), Top up and Unrig. An empty harness lists
 // the penned creatures that can work it, each with a Rig button.
 
-import type { Building, PlanetId } from '../sim/types.ts'
+import type { Building, Defs, PlanetId, RecipeDef } from '../sim/types.ts'
 import { rigAction, setRecipeAction, setSide2Action, topUpAction, unrigAction, upgradeHarnessAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import ActionButton from './ActionButton.tsx'
@@ -11,7 +11,7 @@ import CreatureCard from './CreatureCard.tsx'
 import { dirName } from './format.ts'
 import { upgradeView } from './harnessUpgradeView.ts'
 import Icon from './Icon.tsx'
-import { hungerView, pennedOf, pipRow, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
+import { hungerView, bufferPips, pennedOf, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
 import type { Snapshot } from './store.ts'
 import { side2Dir } from '../sim/harness.ts'
 
@@ -25,7 +25,7 @@ function BufferRow({ label, icon, have, max }: { label: string; icon: ReturnType
       </dt>
       <dd>
         <span className="pips" aria-hidden="true">
-          {pipRow(Math.min(have, max), max).map((on, i) => (
+          {bufferPips(have, max).map((on, i) => (
             <span key={i} className={on ? 'pip pip-wide is-on' : 'pip pip-wide'} />
           ))}
         </span>{' '}
@@ -34,6 +34,30 @@ function BufferRow({ label, icon, have, max }: { label: string; icon: ReturnType
         </span>
       </dd>
     </div>
+  )
+}
+
+// The recipe as icon + count: inputs, an arrow, the output (names are read out and shown on hover).
+function RecipeIo({ defs, recipe }: { defs: Defs; recipe: RecipeDef }) {
+  const part = (item: string, qty: number) => {
+    const name = defs.items[item]?.name ?? item
+    return (
+      <li key={item} title={name}>
+        <Icon name={itemIconName(item)} size={16} />
+        <span className="num">{qty}</span>
+        <span className="visually-hidden"> {name}</span>
+      </li>
+    )
+  }
+  return (
+    <ul className="recipe-io" aria-label="Recipe inputs and output">
+      {Object.entries(recipe.inputs).map(([item, qty]) => part(item, qty))}
+      <li className="recipe-arrow">
+        <Icon name="belt" size={16} />
+        <span className="visually-hidden">makes</span>
+      </li>
+      {part(recipe.output, 1)}
+    </ul>
   )
 }
 
@@ -161,6 +185,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
           </div>
         </dl>
       )}
+      {recipe !== undefined && <RecipeIo defs={defs} recipe={recipe} />}
       {(recipe !== undefined || species?.role === 'harvester') && (
         <dl className="kv" aria-label="Buffers">
           {recipe !== undefined &&

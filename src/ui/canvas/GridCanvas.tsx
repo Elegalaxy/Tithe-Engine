@@ -104,6 +104,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         canvas.height = Math.round(height * tile * dpr)
         canvas.style.width = `${width * tile}px`
         canvas.style.height = `${height * tile}px`
+        // The phone layout sizes the wrapper from this (styles.css aspect-ratio).
+        wrap.style.setProperty('--grid-ratio', `${width} / ${height}`)
         debugLog('[canvas]', `tile=${tile} grid=${width}x${height}`)
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

@@ -25,7 +25,7 @@ const THRESHOLD = catchUpThresholdTicks(DEFS)
 
 describe('isDevSession', () => {
   it('is true for any dev loader parameter', () => {
-    for (const q of ['?layout=emberStarter', '?shield=40', '?planet=mire', '?lockdown=1', '?a=1&layout=x']) expect(isDevSession(q)).toBe(true)
+    for (const q of ['?layout=emberStarter', '?shield=40', '?planet=mire', '?lockdown=1', '?tier=2', '?a=1&layout=x']) expect(isDevSession(q)).toBe(true)
   })
   it('is false otherwise', () => {
     expect(isDevSession('')).toBe(false)

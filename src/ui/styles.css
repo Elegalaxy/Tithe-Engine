@@ -12,6 +12,7 @@
   --item-coal: #2b2422;  --item-coal-rim: #d9cbb3;
   --item-ore: #dc8a52;   --item-spores: #c3e586;
   --item-ingot: #d4bf8e; --item-cloth: #ece2cc;
+  --item-resin: #8fd6c4;
   --item-fuel: #f2a63c;  --item-seal: var(--ledger-ink);
   --item-outline: #0a0706;
   /* Assessors' ledger (never changes per planet) */
@@ -1225,7 +1226,7 @@ kbd {
   .grid-wrap {
     flex: none;
     width: 100%;
-    aspect-ratio: 12 / 8;
+    aspect-ratio: var(--grid-ratio, 12 / 8);
   }
 
   .panel.inspector {
@@ -1512,6 +1513,29 @@ kbd {
 .pip.is-on {
   border-color: var(--accent);
   background: var(--accent);
+}
+
+/* A recipe's inputs and output as icon + count (harness Inspector). */
+.recipe-io {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.recipe-io li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.recipe-io .recipe-arrow {
+  color: var(--text-muted);
 }
 
 .feed {

@@ -1,6 +1,6 @@
 // Browser boot (plan Step 21): the one place that reads `window.localStorage`, `window.location`
 // and `Date.now()` to build the game store, the UI store and the save session. Dev sessions
-// (`?layout`, `?shield`, `?planet`) skip loading and saving entirely. Not unit-tested (it is
+// (`?layout`, `?shield`, `?planet`, `?tier`) skip loading and saving entirely. Not unit-tested (it is
 // glue over tested parts: `decideStartup`, `createSession`).
 
 import { DEFS } from '../content/index.ts'
@@ -10,7 +10,7 @@ import { createSession, type Session } from './persistence.ts'
 import { loadPrefs } from './prefs.ts'
 import { decideStartup, isDevSession } from './session.ts'
 import type { Startup } from './session.ts'
-import { applyDevPlanet, applyDevShield, createStore, devPlanetFromUrl, newGameState } from './store.ts'
+import { applyDevPlanet, applyDevShield, applyDevTier, createStore, devPlanetFromUrl, newGameState } from './store.ts'
 import type { GameStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
 import type { UiStore } from './uiState.ts'
@@ -35,7 +35,8 @@ export function bootBrowser(): Boot {
 
   let startup: Startup
   if (dev) {
-    const state = applyDevPlanet(applyDevShield(newGameState(DEFS, layout), search), search)
+    const tiered = applyDevTier(newGameState(DEFS, layout), DEFS, search)
+    const state = applyDevPlanet(applyDevShield(tiered, search), search)
     startup = { state, report: null, problem: null, autosave: false, resumed: false }
   } else if (saveStore === null) {
     startup = {

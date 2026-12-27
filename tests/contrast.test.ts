@@ -79,6 +79,9 @@ const PAIRS: Pair[] = [
   ['--item-ingot', '--belt-sheath', UI],
   ['--item-cloth', '--belt-sheath', UI],
   ['--item-fuel', '--belt-sheath', UI],
+  ['--item-resin', '--belt-sheath', UI],
+  // The censer is drawn in ledger ink.
+  ['--ledger-ink', '--belt-sheath', UI],
   ['--item-coal-rim', '--belt-sheath', UI],
   ['--bad', '--belt-sheath', UI],
   // Assessors' ledger (the same for both planets).

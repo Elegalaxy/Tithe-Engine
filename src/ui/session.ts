@@ -2,7 +2,7 @@
 // `nowMs`), no DOM. Everything here is tested with fake data.
 //
 // Rules:
-// - Dev sessions (`?layout`, `?shield`, `?planet`, `?lockdown`) never load or write the real save.
+// - Dev sessions (`?layout`, `?shield`, `?planet`, `?lockdown`, `?tier`) never load or write the real save.
 // - A loaded save is checked against DEFS (species, item and recipe ids); an unknown id is treated
 //   as corrupt, because `persist` cannot see the content tables.
 // - Elapsed time is `now - savedAtMs` (a clock that went backwards counts as 0), in ticks of 100 ms.
@@ -19,7 +19,7 @@ import type { OfflineReport } from '../sim/offline.ts'
 import type { Defs, GameState } from '../sim/types.ts'
 import { TICK_MS } from './loop.ts'
 
-const DEV_PARAMS = ['layout', 'shield', 'planet', 'lockdown'] as const
+const DEV_PARAMS = ['layout', 'shield', 'planet', 'lockdown', 'tier'] as const
 
 /** True when the URL carries a dev loader parameter; such a session neither loads nor saves. */
 export function isDevSession(search: string): boolean {

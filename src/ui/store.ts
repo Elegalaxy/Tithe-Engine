@@ -13,6 +13,7 @@ import { applyCommand } from '../sim/commands.ts'
 import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import { applyLayout } from '../sim/layout.ts'
+import { checkTiers } from '../sim/shield.ts'
 import { runTicks } from '../sim/tick.ts'
 import type { Command, CommandResult, Defs, GameState, PlanetId, SimEvent } from '../sim/types.ts'
 import { debugLog } from './debug.ts'
@@ -253,4 +254,21 @@ export function devPlanetFromUrl(search: string): PlanetId | null {
 export function applyDevPlanet(state: GameState, search: string): GameState {
   if (devPlanetFromUrl(search) === null) return state
   return { ...state, planets: { ...state.planets, mire: { ...state.planets.mire, unlocked: true } } }
+}
+
+/**
+ * Dev loader: `?tier=2|3` starts as if the earlier tiers were paid: their quotas are given, Mire is
+ * reached and unlocked, and the sim's `checkTiers` applies the rewards. UI layer only; never saved.
+ */
+export function applyDevTier(state: GameState, defs: Defs, search: string): GameState {
+  const raw = new URLSearchParams(search).get('tier')
+  if (raw !== '2' && raw !== '3') return state
+  const next = structuredClone(state)
+  for (const tier of defs.tuning.tiers.slice(0, Number(raw) - 1)) next.tribute.given[tier.good] = tier.needed
+  next.flags.landedOnMire = true
+  next.milestones.landedOnMire = next.tick
+  next.planets.mire.unlocked = true
+  checkTiers(next, defs)
+  next.events = []
+  return next
 }

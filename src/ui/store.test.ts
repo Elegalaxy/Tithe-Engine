@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
-import { createStore, createThrottle, newGameState } from './store.ts'
+import { applyDevTier, createStore, createThrottle, newGameState } from './store.ts'
 
 function manualClock() {
   let t = 0
@@ -137,5 +137,24 @@ describe('subscribeCommands (Step 21)', () => {
     stop()
     store.dispatch({ type: 'configure', planet: 'ember', x: 2, y: 0, bait: null })
     expect(n).toBe(1)
+  })
+})
+
+describe('applyDevTier', () => {
+  const fresh = () => newGameState(DEFS, null)
+
+  it('pays the earlier tiers, reaches Mire and leaves the input untouched', () => {
+    const before = fresh()
+    const two = applyDevTier(before, DEFS, '?tier=2')
+    expect(two.tribute.tier).toBe(2)
+    expect(two.flags).toMatchObject({ landedOnMire: true, tier1Complete: true })
+    expect(two.planets.mire.unlocked).toBe(true)
+    expect(applyDevTier(before, DEFS, '?tier=3').tribute.tier).toBe(3)
+    expect(before).toEqual(fresh())
+  })
+
+  it('ignores a missing or unknown value', () => {
+    const before = fresh()
+    for (const q of ['', '?tier=1', '?tier=4', '?tier=x']) expect(applyDevTier(before, DEFS, q)).toBe(before)
   })
 })
