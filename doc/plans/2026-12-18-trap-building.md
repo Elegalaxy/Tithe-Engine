@@ -48,7 +48,7 @@ Rules: one step per pass, Status `todo|done|verified|failed|blocked`, dated Prog
 - Progress 2026-12-18: `bait` step is "Bait a trap" (done: any trap armed or buffer > 0, a creature, or `firstCatch`); `catch` copy states 1 catch a minute, 3 bait per catch, store of 6. Hint action `selectTrap` (button "Select trap"). Spotlight: `trap-tile` (canvas ring on the first trap via `Overlay.spotTile`, label "Select this trap") -> `trap-bait` -> `trap-load`; `trap-show` removed. Tip `trapEmpty` (replaces `trapBait`; legacy key still counts as seen; 5 s game-time grace in `TipStrip`; quiet while the bait step is current); `penFull` text updated. Tests: guide, tutorial, situational, prefs, HintBar.
 
 ### TB7: Browser pass and handoff
-- Status: `todo`. Depends on: TB3, TB6. Fresh game at 1200 and 375 px: first catch with no feed line (select trap, coal, Load bait) at about 1:00; belt-fed trap; pen-full badge; an old v1 save migrates; keyboard-only. Then `HANDOFF.md`.
+- Status: `done` (2026-12-27; belt-fed trap checked by unit tests only, not live). Depends on: TB3, TB6. Fresh game at 1200 and 375 px: first catch with no feed line (select trap, coal, Load bait) at about 1:00; belt-fed trap; pen-full badge; an old v1 save migrates; keyboard-only. Then `HANDOFF.md`.
 
 ## Risks
 Opening coal (filling to 6 leaves 6 coal; coal relief covers it), old saves with an unarmed baited trap stop auto-drawing (the `trapEmpty` tip explains), manual Load bait counts as negative flow in the offline window (existing quirk), undo of a bait change refunds instead of restoring.

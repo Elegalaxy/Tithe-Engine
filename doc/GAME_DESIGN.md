@@ -95,7 +95,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ## 7. Breeding
 
 - Two creatures of the same species, 8 essence, 90 s incubation; the egg takes a pen slot. **[CONFIRMED: timed incubation; numbers PROVISIONAL (T)]**
-- Each trait comes 50/50 from one parent, then has a 20% chance of ±1 (equal odds), clamped to 1 to 10. Aim: a +1 in some trait every 3 to 4 breeds. **[CONFIRMED 2026-12-05; odds PROVISIONAL (T)]**
+- Each trait comes 50/50 from one parent, then has a 35% chance of ±1 (raised from 20% in Step 24 to meet the aim) (equal odds), clamped to 1 to 10. Aim: a +1 in some trait every 3 to 4 breeds. **[CONFIRMED 2026-12-05; odds PROVISIONAL (T)]**
 - Mutations happen only at breeding. **[CONFIRMED]**
 - Diet does not mutate in the first playable; revisit when a planet has 2 or more feed items. **[LATER]**
 
