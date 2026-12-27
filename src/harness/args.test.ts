@@ -72,3 +72,18 @@ describe('parsePlayerArgs --policy', () => {
     expect(err('--policy')).toContain('requires a value')
   })
 })
+
+describe('parsePlayerArgs --until', () => {
+  const D = { minutes: 150, seeds: 20 }
+  const parsed = (...extra: string[]) => parsePlayerArgs(['--player', '--seed', 's', ...extra], D)
+  it('defaults to tier1 and accepts tier2', () => {
+    const base = parsed()
+    const two = parsed('--until', 'tier2')
+    expect(base.ok && base.options.until).toBe('tier1')
+    expect(two.ok && two.options.until).toBe('tier2')
+  })
+  it('rejects an unknown target', () => {
+    const r = parsed('--until', 'tier3')
+    expect(!r.ok && r.error).toContain('--until must be one of tier1, tier2')
+  })
+})

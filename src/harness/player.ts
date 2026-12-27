@@ -11,6 +11,8 @@
 //   3. holds      switch consumer dispensers off while saving for a purchase or while fuel is plentiful
 //   4. ship       repair when the whole Mire kit can be loaded, set the manifest, drop the kit after landing
 //   5. feeding    top up any dormant rigged creature (a safety net; dispensers normally keep them fed)
+// Target. 'tier1' (default) stops at tribute tier 1. 'tier2' plays on: cure resin on Mire, ship it home,
+// cast censers and offer them until tier 2 is complete. Nothing before tier 1 differs between the targets.
 // A phase has a time budget. If it is exceeded the run stops and reports the phase it is stuck in
 // and what it is waiting for, so a broken policy (or a broken design) fails loudly, not silently.
 //
@@ -39,7 +41,7 @@
 //     optional side dispensers at (x,y-1) facing south and (x,y+1) facing north, sink at (x+1,y)
 //     (an intake, or the altar for the stamp station).
 
-import type { Policy } from './args.ts'
+import type { Policy, Target } from './args.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
@@ -174,6 +176,11 @@ export const SLOW_AFTER_LANDING: Partial<Behaviour> = {
   awayEveryMin: 8,
 }
 
+/** Tier 2: what Mire ships home per trip (player choice; the default 40 cloth would fill the hold before any resin). */
+const MIRE_QUOTA_T2: Record<ItemId, number> = { cloth: 20, resin: 20 }
+/** Tier 2: Mire needs this much for two more harnesses and two grub baits; if short it is shipped once. */
+const KIT2: Record<ItemId, number> = { ingot: 8, coal: 6 }
+
 const E: Dir = 1
 const S: Dir = 2
 const N: Dir = 0
@@ -252,6 +259,11 @@ export const STATIONS: Record<string, Station> = Object.fromEntries(
     harvester('grub1', 'mire', 'grub', 2, 'spores'),
     processor({ id: 'moth1', planet: 'mire', species: 'moth', x: 6, y: 4, main: 'spores', sink: 'intake' }),
     harvester('grub2', 'mire', 'grub', 5, 'spores'),
+    // Tier 2 only. The cast station's altar at (11,4) takes over from the stamp station's (tendAltar).
+    harvester('coalMole3', 'ember', 'mole', 1, 'coal'),
+    processor({ id: 'cast', planet: 'ember', species: 'beetle', recipe: 'cast', x: 10, y: 4, main: 'coal', north: 'seal', south: 'resin', sink: 'altar', controlled: true }),
+    harvester('grub3', 'mire', 'grub', 6, 'spores'),
+    processor({ id: 'moth2', planet: 'mire', species: 'moth', recipe: 'cure', x: 10, y: 4, main: 'spores', sink: 'intake' }),
   ].map((s) => [s.id, s]),
 )
 
@@ -267,6 +279,10 @@ export type PhaseId =
   | 'cargoHome'
   | 'sealing'
   | 'tribute'
+  | 'curing'
+  | 'resinHome'
+  | 'casting'
+  | 'tribute2'
   | 'done'
 
 /** Things the player noticed from events (state alone cannot say when they first happened). */
@@ -275,6 +291,8 @@ export type Seen = {
   firstWoven?: number
   clothHome?: number
   firstSeal?: number
+  firstResin?: number
+  resinHome?: number
 }
 
 type PhaseDef = {
@@ -306,16 +324,38 @@ export const PHASES: PhaseDef[] = [
   { id: 'done', goal: 'tier 1 complete', budgetMinutes: Number.POSITIVE_INFINITY, wants: EMBER_SEALS, isDone: () => false },
 ]
 
+export const EMBER_CURE = [...EMBER_SEALS, 'coalMole3']
+export const EMBER_CENSER = [...EMBER_CURE, 'cast']
+export const MIRE_CURE = ['grub3', 'moth2']
+
+const TIER2_PHASES: PhaseDef[] = [
+  { id: 'curing', goal: 'catch a third grub and a second moth and cure the first resin', budgetMinutes: 30, wants: EMBER_CURE, isDone: (_s, seen) => seen.firstResin !== undefined },
+  { id: 'resinHome', goal: 'ship resin home to Ember', budgetMinutes: 25, wants: EMBER_CURE, isDone: (_s, seen) => seen.resinHome !== undefined },
+  { id: 'casting', goal: 'cast the first censer and offer it at the altar', budgetMinutes: 30, wants: EMBER_CENSER, isDone: (s) => s.milestones.firstCenser !== undefined },
+  { id: 'tribute2', goal: 'keep casting until tier 2 (30 censers)', budgetMinutes: 60, wants: EMBER_CENSER, isDone: (s) => s.tribute.tier >= 3 },
+  { id: 'done', goal: 'tier 2 complete', budgetMinutes: Number.POSITIVE_INFINITY, wants: EMBER_CENSER, isDone: () => false },
+]
+
+const PHASES_T2: PhaseDef[] = [...PHASES.filter((p) => p.id !== 'done'), ...TIER2_PHASES]
+
+/** The phase list of a run with the given target. */
+export function phasesFor(target: Target): PhaseDef[] {
+  return target === 'tier2' ? PHASES_T2 : PHASES
+}
+
+const isTier2Phase = (phase: PhaseId): boolean => phase !== 'done' && TIER2_PHASES.some((p) => p.id === phase)
+
 function wantsOf(phase: PhaseId, state: GameState): Station[] {
-  const def = PHASES.find((p) => p.id === phase) ?? PHASES[PHASES.length - 1]
+  const def = PHASES_T2.find((p) => p.id === phase && p.id !== 'done') ?? PHASES[PHASES.length - 1]
   const ids = [...def.wants]
   if (state.flags.landedOnMire) ids.push(...MIRE_LINE)
+  if (isTier2Phase(phase)) ids.push(...MIRE_CURE)
   return ids.map((id) => STATIONS[id])
 }
 
 /** The first phase whose goal is not met yet. Phases only ever advance because their goals are monotonic. */
-export function currentPhase(state: GameState, seen: Seen): PhaseId {
-  for (const p of PHASES) if (!p.isDone(state, seen)) return p.id
+export function currentPhase(state: GameState, seen: Seen, target: Target = 'tier1'): PhaseId {
+  for (const p of phasesFor(target)) if (!p.isDone(state, seen)) return p.id
   return 'done'
 }
 
@@ -333,7 +373,15 @@ export const MILESTONE_IDS = [
   'firstSeal',
   'tier1',
 ] as const
-export type MilestoneId = (typeof MILESTONE_IDS)[number]
+export const TIER2_MILESTONE_IDS = ['firstResin', 'resinHome', 'firstCenser', 'tier2'] as const
+type Tier1MilestoneId = (typeof MILESTONE_IDS)[number]
+type Tier2MilestoneId = (typeof TIER2_MILESTONE_IDS)[number]
+export type MilestoneId = Tier1MilestoneId | Tier2MilestoneId
+
+/** Milestones reported by a run with the given target. */
+export function milestoneIds(target: Target): MilestoneId[] {
+  return target === 'tier2' ? [...MILESTONE_IDS, ...TIER2_MILESTONE_IDS] : [...MILESTONE_IDS]
+}
 
 export type ShieldPressure = {
   /** Game minutes (after landing on Mire) with the shield below 50 points / below 25 points (the cut zone). */
@@ -373,13 +421,13 @@ export type PlayerResult = {
   policy: Policy
   /** What the casual player did on top of the floor duties; null for the floor policy. */
   casual: CasualCounts | null
-  /** Tier 1 reached. */
+  /** The target tier (tier 1 by default) reached. */
   completed: boolean
   endTick: number
   /** Set when the run stopped without finishing: the phase it was in and what it was waiting for. */
   stalled: { phase: PhaseId; atTick: number; reason: 'phaseBudget' | 'minutesCap'; waitingFor: string[] } | null
-  /** Tick each milestone was first reached, or null. */
-  timeline: Record<MilestoneId, number | null>
+  /** Tick each milestone was first reached, or null. The tier 2 entries exist only when the target is tier2. */
+  timeline: Record<Tier1MilestoneId, number | null> & Partial<Record<Tier2MilestoneId, number | null>>
   stock: Record<PlanetId, Record<ItemId, number>>
   shield: { min: number; avg: number; final: number }
   lockdownMinutes: number
@@ -390,6 +438,8 @@ export type PlayerResult = {
   flow: Record<PlanetId, Record<ItemId, { intake: number; dispensed: number }>>
   diagnostics: Diagnostics
   seals: number
+  /** Censers offered; present only when the target is tier2. */
+  censers?: number
   trips: number
   creatures: number
   commands: number
@@ -413,6 +463,14 @@ type Run = {
   clothAboard: boolean
   kitManifestSet: boolean
   leanManifestSet: boolean
+  resinAboard: boolean
+  /** The tier 2 phase being acted on, or null while the player is still working on tier 1. */
+  tier2Phase: PhaseId | null
+  mireQuotaSet: boolean
+  /** Tier 2 Mire kit still to be shipped; null until first worked out. */
+  kit2: Record<ItemId, number> | null
+  /** The last departure from Ember already taken off `kit2`. */
+  kit2Trip: boolean
   /** null for the floor policy. */
   casual: CasualCtx | null
 }
@@ -739,6 +797,47 @@ function tendShip(run: Run): void {
   }
 }
 
+// ---------------------------------------------------------------- tier 2 duties
+
+/** Once the cast station is rigged, seals go to stock (an intake replaces the stamp altar) and censers to its altar. */
+function tendAltar(run: Run): void {
+  const ember = run.state.planets.ember
+  const cast = STATIONS.cast
+  if (harnessAt(ember, cast.x, cast.y)?.creatureId == null) return
+  const x = STATIONS.stamp.x + 1
+  const y = STATIONS.stamp.y
+  const at = ember.buildings.find((b) => b.x === x && b.y === y)
+  if (at?.kind === 'altar' && !issue(run, { type: 'remove', planet: 'ember', x, y })) return
+  if (buildingAt(run.state.planets.ember, x, y) === null) issue(run, { type: 'place', planet: 'ember', kind: 'intake', x, y, dir: E })
+}
+
+/** Mire ships cloth and resin in equal shares; the two new Mire harnesses get their ingots and bait coal once. */
+function tendTier2Ship(run: Run): void {
+  if (!run.mireQuotaSet) {
+    for (const [item, qty] of Object.entries(MIRE_QUOTA_T2)) issue(run, { type: 'setManifest', from: 'mire', item, qty })
+    run.mireQuotaSet = true
+  }
+  if (run.kit2 === null) {
+    const short = Object.entries(KIT2).filter(([item, qty]) => stockOf(run.state, 'mire', item) < qty)
+    run.kit2 = Object.fromEntries(short)
+  }
+  for (const [item, qty] of Object.entries(run.kit2)) {
+    if ((run.state.ship.manifest.ember[item] ?? 0) !== qty) issue(run, { type: 'setManifest', from: 'ember', item, qty })
+  }
+}
+
+/** Takes what has left Ember off the tier 2 kit (checked every step, so a player who is away misses no departure). */
+function trackKit2(run: Run): void {
+  const ship = run.state.ship
+  if (ship.at !== 'toMire') {
+    run.kit2Trip = false
+    return
+  }
+  if (run.kit2 === null || run.kit2Trip) return
+  run.kit2Trip = true
+  for (const item of Object.keys(run.kit2)) run.kit2[item] = Math.max(0, run.kit2[item] - (ship.cargo[item] ?? 0))
+}
+
 // ---------------------------------------------------------------- duty 5: feeding
 
 function tendFeeding(run: Run): void {
@@ -754,7 +853,7 @@ function tendFeeding(run: Run): void {
 /** Every station of the finished plan is built and rigged (the line is up, so the player starts to fiddle). */
 function allRigged(run: Run): boolean {
   if (!run.state.flags.landedOnMire) return false
-  return wantsOf('done', run.state).every((st) => harnessAt(run.state.planets[st.planet], st.x, st.y)?.creatureId != null)
+  return wantsOf(run.tier2Phase ?? 'done', run.state).every((st) => harnessAt(run.state.planets[st.planet], st.x, st.y)?.creatureId != null)
 }
 
 const pennedOf = (state: GameState, planet: PlanetId, species: SpeciesId): Creature[] =>
@@ -772,20 +871,20 @@ function surplusDemand(run: Run, planet: PlanetId, demanded: number): SpeciesId[
 
 /** The pen is full while a station still lacks its creature (stray catches took the slots). */
 function penJammed(run: Run, planet: PlanetId): boolean {
-  return freeSlots(run.state, planet) === 0 && missingSpecies(run.state, planet, wantsOf('done', run.state)).length > 0
+  return freeSlots(run.state, planet) === 0 && missingSpecies(run.state, planet, wantsOf(run.tier2Phase ?? 'done', run.state)).length > 0
 }
 
 /** A jammed pen: retire a stray penned creature of a species the stations do not need (it also gives essence). */
 function tendClutter(run: Run): void {
   const c = run.casual
-  if (c === null) return
+  if (c === null && run.tier2Phase === null) return
   for (const pid of ['ember', 'mire'] as const) {
     if (!run.state.planets[pid].unlocked || !penJammed(run, pid)) continue
-    const missing = missingSpecies(run.state, pid, wantsOf('done', run.state))
+    const missing = missingSpecies(run.state, pid, wantsOf(run.tier2Phase ?? 'done', run.state))
     const stray = run.state.creatures
       .filter((o) => o.planet === pid && o.rig === null && !missing.includes(o.species))
       .sort((a, b) => score(a) - score(b) || a.id - b.id)[0]
-    if (stray !== undefined && issue(run, { type: 'retire', creatureId: stray.id })) c.counts.retired += 1
+    if (stray !== undefined && issue(run, { type: 'retire', creatureId: stray.id }) && c !== null) c.counts.retired += 1
   }
 }
 
@@ -868,16 +967,23 @@ function reorder(run: Run, wanted: Station[]): Station[] {
 export function act(run: Run, phase: PhaseId): void {
   run.waiting = []
   run.saving = {}
+  run.tier2Phase = isTier2Phase(phase) ? phase : null
   const wanted = reorder(run, wantsOf(phase, run.state))
   tendTraps(run, wanted)
   tendStations(run, wanted)
   tendHolds(run, wanted)
   tendShip(run)
+  if (run.tier2Phase !== null) {
+    tendAltar(run)
+    tendTier2Ship(run)
+  }
   tendFeeding(run)
   if (run.casual !== null) {
     tendClutter(run)
     tendPurchases(run)
     tendBreeding(run)
+  } else {
+    tendClutter(run) // floor: only in tier 2, where Ember's ten slots are all planned
   }
 }
 
@@ -912,7 +1018,7 @@ function zeroStatus(): HarnessStatusMinutes {
   return { ok: 0, idle: 0, blocked: 0, dormant: 0, empty: 0, noRecipe: 0 }
 }
 
-export type PlayerOptions = { seed: string; minutes: number; policy?: Policy }
+export type PlayerOptions = { seed: string; minutes: number; policy?: Policy; until?: Target }
 
 /** Plays one game. Never throws on a sim refusal; refusals are listed in `rejected`. */
 export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
@@ -928,9 +1034,16 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     clothAboard: false,
     kitManifestSet: false,
     leanManifestSet: false,
+    resinAboard: false,
+    tier2Phase: null,
+    mireQuotaSet: false,
+    kit2: null,
+    kit2Trip: false,
     casual: null,
   }
   const policy: Policy = opts.policy ?? 'floor'
+  const target: Target = opts.until ?? 'tier1'
+  const phases = phasesFor(target)
   if (policy === 'casual' || policy === 'slow') {
     const cfg = policy === 'slow' ? SLOW : CASUAL
     const rand = seededRand(`${opts.seed}|${policy}`)
@@ -950,7 +1063,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   }
   const maxTicks = opts.minutes * TICKS_PER_MINUTE
   const stepMin = STEP_TICKS / TICKS_PER_MINUTE
-  const phaseMinutes = Object.fromEntries(PHASES.map((p) => [p.id, 0])) as Record<PhaseId, number>
+  const phaseMinutes = Object.fromEntries(phases.map((p) => [p.id, 0])) as Record<PhaseId, number>
   const diag: Diagnostics = {
     harnessMinutes: zeroStatus(),
     stationMinutes: {},
@@ -971,7 +1084,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   const startStock: PlayerResult['startStock'] = { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } }
   const flow: PlayerResult['flow'] = { ember: {}, mire: {} }
   let stalled: PlayerResult['stalled'] = null
-  let phase = currentPhase(run.state, run.seen)
+  let phase = currentPhase(run.state, run.seen, target)
   let phaseStart = 0
 
   let lastLevyTick = -1
@@ -991,6 +1104,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
         if (e.active) pressure.lockdownEntered = true
         else pressure.lockdownRecovered = true
       }
+      if (e.type === 'intake' && e.item === 'resin' && e.planet === 'mire' && run.seen.firstResin === undefined) run.seen.firstResin = e.tick
+      if (e.type === 'shipLanded' && e.at === 'ember' && run.resinAboard && run.seen.resinHome === undefined) run.seen.resinHome = e.tick
       if (e.type === 'offered' && run.seen.firstSeal === undefined) run.seen.firstSeal = e.tick
       if (e.type === 'shipLanded' && e.at === 'ember' && run.clothAboard && run.seen.clothHome === undefined) run.seen.clothHome = e.tick
     }
@@ -1008,6 +1123,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     }
     const before = run.state
     if ((before.ship.cargo.cloth ?? 0) > 0) run.clothAboard = true
+    if ((before.ship.cargo.resin ?? 0) > 0) run.resinAboard = true
+    trackKit2(run)
     run.state = runTicks(run.state, defs, STEP_TICKS, onEvents)
     sample(run, diag, stepMin)
     const pts = shieldPoints(run.state)
@@ -1019,14 +1136,14 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
       if (pts < 25) steps25 += 1
     }
     if (run.state.shield.lockdown) lockdownSteps += 1
-    const next = currentPhase(run.state, run.seen)
+    const next = currentPhase(run.state, run.seen, target)
     phaseMinutes[phase] += stepMin
     if (next !== phase) {
       phase = next
       phaseStart = run.state.tick
     }
     if (phase === 'done') break
-    const budget = (PHASES.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY) * (run.casual === null ? 1 : run.casual.cfg.budgetScale)
+    const budget = (phases.find((p) => p.id === phase)?.budgetMinutes ?? Number.POSITIVE_INFINITY) * (run.casual === null ? 1 : run.casual.cfg.budgetScale)
     if (run.state.tick - phaseStart > budget * TICKS_PER_MINUTE) {
       act(run, run.casual === null ? phase : run.casual.perceived) // refresh `waiting` for the report
       stalled = { phase, atTick: run.state.tick, reason: 'phaseBudget', waitingFor: run.waiting }
@@ -1035,7 +1152,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   }
 
   const m = run.state.milestones
-  const timeline: Record<MilestoneId, number | null> = {
+  const timeline: PlayerResult['timeline'] = {
     firstCatch: m.firstCatch ?? null,
     firstLine: m.firstLine ?? null,
     firstIngot: run.seen.firstIngot ?? null,
@@ -1047,13 +1164,20 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     firstSeal: run.seen.firstSeal ?? null,
     tier1: m.tier1 ?? null,
   }
+  if (target === 'tier2') {
+    timeline.firstResin = run.seen.firstResin ?? null
+    timeline.resinHome = run.seen.resinHome ?? null
+    timeline.firstCenser = m.firstCenser ?? null
+    timeline.tier2 = m.tier2 ?? null
+  }
+  const completed = target === 'tier2' ? run.state.tribute.tier >= 3 : run.state.flags.tier1Complete
   return {
     seed: opts.seed,
     policy,
     casual: run.casual === null ? null : { ...run.casual.counts },
-    completed: run.state.flags.tier1Complete,
+    completed,
     endTick: run.state.tick,
-    stalled: run.state.flags.tier1Complete ? null : stalled,
+    stalled: completed ? null : stalled,
     timeline,
     stock: { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } },
     shield: { min: shieldMin, avg: shieldN === 0 ? shieldPoints(run.state) : shieldSum / shieldN, final: shieldPoints(run.state) },
@@ -1062,7 +1186,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     startStock,
     flow,
     diagnostics: diag,
-    seals: givenTotal(run.state),
+    seals: run.state.tribute.given.seal ?? 0,
+    ...(target === 'tier2' ? { censers: run.state.tribute.given.censer ?? 0 } : {}),
     trips: run.state.ship.trips,
     creatures: run.state.creatures.length,
     commands: run.commands,

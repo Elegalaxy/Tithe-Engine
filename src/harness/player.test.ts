@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { applyOverrides } from './journey.ts'
-import { MILESTONE_IDS, runPlayer } from './player.ts'
+import { MILESTONE_IDS, TIER2_MILESTONE_IDS, runPlayer } from './player.ts'
 
 const SEEDS = ['a', 'b', 'c']
 
@@ -107,5 +107,21 @@ describe('slow policy', { timeout: 20000 }, () => {
     expect(slow.shield.min).toBeLessThan(casual.shield.min)
     expect(slow.pressure.minutesBelow50).toBeGreaterThan(casual.pressure.minutesBelow50)
     expect(slow.timeline.tier1 === null || slow.timeline.tier1 > casual.timeline.tier1!).toBe(true)
+  })
+})
+
+describe('target tier2', { timeout: 30000 }, () => {
+  it('floor and casual play on to tier 2 with no rejected command, leaving tier 1 as it was', () => {
+    for (const policy of ['floor', 'casual'] as const) {
+      const one = runPlayer(DEFS, { seed: 'a', minutes: 150, policy })
+      const two = runPlayer(DEFS, { seed: 'a', minutes: 150, policy, until: 'tier2' })
+      expect(two.rejected, policy).toEqual([])
+      expect(two.completed, policy).toBe(true)
+      expect(two.censers, policy).toBeGreaterThanOrEqual(30)
+      for (const id of MILESTONE_IDS) expect(two.timeline[id], `${policy} ${id}`).toBe(one.timeline[id])
+      const order = ['tier1', ...TIER2_MILESTONE_IDS] as const
+      for (let i = 1; i < order.length; i += 1) expect(two.timeline[order[i]]!).toBeGreaterThan(two.timeline[order[i - 1]]!)
+      for (const id of TIER2_MILESTONE_IDS) expect(id in one.timeline).toBe(false)
+    }
   })
 })

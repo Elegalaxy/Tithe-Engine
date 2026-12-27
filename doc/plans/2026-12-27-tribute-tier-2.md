@@ -91,7 +91,7 @@ Status: done
 
 ## T2-6: the bot plays tier 2 (`src/harness` only)
 
-Status: todo
+Status: done
 
 - Args: `--until tier1|tier2`, default `tier1`. `player.ts` phases `curing`, `resinHome`, `casting`, `tribute2`; milestones `firstResin`, `resinHome`, `firstCenser`, `tier2`.
 - Stations on 12x8: `coalMole3` harvester at Ember y1; cast at Ember (10,4) with main input coal, north seal, south resin, sink altar; `grub3` harvester at Mire y6; `moth2` at Mire (10,4) with recipe cure, main input spores, sink intake. Once cast is rigged, replace the altar at (7,4) with an intake; the altar moves to (11,4).
@@ -120,3 +120,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 - 2026-12-28: T2-4 done. Resin and censer art and `--item-resin`, recipe icon row, buffer pips capped at 12, `--grid-ratio`, `?tier=2|3` (never loads or saves). Browser check at 375/768/1024/1440 not yet done.
 - 2026-12-28: T2-3 done. Tier 2 gives hold 60 (also the quota limit) and 12x12 planets with 2 new deposits each (`sim/grow.ts`). `checkTiers` rechecks growth every call, so saves that had already completed tier 2 grow on their first tick or offline catch-up. No save or hash change; floor and casual 20-seed output identical before and after. Not checked in a browser.
 - 2026-12-28: T2-5 done. Receipt per tier with rewards as rows (milestones now all labelled), Censer chapter, five Assessor lines with a Correspondence block, nine stock chips on two rows at 375px, and hidden text no longer stretches the page when the Inspector scrolls. No save or hash change. Browser check at 375/768/1024, keyboard and reduced motion not yet done.
+- 2026-12-28: T2-6 done. `--until tier1|tier2`; default output byte-identical (floor, casual, slow, text and JSON). 20 seeds, tier 1 -> tier 2 median: floor 18.4 min (p10 13.7, p90 33.5), casual 17.6 (p10 13.0, p90 22.0); tier 2 at median 40.9 / 47.2 min; floor and casual 20/20, no rejected commands. Slow reaches tier 2 in 1/20 at the 240 min cap, 20/20 at 600 (median 113.8 min after tier 1).

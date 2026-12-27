@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { parsePlayerArgs } from './args.ts'
 import { applyOverrides, journeySeeds, percentile, playerCommand, runJourney } from './journey.ts'
-import { OVERSTOCK_FACTOR, overproductionReport, tier1Needs } from './overproduction.ts'
+import { OVERSTOCK_FACTOR, overproductionReport, tierNeeds } from './overproduction.ts'
 import { runPlayer } from './player.ts'
 
 const D = { minutes: 150, seeds: 20 }
@@ -24,17 +24,17 @@ describe('parsePlayerArgs', () => {
   it('parses single and batch runs', () => {
     expect(parsePlayerArgs(['--player', '--seed', 's', '--minutes', '30'], D)).toEqual({
       ok: true,
-      options: { seed: 's', policy: 'floor', seeds: null, minutes: 30, json: false, sets: [] },
+      options: { seed: 's', policy: 'floor', seeds: null, minutes: 30, json: false, sets: [], until: 'tier1' },
     })
     expect(parsePlayerArgs(['--player', '--seeds', '5', '--json', '--set', 'a.b=1'], D)).toEqual({
       ok: true,
-      options: { seed: 'journey', policy: 'floor', seeds: 5, minutes: 150, json: true, sets: ['a.b=1'] },
+      options: { seed: 'journey', policy: 'floor', seeds: 5, minutes: 150, json: true, sets: ['a.b=1'], until: 'tier1' },
     })
   })
   it('accepts --policy slow and defaults its minutes cap to 240, unless --minutes is given', () => {
     expect(parsePlayerArgs(['--player', '--seed', 's', '--policy', 'slow'], D)).toEqual({
       ok: true,
-      options: { seed: 's', policy: 'slow', seeds: null, minutes: 240, json: false, sets: [] },
+      options: { seed: 's', policy: 'slow', seeds: null, minutes: 240, json: false, sets: [], until: 'tier1' },
     })
     const given = parsePlayerArgs(['--player', '--seed', 's', '--minutes', '90', '--policy', 'slow'], D)
     expect(given.ok && given.options.minutes).toBe(90)
@@ -73,7 +73,7 @@ describe('applyOverrides', () => {
 describe('end-stock (overproduction) report', { timeout: 20000 }, () => {
   it('derives the tier 1 needs from content', () => {
     const t = DEFS.tuning
-    const needs = tier1Needs(DEFS)
+    const needs = tierNeeds(DEFS, 1)
     expect(needs.seal).toBeUndefined()
     // ingots: repair + the stamp recipe's ingots per seal + the Mire harnesses (3 stations); ore: two per ingot + the Ember harnesses (8)
     expect(needs.ingot).toBe((t.ship.repairCost.ingot ?? 0) + t.tiers[0].needed * (DEFS.recipes.stamp.inputs.ingot ?? 0) + t.harness.buildCost.mire.ingot * 3)
@@ -136,5 +136,24 @@ describe('runJourney and playerCommand', { timeout: 30000 }, () => {
     expect(casual.lines.join('\n')).toContain('policy=casual')
     expect(ok.lines.join('\n')).toContain('policy=floor')
     expect(playerCommand(['--player', '--seed', 'a', '--set', 'zzz=1'], DEFS).exitCode).toBe(1)
+  })
+})
+
+describe('target tier2 report', { timeout: 30000 }, () => {
+  it('adds the tier 2 milestones and the tier 1 to 2 time, and only then', () => {
+    const two = playerCommand(['--player', '--seeds', '1', '--seed', 'j', '--until', 'tier2'], DEFS)
+    expect(two.exitCode).toBe(0)
+    const text = two.lines.join('\n')
+    expect(text).toContain('reached tier 2 in 1/1')
+    expect(text).toContain('tier 2 complete')
+    expect(text).toContain('tier 1 -> tier 2 minutes')
+    const one = playerCommand(['--player', '--seeds', '1', '--seed', 'j'], DEFS).lines.join('\n')
+    expect(one).not.toContain('tier 2')
+  })
+  it('counts both tiers in the needs', () => {
+    const needs = tierNeeds(DEFS, 2)
+    expect(needs.seal).toBeUndefined()
+    expect(needs.censer).toBeUndefined()
+    expect(needs.resin).toBe(DEFS.tuning.tiers[1].needed)
   })
 })

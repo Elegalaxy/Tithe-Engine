@@ -3,6 +3,7 @@
 // `--player` mode also takes `--policy floor|casual|slow` (default floor): floor is the perfect bot,
 // casual adds human-like imperfections, slow is a much lazier casual player used to exercise the
 // shield cut and lockdown (see player.ts). `slow` defaults to a longer minutes cap (SLOW_MINUTES_DEFAULT).
+// `--until tier1|tier2` (default tier1) picks the tribute tier at which a run is finished.
 
 export const USAGE = [
   'usage: npm run sim -- --layout <name> --seed <text> --minutes <1-600>',
@@ -58,7 +59,11 @@ export const SLOW_MINUTES_DEFAULT = 240
 export const POLICIES = ['floor', 'casual', 'slow'] as const
 export type Policy = (typeof POLICIES)[number]
 
+export const TARGETS = ['tier1', 'tier2'] as const
+export type Target = (typeof TARGETS)[number]
+
 export type PlayerCliOptions = {
+  until: Target
   seed: string
   policy: Policy
   /** null = a single run; a number = batch of that many seeds. */
@@ -82,6 +87,7 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
   const sets: string[] = []
   let player = false
   let policy: Policy = 'floor'
+  let until: Target = 'tier1'
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--player') {
@@ -92,7 +98,7 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
       json = true
       continue
     }
-    if (arg !== '--seed' && arg !== '--seeds' && arg !== '--minutes' && arg !== '--set' && arg !== '--policy') {
+    if (arg !== '--seed' && arg !== '--seeds' && arg !== '--minutes' && arg !== '--set' && arg !== '--policy' && arg !== '--until') {
       return badPlayer(`unknown flag ${JSON.stringify(arg)} in --player mode`)
     }
     const value = argv[i + 1]
@@ -106,6 +112,11 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
         return badPlayer(`--policy must be one of ${POLICIES.join(', ')}, received ${JSON.stringify(value)}`)
       }
       policy = value as Policy
+    } else if (arg === '--until') {
+      if (!(TARGETS as readonly string[]).includes(value)) {
+        return badPlayer(`--until must be one of ${TARGETS.join(', ')}, received ${JSON.stringify(value)}`)
+      }
+      until = value as Target
     } else if (arg === '--seeds') {
       if (!/^[1-9][0-9]*$/.test(value) || Number(value) > SEEDS_MAX) {
         return badPlayer(`--seeds must be an integer from 1 to ${SEEDS_MAX}, received ${JSON.stringify(value)}`)
@@ -127,5 +138,5 @@ export function parsePlayerArgs(argv: readonly string[], defaults: { minutes: nu
     if (seeds === null) return badPlayer('--seed is required (or give --seeds for a batch)')
     seed = 'journey'
   }
-  return { ok: true, options: { seed, policy, seeds, minutes, json, sets } }
+  return { ok: true, options: { seed, policy, seeds, minutes, json, sets, until } }
 }
