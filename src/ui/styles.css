@@ -1137,6 +1137,34 @@ kbd {
   }
 }
 
+/* The ledger is sticky in the side column, so the tabs stick under it and scrolled-to controls
+   stop below both. */
+@media (min-width: 768px) {
+  .side {
+    scroll-padding-top: 13rem;
+  }
+
+  .side-tabs {
+    position: sticky;
+    top: calc(120px + var(--sp-3));
+    z-index: 4;
+    background: var(--surface-0);
+    box-shadow: 0 calc(-1 * var(--sp-3)) 0 var(--surface-0);
+  }
+}
+
+/* Beside the tablet Inspector the ledger scrolls away, so the tabs stick to the top. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .workspace:has(.inspector) .side {
+    scroll-padding-top: 5rem;
+  }
+
+  .workspace:has(.inspector) .side-tabs {
+    top: 0;
+    box-shadow: none;
+  }
+}
+
 /* ---- Mobile: < 768. One column; ledger becomes a 56px sticky bar ---- */
 @media (max-width: 767px) {
   .app {
@@ -2286,6 +2314,10 @@ kbd {
   .hint-actions .btn {
     flex: 1;
     justify-content: center;
+  }
+
+  .hint-text {
+    font-size: var(--fs-sm);
   }
 
   .help-dialog {
