@@ -28,6 +28,11 @@ describe('eventToast', () => {
     expect(t?.text).toBe('FIRST TITHE RECEIVED IN FULL. 25 seals remitted. Harness tier 2 is permitted. Two pen slots granted per world.')
   })
 
+  it('reports tier 2 complete with its own rewards', () => {
+    const t = eventToast({ type: 'tierComplete', tick: 1, tier: 2 }, DEFS)
+    expect(t?.text).toBe('SECOND TITHE RECEIVED IN FULL. 30 censers remitted. The hold is extended to 60. Further ground is granted on both worlds.')
+  })
+
   it('uses the game voice for the ship', () => {
     const landed = eventToast({ type: 'shipLanded', tick: 1, at: 'mire' }, DEFS)
     expect(landed).toMatchObject({ voice: 'game', text: 'The ship has reached Mire. Spore beds are open for harnesses.' })

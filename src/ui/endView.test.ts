@@ -34,6 +34,31 @@ describe('endView', () => {
   })
 })
 
+describe('receipts', () => {
+  it('covers tier 1 then tier 2 when both are unseen, with goods and rewards from the tier entry', () => {
+    const s = createGame(DEFS, 'end')
+    s.tribute.tier = 3
+    s.tribute.given = { seal: 25, censer: 30 }
+    s.milestones = { firstResin: 1, firstCenser: 2, tier1: 3, tier2: 4 }
+    const first = endView(s, DEFS)
+    expect(first).toMatchObject({ tier: 1, title: 'First tithe received', goods: 'Seals', remitted: 25 })
+    expect(first.text).toContain('Harness tier 2 is permitted')
+    expect(first.rewards.map((r) => r.label)).toEqual(['Harness tier permitted', 'Pen slots per world'])
+    s.flags.receiptSeen = 1
+    expect(endVisible(s)).toBe(true)
+    const second = endView(s, DEFS)
+    expect(second).toMatchObject({ tier: 2, title: 'Second tithe received', goods: 'Censers', remitted: 30 })
+    expect(second.text).toBe('SECOND TITHE RECEIVED IN FULL. 30 censers remitted. The hold is extended to 60. Further ground is granted on both worlds.')
+    expect(second.rewards).toEqual([
+      { label: 'Ship hold', value: '60' },
+      { label: 'Ground on each world', value: '12 \u00d7 12' },
+    ])
+    expect(second.milestones.map((m) => m.label)).toEqual(['First resin', 'First censer', 'First tithe received', 'Second tithe received'])
+    s.flags.receiptSeen = 2
+    expect(endVisible(s)).toBe(false)
+  })
+})
+
 describe('bestTraits', () => {
   it('picks the highest speed and yield and the lowest appetite, ties to the lowest id', () => {
     const s = createGame(DEFS, 'end')

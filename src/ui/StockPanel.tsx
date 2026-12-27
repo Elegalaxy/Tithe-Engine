@@ -3,6 +3,7 @@
 // shield, drain per minute, tribute `x / 25`, time to the next levy below the cut line, lockdown.
 // Quantities use `compact()` above 10,000 and keep the exact value in the title.
 
+import { linesReceived } from '../content/assessors.ts'
 import type { PlanetId } from '../sim/types.ts'
 import { itemIconName } from './art/shapes.ts'
 import { compact } from './format.ts'
@@ -18,6 +19,7 @@ export default function StockPanel({ store, snap, planet }: { store: GameStore; 
   const rows = stockRows(s, defs, planet)
   const acct = accountView(s, defs)
   const planetName = defs.planets[planet].name
+  const lines = linesReceived(s)
   return (
     <>
       <section className="panel" aria-label="Stock">
@@ -102,6 +104,18 @@ export default function StockPanel({ store, snap, planet }: { store: GameStore; 
             </dd>
           </div>
         </dl>
+        {lines.length > 0 && (
+          <details className="correspondence">
+            <summary>
+              Correspondence <span className="num">({lines.length})</span>
+            </summary>
+            <ol>
+              {lines.map((l) => (
+                <li key={l.id}>{l.text}</li>
+              ))}
+            </ol>
+          </details>
+        )}
       </section>
     </>
   )

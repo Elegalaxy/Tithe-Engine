@@ -24,8 +24,11 @@ describe('copy builders reproduce the UI_DESIGN section 5 examples', () => {
       'LOCKDOWN. Shield exhausted. All output of the holding is halved until the account reaches 10.',
     )
     expect(lockdownLifted(10)).toBe('LOCKDOWN LIFTED. Account at 10. Output restored.')
-    expect(tierComplete(1, 25, 2, 2)).toBe(
+    expect(tierComplete(1, 25, { harnessTier: 2, penSlots: 2 })).toBe(
       'FIRST TITHE RECEIVED IN FULL. 25 seals remitted. Harness tier 2 is permitted. Two pen slots granted per world.',
+    )
+    expect(tierComplete(2, 30, { penSlots: 0, shipCapacity: 60, expandGrid: true }, 'censers')).toBe(
+      'SECOND TITHE RECEIVED IN FULL. 30 censers remitted. The hold is extended to 60. Further ground is granted on both worlds.',
     )
   })
 })

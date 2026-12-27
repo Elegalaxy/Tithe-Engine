@@ -114,6 +114,8 @@ body {
 }
 
 .side {
+  /* Contains absolutely positioned hidden text, so it cannot stretch the page from a scrolled list. */
+  position: relative;
   flex: none;
   width: 340px;
   display: flex;
@@ -619,6 +621,7 @@ kbd {
 }
 
 .inspector-body {
+  position: relative; /* as .side: keeps visually hidden text inside the scroll area */
   min-height: 0;
   padding: var(--sp-3) var(--sp-4);
   overflow: auto;
@@ -1208,12 +1211,17 @@ kbd {
   .stock {
     order: 4;
     flex: 0 0 100%;
-    flex-wrap: wrap; /* two rows: every item (incl. Fuel and Seal) stays visible, nothing hides off-screen */
+    /* Five columns: nine items take two rows, none hides off-screen. */
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--sp-1);
     overflow-x: visible;
   }
 
   .stock-chip {
-    flex: none;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 6px;
   }
 
   .planet-tabs {
@@ -2039,6 +2047,48 @@ kbd {
 .ledger-card[data-stage='levy'] .kv-row dd .ledger-flag,
 .ledger-card[data-stage='lockdown'] .kv-row dd .ledger-flag {
   color: var(--ledger-alert);
+}
+
+.correspondence summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  color: var(--ledger-ink-muted);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.correspondence summary::before {
+  content: '\25B8';
+}
+
+.correspondence[open] summary::before {
+  content: '\25BE';
+}
+
+.correspondence summary:hover {
+  color: var(--ledger-ink);
+}
+
+.correspondence summary:active {
+  background: var(--ledger-bg-2);
+}
+
+.correspondence ol {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+  line-height: 1.4;
+}
+
+.correspondence li {
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--ledger-rule);
 }
 
 .ledger-flag {

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { linesReceived } from '../content/assessors.ts'
 import { handleHotkey, confirmAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { bootBrowser } from './boot.ts'
 import { debugLog } from './debug.ts'
 import EndOverlay from './EndOverlay.tsx'
+import { endVisible } from './endView.ts'
 import HelpOverlay from './HelpOverlay.tsx'
 import HintBar from './HintBar.tsx'
 import TipStrip from './TipStrip.tsx'
@@ -47,6 +49,17 @@ export default function App() {
   const ui = useUi(uiStore)
   // A locked planet is never shown (e.g. after a state swap).
   const active = snap.state.planets[ui.activePlanet].unlocked ? ui.activePlanet : 'ember'
+
+  // A new Assessors' line arrives as a ledger notice, held back while a modal would cover it.
+  const lines = linesReceived(snap.state)
+  const linesShown = useRef(lines.length)
+  const covered = endVisible(snap.state) || ui.welcome !== null
+  const lineText = lines[lines.length - 1]?.text
+  useEffect(() => {
+    if (covered) return
+    if (lines.length > linesShown.current && lineText !== undefined) uiStore.showToast(lineText, 'info', 'ledger')
+    linesShown.current = lines.length
+  }, [lines.length, lineText, covered, uiStore])
 
   useEffect(() => {
     debugLog('[ui]', 'app mounted')

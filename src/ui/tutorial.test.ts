@@ -17,12 +17,12 @@ function depositTile(s: GameState, planet: 'ember' | 'mire', item: string): { x:
 }
 
 describe('tutorialView', () => {
-  it('lists five chapters in order and starts at the first step on a fresh game', () => {
-    expect(TUTORIAL_CHAPTERS.map((c) => c.name)).toEqual(['First line', 'Ingots', 'Ship', 'Mire', 'Seal'])
+  it('lists the chapters in order, Censer hidden, and starts at the first step on a fresh game', () => {
+    expect(TUTORIAL_CHAPTERS.map((c) => c.name)).toEqual(['First line', 'Ingots', 'Ship', 'Mire', 'Seal', 'Censer'])
     const v = tutorialView(createGame(DEFS, 'tut'))
     expect(v.current).toBe(0)
     expect(v.doneCount).toBe(0)
-    expect(v.total).toBe(TUTORIAL_STEPS.length)
+    expect(v.total).toBe(TUTORIAL_STEPS.length - 4)
     expect(v.steps[0]?.id).toBe('bait')
     expect(v.chapter).toMatchObject({ number: 1, count: 5, name: 'First line', step: 1, stepCount: 6 })
     expect(v.side).toBeNull()
@@ -109,6 +109,8 @@ describe('tutorialView', () => {
     s.milestones.firstCloth = 6
     s.creatures.push(creature(1, 'mole', 5))
     s.planets.ember.buildings.push(harness(5, 0, 0, 1))
+    s.milestones.tier1 = 7
+    s.milestones.tier2 = 8
     const done = tutorialView(s)
     expect(done.current).toBeNull()
     expect(done.doneCount).toBe(done.total)
@@ -173,7 +175,7 @@ describe('tutorialView', () => {
     s.milestones.firstIngot = 3
     const base = tutorialView(s)
     expect(base.side?.id).toBe('retire')
-    expect(base.total).toBe(TUTORIAL_STEPS.length)
+    expect(base.total).toBe(TUTORIAL_STEPS.length - 4)
     s.essence = 4
     expect(tutorialView(s).side?.id).toBe('breed')
     expect(SIDE_STEPS.find((step) => step.id === 'breed')?.text).toContain('unrigged')
@@ -197,6 +199,52 @@ describe('tutorialView', () => {
     const lv = tutorialView(late)
     expect(lv.chapter?.number).toBe(5)
     expect(lv.side).toBeNull()
+  })
+})
+
+describe('censer chapter', () => {
+  const paid = () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2, firstIngot: 3, shipRepaired: 4, firstLaunch: 5, landedOnMire: 6, firstCloth: 7, firstSeal: 8, tier1: 9 }
+    s.flags.landedOnMire = true
+    s.flags.tier1Complete = true
+    s.ship.repaired = true
+    s.creatures.push(creature(1, 'mole', 5), creature(2, 'grub', 8, 'mire'))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    return s
+  }
+  const current = (s: GameState) => {
+    const v = tutorialView(s)
+    return v.current === null ? null : v.steps[v.current]?.id
+  }
+
+  it('is hidden before tier 1', () => {
+    const v = tutorialView(createGame(DEFS, 'tut'))
+    expect(v.steps.some((r) => r.id === 'cure')).toBe(false)
+    expect(v.total).toBe(TUTORIAL_STEPS.length - 4)
+  })
+
+  it('walks cure, resin home, cast and offer after tier 1', () => {
+    const s = paid()
+    expect(current(s)).toBe('cure')
+    expect(tutorialView(s).chapter).toMatchObject({ number: 6, count: 6, name: 'Censer', step: 1, stepCount: 4 })
+    s.milestones.firstResin = 10
+    expect(current(s)).toBe('resinHome')
+    s.planets.ember.stock.resin = 1
+    expect(current(s)).toBe('cast')
+    s.planets.ember.buildings.push(harness(9, 2, 2, 2, 'cast'))
+    expect(current(s)).toBe('offer')
+    s.tribute.given.censer = 1
+    expect(current(s)).toBeNull()
+  })
+
+  it('skips done steps on an old save from a later milestone', () => {
+    const s = paid()
+    s.milestones.firstCenser = 10
+    expect(current(s)).toBeNull()
+    delete s.milestones.firstCenser
+    s.milestones.tier2 = 11
+    expect(current(s)).toBeNull()
   })
 })
 

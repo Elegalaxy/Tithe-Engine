@@ -7,6 +7,7 @@
 import { SHIELD_UNITS_PER_POINT, TICKS_PER_SECOND } from '../sim/constants.ts'
 import type { OfflineReport } from '../sim/offline.ts'
 import type { Defs, PlanetId } from '../sim/types.ts'
+import { ordinal } from './copy.ts'
 import { endVisible } from './endView.ts'
 import { goodsLabel } from './ledger.ts'
 import type { Snapshot } from './store.ts'
@@ -66,7 +67,9 @@ export function welcomeView(report: OfflineReport, defs: Defs): WelcomeView {
   const notes: WelcomeNote[] = []
   if (report.lockdownStarted) notes.push({ id: 'lockdown', voice: 'ledger', text: 'The shield failed while the account was unattended. Lockdown is in force.' })
   if (report.lockdownEnded) notes.push({ id: 'lockdownEnded', voice: 'ledger', text: 'Remittance restored the shield. Lockdown is lifted.' })
-  if (report.tiersCompleted.includes(1)) notes.push({ id: 'tier1', voice: 'ledger', text: 'The first tithe was completed in your absence. A receipt follows.' })
+  for (const tier of report.tiersCompleted) {
+    notes.push({ id: `tier${tier}`, voice: 'ledger', text: `The ${ordinal(tier)} tithe was completed in your absence. A receipt follows.` })
+  }
   if (report.metersSetHungry) notes.push({ id: 'hungry', voice: 'game', text: 'The creatures went hungry while you were away. Top up their troughs.' })
   const offered: WelcomeOffered[] = defs.itemOrder
     .filter((id) => (report.offered[id] ?? 0) > 0)

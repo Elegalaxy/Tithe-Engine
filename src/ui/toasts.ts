@@ -6,7 +6,7 @@
 import type { Defs, SimEvent } from '../sim/types.ts'
 import { levyTaken, lockdownLifted, lockdownOn, noticeOfArrears, finalNotice, shipLanded, tierComplete } from './copy.ts'
 import { clockText } from './format.ts'
-import { goodsName, noticeBelowPoints } from './ledger.ts'
+import { goodsName, noticeBelowPoints, tierRewards } from './ledger.ts'
 import type { Toast } from './uiState.ts'
 
 export type ToastSpec = { text: string; tone: Toast['tone']; voice: Toast['voice']; priority: number }
@@ -32,7 +32,7 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
       const tier = defs.tuning.tiers[event.tier - 1]
       const needed = tier?.needed ?? 0
       const goods = goodsName(defs, tier?.good ?? 'seal')
-      return { text: tierComplete(event.tier, needed, event.tier + 1, tier?.bonusSlotsPerPlanet ?? 0, goods), tone: 'good', voice: 'ledger', priority: 9 }
+      return { text: tierComplete(event.tier, needed, tierRewards(defs, event.tier), goods), tone: 'good', voice: 'ledger', priority: 9 }
     }
     case 'lockdown':
       return event.active

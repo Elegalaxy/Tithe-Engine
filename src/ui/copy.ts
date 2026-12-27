@@ -5,7 +5,7 @@
 const ORDINAL = ['first', 'second', 'third', 'fourth'] as const
 const NUMBER_WORD = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const
 
-function ordinal(tier: number): string {
+export function ordinal(tier: number): string {
   return ORDINAL[tier - 1] ?? `tier ${tier}`
 }
 
@@ -44,9 +44,17 @@ export function lockdownLifted(points: number): string {
   return `LOCKDOWN LIFTED. Account at ${points}. Output restored.`
 }
 
+/** What a completed tier grants; an absent (or zero) entry is not mentioned. */
+export type TierRewards = { harnessTier?: number; penSlots?: number; shipCapacity?: number; expandGrid?: boolean }
+
 /** Ledger: a tribute tier is complete. */
-export function tierComplete(tier: number, remitted: number, harnessTier: number, penSlots: number, goods = 'seals'): string {
-  return `${ordinal(tier).toUpperCase()} TITHE RECEIVED IN FULL. ${remitted} ${goods} remitted. Harness tier ${harnessTier} is permitted. ${numberWord(penSlots)} pen slots granted per world.`
+export function tierComplete(tier: number, remitted: number, rewards: TierRewards, goods = 'seals'): string {
+  const parts = [`${ordinal(tier).toUpperCase()} TITHE RECEIVED IN FULL.`, `${remitted} ${goods} remitted.`]
+  if (rewards.harnessTier !== undefined) parts.push(`Harness tier ${rewards.harnessTier} is permitted.`)
+  if ((rewards.penSlots ?? 0) > 0) parts.push(`${numberWord(rewards.penSlots ?? 0)} pen slots granted per world.`)
+  if (rewards.shipCapacity !== undefined) parts.push(`The hold is extended to ${rewards.shipCapacity}.`)
+  if (rewards.expandGrid === true) parts.push('Further ground is granted on both worlds.')
+  return parts.join(' ')
 }
 
 /** Game: the ship reached a planet. */

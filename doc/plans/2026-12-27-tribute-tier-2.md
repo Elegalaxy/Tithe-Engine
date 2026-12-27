@@ -77,7 +77,7 @@ Status: done
 
 ## T2-5: receipt, tutorial chapter, Assessor lines
 
-Status: todo
+Status: done
 
 - `copy.ts`, `toasts.ts`, `endView.ts`, `EndOverlay.tsx`: the receipt covers tier `receiptSeen + 1`; goods and rewards come from the tier entry, shown as key-value rows. Tier 2 copy: "SECOND TITHE RECEIVED IN FULL. 30 censers remitted. The hold is extended to 60. Further ground is granted on both worlds." Labels for the new milestones. `offlineView`: one note per completed tier.
 - Tutorial: optional `when(state)` on chapters, filtered in `tutorialView`. Chapter 6 "Censer", shown once `tier1Complete`: Cure resin -> Ship resin home (advise cloth 20, resin 20; say that the default 40 cloth quota can fill the hold before any resin loads) -> Cast a censer -> Offer it. Steps also count as done when a later milestone exists.
@@ -119,3 +119,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 - 2026-12-28: T2-2 done. Resin, censer, Cure and Cast (locked until tribute tier 2), tier-2 entry, drain clamps at 1.5/min. No save or golden-hash change; floor and casual 20-seed output identical before and after. Resin and censer use the fallback art until T2-4. The tier-2 receipt still shows tier-1 copy until T2-5.
 - 2026-12-28: T2-4 done. Resin and censer art and `--item-resin`, recipe icon row, buffer pips capped at 12, `--grid-ratio`, `?tier=2|3` (never loads or saves). Browser check at 375/768/1024/1440 not yet done.
 - 2026-12-28: T2-3 done. Tier 2 gives hold 60 (also the quota limit) and 12x12 planets with 2 new deposits each (`sim/grow.ts`). `checkTiers` rechecks growth every call, so saves that had already completed tier 2 grow on their first tick or offline catch-up. No save or hash change; floor and casual 20-seed output identical before and after. Not checked in a browser.
+- 2026-12-28: T2-5 done. Receipt per tier with rewards as rows (milestones now all labelled), Censer chapter, five Assessor lines with a Correspondence block, nine stock chips on two rows at 375px, and hidden text no longer stretches the page when the Inspector scrolls. No save or hash change. Browser check at 375/768/1024, keyboard and reduced motion not yet done.

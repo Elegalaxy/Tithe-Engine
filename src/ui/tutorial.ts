@@ -1,6 +1,7 @@
-// First-run hints (plan Steps 22 and T2), pure. Five chapters follow the first hour of play: First
+// First-run hints (plan Steps 22, T2 and T2-5), pure. Five chapters follow the first hour of play: First
 // line (bait, catch, harness, rig, Intake, belt), Ingots (ore mole, beetle, smelt), Ship (fuel,
-// repair, launch), Mire (land, grub, weave, cloth home) and Seal (stamp, Altar). Each step is "done"
+// repair, launch), Mire (land, grub, weave, cloth home) and Seal (stamp, Altar). A sixth chapter, Censer
+// (cure, resin home, cast, offer), is hidden until tier 1 is complete (`when`). Each step is "done"
 // from game state alone (never a timer, no save field), so a loaded save or a quick player skips
 // ahead on its own: the current step is the first one not done, and when all are done the hints are
 // over. Steps whose evidence can vanish (a creature that was retired, stock that was spent) also count
@@ -22,6 +23,7 @@ export type TutorialId =
   | 'fuel' | 'repair' | 'launch'
   | 'land' | 'grub' | 'weave' | 'home'
   | 'stamp' | 'altar'
+  | 'cure' | 'resinHome' | 'cast' | 'offer'
 export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
 export type TutorialAction = 'openPen' | 'openRig' | 'openOreRig' | 'selectTrap' | 'selectMoleTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
@@ -36,7 +38,13 @@ export type TutorialStep = {
   done: (state: GameState) => boolean
 }
 
-export type TutorialChapter = { id: string; name: string; steps: readonly TutorialStep[] }
+export type TutorialChapter = {
+  id: string
+  name: string
+  steps: readonly TutorialStep[]
+  /** The chapter exists only while this holds (omitted = always). Only trailing chapters may set it, so step indices match TUTORIAL_STEPS. */
+  when?: (state: GameState) => boolean
+}
 
 export type SideStep = { id: SideId; title: string; text: string; action: TutorialActionDef | null; done: (state: GameState) => boolean }
 
@@ -46,6 +54,17 @@ const has = (s: GameState, ...ids: string[]): boolean => ids.some((id) => s.mile
 
 const PAST_INGOT = ['firstIngot', 'shipRepaired', 'firstLaunch', 'landedOnMire', 'firstCloth', 'firstSeal'] as const
 const PAST_GRUB = ['firstCloth', 'firstSeal'] as const
+
+/** Tier 2 evidence, from the latest backwards: each also proves the steps before it. */
+const offered = (s: GameState): boolean => (s.tribute.given.censer ?? 0) > 0 || has(s, 'firstCenser', 'tier2')
+const castHarnesses = (s: GameState) => s.planets.ember.buildings.flatMap((b) => (b.kind === 'harness' && b.recipe === 'cast' ? [b] : []))
+const casting = (s: GameState): boolean =>
+  offered(s) || (s.planets.ember.stock.censer ?? 0) > 0 || castHarnesses(s).some((b) => b.creatureId !== null)
+const resinOnEmber = (s: GameState): boolean =>
+  offered(s) ||
+  (s.planets.ember.stock.censer ?? 0) > 0 ||
+  (s.planets.ember.stock.resin ?? 0) > 0 ||
+  castHarnesses(s).some((b) => (b.input.resin ?? 0) > 0 || b.progress > 0)
 
 const allBuildings = (s: GameState) => Object.values(s.planets).flatMap((p) => p.buildings)
 
@@ -287,6 +306,41 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       },
     ],
   },
+  {
+    id: 'censer',
+    name: 'Censer',
+    when: (s) => s.flags.tier1Complete,
+    steps: [
+      {
+        id: 'cure',
+        title: 'Cure resin',
+        text: `Rig a moth on Mire and set its recipe to Cure. Belt in ${DEFS.recipes.cure?.inputs.spores} spores for each resin, then belt the resin into an Intake.`,
+        action: { type: 'openBuild', label: 'Open Build', planet: 'mire' },
+        done: (s) => has(s, 'firstResin') || (s.planets.mire.stock.resin ?? 0) > 0 || (s.ship.cargo.resin ?? 0) > 0 || resinOnEmber(s),
+      },
+      {
+        id: 'resinHome',
+        title: 'Ship resin home',
+        text: 'In the Mire manifest, try cloth 20 and resin 20. The default 40 cloth can fill the hold before any resin loads.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => resinOnEmber(s),
+      },
+      {
+        id: 'cast',
+        title: 'Cast a censer',
+        text: `Rig a furnace beetle on Ember and set its recipe to Cast. Belt in ${DEFS.recipes.cast?.inputs.seal} seal, ${DEFS.recipes.cast?.inputs.resin} resin and ${DEFS.recipes.cast?.inputs.coal} coal for each censer.`,
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => casting(s),
+      },
+      {
+        id: 'offer',
+        title: 'Offer it',
+        text: 'Ledger entry: censers are owed to the Assessors. Belt a censer into the Altar on Ember.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => offered(s),
+      },
+    ],
+  },
 ]
 
 /** Optional breeding line (GAME_DESIGN 14b): never gates a step, not counted in progress. */
@@ -340,7 +394,8 @@ export function tutorialView(
   chapters: readonly TutorialChapter[] = TUTORIAL_CHAPTERS,
   sideSteps: readonly SideStep[] = SIDE_STEPS,
 ): TutorialView {
-  const rows: TutorialRow[] = chapters.flatMap((c, ci) => c.steps.map((s) => ({ id: s.id, title: s.title, done: s.done(state), chapter: ci })))
+  const shown = chapters.filter((c) => c.when?.(state) ?? true)
+  const rows: TutorialRow[] = shown.flatMap((c, ci) => c.steps.map((s) => ({ id: s.id, title: s.title, done: s.done(state), chapter: ci })))
   const first = rows.findIndex((r) => !r.done)
   const cur = first === -1 ? null : first
   let chapter: ChapterView | null = null
@@ -350,8 +405,8 @@ export function tutorialView(
     const inChapter = rows.filter((r) => r.chapter === row.chapter)
     chapter = {
       number: row.chapter + 1,
-      count: chapters.length,
-      name: chapters[row.chapter]?.name ?? '',
+      count: shown.length,
+      name: shown[row.chapter]?.name ?? '',
       step: inChapter.findIndex((r) => r === row) + 1,
       stepCount: inChapter.length,
       pips: inChapter.map((r) => r.done),

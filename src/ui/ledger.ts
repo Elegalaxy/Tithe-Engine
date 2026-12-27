@@ -6,6 +6,7 @@
 import { SHIELD_UNITS_PER_POINT, TICKS_PER_SECOND } from '../sim/constants.ts'
 import { shieldDrainPerTick, tierProgress } from '../sim/shield.ts'
 import type { Defs, GameState, ItemId } from '../sim/types.ts'
+import type { TierRewards } from './copy.ts'
 
 export type LedgerStage = 'grace' | 'standing' | 'notice' | 'levy' | 'lockdown'
 
@@ -37,6 +38,17 @@ export function goodsName(defs: Defs, good: ItemId): string {
 export function goodsLabel(defs: Defs, good: ItemId): string {
   const name = goodsName(defs, good)
   return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+/** What completing tribute `tier` grants, from the tier table (harness tier 2 comes with tier 1). */
+export function tierRewards(defs: Defs, tier: number): TierRewards {
+  const entry = defs.tuning.tiers[tier - 1]
+  return {
+    harnessTier: tier === 1 ? 2 : undefined,
+    penSlots: entry?.bonusSlotsPerPlanet,
+    shipCapacity: entry?.shipCapacity,
+    expandGrid: entry?.expandGrid,
+  }
 }
 
 /** The current tier's good offered against its quota (the last tier's once past the table). */
