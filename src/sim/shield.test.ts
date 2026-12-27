@@ -105,7 +105,7 @@ describe('seals', () => {
     expect(shieldPoints(a)).toBe(56)
     const b = offer(landed(99), 3)
     expect(shieldPoints(b)).toBe(100)
-    expect(b.tribute.offeredTotal).toBe(3)
+    expect(b.tribute.given.seal).toBe(3)
   })
 })
 
@@ -193,6 +193,28 @@ describe('tier 1 end', () => {
     expect(later.milestones.tier1).toBe(0)
   })
 
+  it('completes each tier once, in order, on its own good', () => {
+    const two: Defs = {
+      ...DEFS,
+      tuning: {
+        ...DEFS.tuning,
+        tiers: [...DEFS.tuning.tiers, { good: 'censer', needed: 3, shieldPerGood: 3, bonusSlotsPerPlanet: 0 }],
+      },
+    }
+    const s = landed()
+    s.tribute.given = { seal: 25, censer: 3 }
+    const state = runTicks(s, two, 5)
+    expect(state.tribute.tier).toBe(3)
+    expect(state.milestones.tier1).toBe(0)
+    expect(state.milestones.tier2).toBe(0)
+    expect(state.planets.ember.slots).toBe(6)
+    expect(runTicks(state, two, 50).tribute.tier).toBe(3)
+    const first = applyCommand(state, two, { type: 'dismissEnd' })
+    const second = applyCommand(first.state, two, { type: 'dismissEnd' })
+    expect(second.state.flags.receiptSeen).toBe(2)
+    expect(applyCommand(second.state, two, { type: 'dismissEnd' }).result.ok).toBe(false)
+  })
+
   it('dismissEnd needs tier 1 complete and works once; rejects keep the state', () => {
     const s = landed()
     const early = applyCommand(s, DEFS, { type: 'dismissEnd' })
@@ -201,7 +223,7 @@ describe('tier 1 end', () => {
     const done = run(offer(s, 25), 1).state
     const ok = applyCommand(done, DEFS, { type: 'dismissEnd' })
     expect(ok.result.ok).toBe(true)
-    expect(ok.state.flags.endSeen).toBe(true)
+    expect(ok.state.flags.receiptSeen).toBe(1)
     const twice = applyCommand(ok.state, DEFS, { type: 'dismissEnd' })
     expect(twice.result.ok).toBe(false)
     expect(stateHash(twice.state)).toBe(stateHash(ok.state))

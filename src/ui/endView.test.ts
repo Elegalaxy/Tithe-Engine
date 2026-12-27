@@ -8,9 +8,10 @@ describe('endVisible', () => {
   it('shows only between tier 1 complete and dismissal', () => {
     const s = createGame(DEFS, 'end')
     expect(endVisible(s)).toBe(false)
+    s.tribute.tier = 2
     s.flags.tier1Complete = true
     expect(endVisible(s)).toBe(true)
-    s.flags.endSeen = true
+    s.flags.receiptSeen = 1
     expect(endVisible(s)).toBe(false)
   })
 })
@@ -19,7 +20,7 @@ describe('endView', () => {
   it('lists milestones in the order reached, with clock text', () => {
     const s = createGame(DEFS, 'end')
     s.milestones = { tier1: 36000, firstCatch: 600, landedOnMire: 18000, odd: 20000 }
-    s.tribute.offeredTotal = 25
+    s.tribute.given = { seal: 25 }
     s.shield.units = 66.5 * SHIELD_UNITS_PER_POINT
     s.ship.trips = 4
     const v = endView(s, DEFS)
@@ -29,7 +30,7 @@ describe('endView', () => {
       ['odd', '33:20'],
       ['First tithe received', '60:00'],
     ])
-    expect(v).toMatchObject({ sealsRemitted: 25, shield: 66, trips: 4 })
+    expect(v).toMatchObject({ goods: 'Seals', remitted: 25, shield: 66, trips: 4 })
   })
 })
 

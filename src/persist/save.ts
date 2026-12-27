@@ -17,7 +17,7 @@ import type { GameState } from '../sim/types.ts'
 export const SAVE_KEY = 'tithe-engine.save.v1'
 /** The raw text of a save that failed to load is kept here so it is not lost. */
 export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
 
@@ -297,7 +297,7 @@ function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
     const o = exact(f, fp, ['tick', 'stock', 'offered'])
     int(o.tick, `${fp}.tick`)
     counts(o.stock, `${fp}.stock`)
-    int(o.offered, `${fp}.offered`)
+    counts(o.offered, `${fp}.offered`)
   })
   return info
 }
@@ -405,12 +405,12 @@ export function validateState(v: unknown): GameState {
   int(sh.units, 'state.shield.units', 0, 1_000_000_000)
   bool(sh.lockdown, 'state.shield.lockdown')
   int(sh.cutTimer, 'state.shield.cutTimer')
-  const tr = exact(s.tribute, 'state.tribute', ['tier', 'offered', 'offeredTotal'])
+  const tr = exact(s.tribute, 'state.tribute', ['tier', 'given'])
   int(tr.tier, 'state.tribute.tier', 1, 16)
-  int(tr.offered, 'state.tribute.offered')
-  int(tr.offeredTotal, 'state.tribute.offeredTotal')
-  const fl = exact(s.flags, 'state.flags', ['landedOnMire', 'tier1Complete', 'endSeen'])
-  for (const k of ['landedOnMire', 'tier1Complete', 'endSeen']) bool(fl[k], `state.flags.${k}`)
+  counts(tr.given, 'state.tribute.given')
+  const fl = exact(s.flags, 'state.flags', ['landedOnMire', 'tier1Complete', 'receiptSeen'])
+  for (const k of ['landedOnMire', 'tier1Complete']) bool(fl[k], `state.flags.${k}`)
+  int(fl.receiptSeen, 'state.flags.receiptSeen', 0, 16)
   const ms = obj(s.milestones, 'state.milestones')
   const msKeys = Object.keys(ms)
   if (msKeys.length > MAX_RECORD_KEYS) bad('state.milestones', 'too many entries')
@@ -492,7 +492,42 @@ function migrateV1(env: Obj): Obj {
   return { ...env, version: 2 }
 }
 
-export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1 }
+/**
+ * v2 -> v3 (per-good tribute): `offeredTotal` becomes `given.seal`, `endSeen` becomes `receiptSeen`, and each flow
+ * sample's seal count becomes a per-good record (Mire has no altar: `{}`). Only well-formed old fields are
+ * converted; anything else is left in place for the validator to reject.
+ */
+function migrateV2(env: Obj): Obj {
+  const state = env.state
+  if (isObj(state) && state.version === 2) {
+    const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+    const sealRecord = (n: number): Obj => (n > 0 ? { seal: n } : {})
+    const tr = state.tribute
+    if (isObj(tr) && isCount(tr.offered) && isCount(tr.offeredTotal) && !('given' in tr)) {
+      tr.given = sealRecord(tr.offeredTotal)
+      delete tr.offered
+      delete tr.offeredTotal
+    }
+    const fl = state.flags
+    if (isObj(fl) && typeof fl.endSeen === 'boolean' && !('receiptSeen' in fl)) {
+      fl.receiptSeen = fl.endSeen ? 1 : 0
+      delete fl.endSeen
+    }
+    if (isObj(state.planets)) {
+      for (const [key, p] of Object.entries(state.planets)) {
+        if (!isObj(p) || !Array.isArray(p.flow)) continue
+        for (const f of p.flow) {
+          if (!isObj(f) || !('offered' in f)) continue
+          f.offered = isCount(f.offered) ? sealRecord(key === 'ember' ? f.offered : 0) : null
+        }
+      }
+    }
+    state.version = 3
+  }
+  return { ...env, version: 3 }
+}
+
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2 }
 
 /** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
 export function serialize(state: GameState, savedAtMs = 0): string {

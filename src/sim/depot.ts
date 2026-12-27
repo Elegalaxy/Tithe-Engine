@@ -6,7 +6,7 @@
 //     accepts, it takes 1 from stock and pushes it (emits `dispensed`), then waits
 //     tuning.logistics.dispenserIntervalTicks. It also holds (`blocked`) while a trap waits for its bait item (traps.ts baitReserved). Otherwise it retries next tick (status `blocked`/`empty`).
 //   Altar (Ember only): accepts only items whose def has tributeTier <= the current tribute tier
-//     (the seal); adds to tribute.offered and offeredTotal; emits `offered`. Each seal also adds shield (shield.ts).
+//     (the seal); counts it in tribute.given[item]; emits `offered`. Each good also adds shield (shield.ts).
 //     The first made seal sets the `firstSeal` milestone.
 
 import { buildingAt, neighbor } from './grid.ts'
@@ -57,10 +57,9 @@ export function acceptAltar(
   if (planet.id !== 'ember' || fromDir === b.dir) return false
   const tier = defs.items[item.type]?.tributeTier
   if (tier === undefined || tier > state.tribute.tier) return false
-  state.tribute.offered += 1
-  state.tribute.offeredTotal += 1
+  state.tribute.given[item.type] = (state.tribute.given[item.type] ?? 0) + 1
   addTribute(state, defs, tier)
-  if (item.made === true) markMilestone(state, 'firstSeal')
+  if (item.made === true && item.type === 'seal') markMilestone(state, 'firstSeal')
   b.status = 'ok'
   state.events.push({ type: 'offered', tick: state.tick, item: item.type })
   return true

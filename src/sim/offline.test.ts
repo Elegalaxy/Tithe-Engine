@@ -69,8 +69,8 @@ function base(): GameState {
 function withFlow(s: GameState): GameState {
   s.planets.ember.stock = { coal: 1000, ore: 1000 }
   s.planets.ember.flow = [
-    { tick: 0, stock: { coal: 100, ore: 500 }, offered: 0 },
-    { tick: 6000, stock: { coal: 160, ore: 470 }, offered: 3 },
+    { tick: 0, stock: { coal: 100, ore: 500 }, offered: {} },
+    { tick: 6000, stock: { coal: 160, ore: 470 }, offered: { seal: 3 } },
   ]
   return s
 }
@@ -157,7 +157,7 @@ describe('applyOffline', () => {
   it('fewer than 2 samples means zero rate', () => {
     const s = base()
     s.planets.ember.stock = { coal: 7 }
-    s.planets.ember.flow = [{ tick: 0, stock: { coal: 0 }, offered: 0 }]
+    s.planets.ember.flow = [{ tick: 0, stock: { coal: 0 }, offered: {} }]
     const { state } = applyOffline(s, DEFS, 4 * HOUR)
     expect(state.planets.ember.stock.coal).toBe(7)
   })
@@ -167,17 +167,44 @@ describe('applyOffline', () => {
     s.shield.units = 50 * U
     s.tribute.tier = 1
     s.planets.ember.flow = [
-      { tick: 0, stock: {}, offered: 0 },
-      { tick: 6000, stock: {}, offered: 10 },
+      { tick: 0, stock: {}, offered: {} },
+      { tick: 6000, stock: {}, offered: { seal: 10 } },
     ]
     const { state, report } = applyOffline(s, DEFS, HOUR) // 36000 / 6000 x 10 = 60 seals
-    expect(report.sealsOffered).toBe(60)
-    expect(state.tribute.offeredTotal).toBe(60)
-    expect(report.tier1Completed).toBe(true)
+    expect(report.offered).toEqual({ seal: 60 })
+    expect(state.tribute.given.seal).toBe(60)
+    expect(report.tiersCompleted).toEqual([1])
     expect(state.flags.tier1Complete).toBe(true)
     expect(state.tribute.tier).toBe(2)
     // drain 36000 x 2 x 150 / 1000 = 10800 units; seals +60 x 2 points, clamped at 100.
     expect(state.shield.units).toBe(100 * U)
+  })
+
+  it('offers two goods at their own shield value and completes a tier once', () => {
+    const two: Defs = {
+      ...DEFS,
+      items: { ...DEFS.items, censer: { id: 'censer', name: 'Censer', tributeTier: 2 } },
+      itemOrder: [...DEFS.itemOrder, 'censer'],
+      tuning: {
+        ...DEFS.tuning,
+        tiers: [...DEFS.tuning.tiers, { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0 }],
+      },
+    }
+    const s = base()
+    s.tribute = { tier: 2, given: { seal: 25 } }
+    s.flags.tier1Complete = true
+    s.shield.units = 10 * U
+    s.planets.ember.flow = [
+      { tick: 0, stock: {}, offered: { seal: 25 } },
+      { tick: 6000, stock: {}, offered: { seal: 26, censer: 5 } },
+    ]
+    const { state, report } = applyOffline(s, two, HOUR) // x 6: 6 seals, 30 censers
+    expect(report.offered).toEqual({ seal: 6, censer: 30 })
+    expect(state.tribute.given).toEqual({ seal: 31, censer: 30 })
+    expect(report.shieldGained).toBe((6 * 2 + 30 * 3) * U)
+    expect(report.tiersCompleted).toEqual([2])
+    expect(state.tribute.tier).toBe(3)
+    expect(applyOffline(state, two, HOUR).report.tiersCompleted).toEqual([])
   })
 
   it('starts lockdown when a broken factory drains an almost empty shield, and ends it when refilled', () => {
@@ -192,8 +219,8 @@ describe('applyOffline', () => {
     b.shield.units = 30 * U
     b.shield.lockdown = true
     b.planets.ember.flow = [
-      { tick: 0, stock: {}, offered: 0 },
-      { tick: 6000, stock: {}, offered: 6 },
+      { tick: 0, stock: {}, offered: {} },
+      { tick: 6000, stock: {}, offered: { seal: 6 } },
     ]
     const r = applyOffline(b, DEFS, HOUR)
     expect(r.report.lockdownEnded).toBe(true)

@@ -145,8 +145,8 @@ function shipInFlight(): GameState {
 function lateGame(): GameState {
   const s = runTicks(coalLine(), DEFS, 4000)
   s.planets.mire.unlocked = true
-  s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
-  s.tribute = { tier: 2, offered: 3, offeredTotal: 28 }
+  s.flags = { landedOnMire: true, tier1Complete: true, receiptSeen: 1 }
+  s.tribute = { tier: 2, given: { seal: 28 } }
   s.shield = { units: 9 * 1200, lockdown: true, cutTimer: 1500 }
   s.milestones.shipRepaired = 100
   s.essence = 33
@@ -247,7 +247,7 @@ describe('versions', () => {
 
   it('rejects a save from a future version with a clear reason', () => {
     const env = good()
-    env.version = 3
+    env.version = 4
     const r = parseSave(JSON.stringify(env))
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/newer version/)
@@ -264,7 +264,7 @@ describe('versions', () => {
 
   it('rejects a state with the wrong inner version', () => {
     const env = good()
-    env.state.version = 3
+    env.state.version = 4
     expect(parseSave(JSON.stringify(env)).ok).toBe(false)
     const old = good()
     old.state.version = 1
@@ -272,8 +272,8 @@ describe('versions', () => {
   })
 
   it('has a migration hook that runs for older versions', () => {
-    expect(Object.keys(MIGRATIONS)).toEqual(['1'])
-    expect(SAVE_VERSION).toBe(2)
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2'])
+    expect(SAVE_VERSION).toBe(3)
     // Version 0 is below the supported floor, so it is refused rather than migrated.
     const env = good()
     env.version = 0
@@ -386,8 +386,9 @@ describe('rejections (none may throw)', () => {
     ['stock string', (s) => (s.planets.ember.stock.coal = '9')],
     ['stock array', (s) => (s.planets.ember.stock = [1])],
     ['slots huge', (s) => (s.planets.ember.slots = 1e9)],
-    ['flow sample without stock', (s) => (s.planets.ember.flow = [{ tick: 1, offered: 0 }])],
-    ['flow sample bad offered', (s) => (s.planets.ember.flow = [{ tick: 1, stock: {}, offered: -1 }])],
+    ['flow sample without stock', (s) => (s.planets.ember.flow = [{ tick: 1, offered: {} }])],
+    ['flow sample bad offered', (s) => (s.planets.ember.flow = [{ tick: 1, stock: {}, offered: { seal: -1 } }])],
+    ['flow sample offered as a number', (s) => (s.planets.ember.flow = [{ tick: 1, stock: {}, offered: 0 }])],
     ['flow not an array', (s) => (s.planets.ember.flow = {})],
     ['ship unknown location', (s) => (s.ship.at = 'orbit')],
     ['ship cargo negative', (s) => (s.ship.cargo = { coal: -1 })],
@@ -397,8 +398,10 @@ describe('rejections (none may throw)', () => {
     ['shield units fractional', (s) => (s.shield.units = 1.5)],
     ['shield lockdown string', (s) => (s.shield.lockdown = 'yes')],
     ['tribute tier zero', (s) => (s.tribute.tier = 0)],
-    ['tribute offered negative', (s) => (s.tribute.offered = -1)],
-    ['flags missing', (s) => delete s.flags.endSeen],
+    ['tribute given negative', (s) => (s.tribute.given = { seal: -1 })],
+    ['old tribute field comes back', (s) => (s.tribute.offeredTotal = 1), /not a known field/],
+    ['flags missing', (s) => delete s.flags.receiptSeen],
+    ['receipt count not a number', (s) => (s.flags.receiptSeen = true)],
     ['flags not boolean', (s) => (s.flags.landedOnMire = 'true')],
     ['milestone in the future', (s) => (s.milestones.firstBreed = s.tick + 10)],
     ['milestone not a number', (s) => (s.milestones.firstBreed = 'x')],
@@ -520,9 +523,19 @@ describe('trap building in a save (TB1)', () => {
 
 type V1Trap = { bait: string | null; progress: number; armed: boolean }
 
+/** Put a current state back into the v2 tribute shape: a seal count, `endSeen`, numeric flow samples. */
+function toV2(s: Record<string, any>): void {
+  const seals = s.tribute.given.seal ?? 0
+  s.version = 2
+  s.tribute = { tier: s.tribute.tier, offered: seals, offeredTotal: seals }
+  s.flags = { landedOnMire: s.flags.landedOnMire, tier1Complete: s.flags.tier1Complete, endSeen: s.flags.receiptSeen > 0 }
+  for (const p of Object.values(s.planets) as any[]) for (const f of p.flow) f.offered = f.offered.seal ?? 0
+}
+
 /** A v1 save text: a fresh game's state with the trap buildings removed and the old `traps` slots put back. */
 function v1Save(traps: V1Trap[], edit: (s: Record<string, any>) => void = () => {}): string {
   const s = structuredClone(createGame(DEFS, 'v1-seed')) as unknown as Record<string, any>
+  toV2(s)
   s.version = 1
   s.planets.ember.traps = traps
   s.planets.mire.traps = []
@@ -542,7 +555,9 @@ describe('migration v1 to v2', () => {
     ]))
     if (!r.ok) throw new Error(r.reason)
     expect(r.savedAtMs).toBe(99)
-    expect(r.state.version).toBe(2)
+    expect(r.state.version).toBe(3)
+    expect(r.state.tribute).toEqual({ tier: 1, given: {} })
+    expect(r.state.flags.receiptSeen).toBe(0)
     expect('traps' in r.state.planets.ember).toBe(false)
     expect(trapsOn(r.state)).toEqual([
       { id: 1, kind: 'trap', x: 0, y: 0, dir: 1, status: 'idle', bait: 'coal', buffer: 0, progress: 250, armed: true },
@@ -595,9 +610,74 @@ describe('migration v1 to v2', () => {
     expect(parseSave(v1Save([], (s) => (s.planets.ember.extra = 1))).ok).toBe(false)
   })
 
-  it('loads a v2 save as is', () => {
+  it('loads a current save as is', () => {
     const s = withTraps()
     const r = parseSave(serialize(s))
     expect(r.ok && stateHash(r.state)).toBe(stateHash(s))
+  })
+})
+
+// ---------------------------------------------------------------- v2 -> v3 migration (T2-1)
+
+/** A v2 save text of a current state, with `seals` offered and the Ember flow counting up to it. */
+function v2Save(seals: number, endSeen = false): { text: string; state: GameState } {
+  const state = runTicks(createGame(DEFS, 'v2-seed'), DEFS, 1300)
+  state.tribute = { tier: seals >= 25 ? 2 : 1, given: seals > 0 ? { seal: seals } : {} }
+  state.flags = { landedOnMire: seals > 0, tier1Complete: seals >= 25, receiptSeen: endSeen ? 1 : 0 }
+  state.planets.mire.unlocked = seals > 0
+  state.planets.ember.flow = [
+    { tick: 600, stock: {}, offered: {} },
+    { tick: 1200, stock: {}, offered: seals > 0 ? { seal: seals } : {} },
+  ]
+  state.planets.mire.flow = [{ tick: 1200, stock: {}, offered: {} }]
+  const old = structuredClone(state) as unknown as Record<string, any>
+  toV2(old)
+  return { text: JSON.stringify({ version: 2, savedAt: 7, state: old }), state }
+}
+
+describe('migration v2 to v3', () => {
+  const cases: [string, number, boolean][] = [
+    ['a fresh game', 0, false],
+    ['mid tier 1', 12, false],
+    ['past tier 1 with 28 seals', 28, false],
+    ['past tier 1 with the receipt seen', 28, true],
+  ]
+  for (const [name, seals, endSeen] of cases) {
+    it(`converts ${name}`, () => {
+      const { text, state } = v2Save(seals, endSeen)
+      const r = parseSave(text)
+      if (!r.ok) throw new Error(r.reason)
+      expect(r.savedAtMs).toBe(7)
+      expect(r.state.version).toBe(3)
+      expect(r.state.tribute).toEqual(state.tribute)
+      expect(r.state.flags).toEqual(state.flags)
+      expect(r.state.planets.ember.flow.map((f) => f.offered)).toEqual(state.planets.ember.flow.map((f) => f.offered))
+      expect(r.state.planets.mire.flow.map((f) => f.offered)).toEqual([{}])
+      expect(stateHash(r.state)).toBe(stateHash(state))
+    })
+  }
+
+  it('chains from v1: the old seal count becomes given.seal', () => {
+    const r = parseSave(v1Save([], (s) => {
+      s.tribute = { tier: 2, offered: 28, offeredTotal: 28 }
+      s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
+    }))
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.state.version).toBe(3)
+    expect(r.state.tribute).toEqual({ tier: 2, given: { seal: 28 } })
+    expect(r.state.flags).toEqual({ landedOnMire: true, tier1Complete: true, receiptSeen: 1 })
+  })
+
+  it('still rejects a damaged v2 tribute or flag', () => {
+    for (const edit of [
+      (s: Record<string, any>) => (s.tribute.offeredTotal = -1),
+      (s: Record<string, any>) => delete s.tribute.offered,
+      (s: Record<string, any>) => (s.flags.endSeen = 'yes'),
+      (s: Record<string, any>) => (s.planets.ember.flow[0].offered = -1),
+    ]) {
+      const env = JSON.parse(v2Save(3).text)
+      edit(env.state)
+      expect(parseSave(JSON.stringify(env)).ok).toBe(false)
+    }
   })
 })

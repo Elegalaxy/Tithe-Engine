@@ -45,8 +45,8 @@ export function lockdownLifted(points: number): string {
 }
 
 /** Ledger: a tribute tier is complete. */
-export function tierComplete(tier: number, sealsRemitted: number, harnessTier: number, penSlots: number): string {
-  return `${ordinal(tier).toUpperCase()} TITHE RECEIVED IN FULL. ${sealsRemitted} seals remitted. Harness tier ${harnessTier} is permitted. ${numberWord(penSlots)} pen slots granted per world.`
+export function tierComplete(tier: number, remitted: number, harnessTier: number, penSlots: number, goods = 'seals'): string {
+  return `${ordinal(tier).toUpperCase()} TITHE RECEIVED IN FULL. ${remitted} ${goods} remitted. Harness tier ${harnessTier} is permitted. ${numberWord(penSlots)} pen slots granted per world.`
 }
 
 /** Game: the ship reached a planet. */

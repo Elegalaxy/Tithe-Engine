@@ -98,7 +98,7 @@ describe('tutorialView', () => {
     const s = createGame(DEFS, 'tut')
     s.milestones = { firstCatch: 1, firstLine: 2, shipRepaired: 3, firstLaunch: 4 }
     s.ship.repaired = true
-    s.tribute.offeredTotal = 1
+    s.tribute.given = { seal: 1 }
     // harness and rig still missing
     const v = tutorialView(s)
     expect(v.steps.filter((r) => !r.done).map((r) => r.id)).toEqual(['harness', 'rig'])

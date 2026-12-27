@@ -31,7 +31,7 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
   const cut = defs.tuning.shield.cutBelowPoints
   const notice = noticeBelowPoints(defs)
   const lockEnd = defs.tuning.shield.lockdownEndsAtPoints
-  const { offered, needed } = tributeProgress(state, defs)
+  const { offered, needed, goods } = tributeProgress(state, defs)
   const levyTicks = nextLevyTicks(state, defs)
   const nextLevy = levyTicks === null ? null : clockText(levyTicks)
   const drain = drainText(drainPerMinute(state, defs))
@@ -91,7 +91,7 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
             <span>{stampText(stage, defs, nextLevy)}</span>
           </span>
           <span className="ledger-tribute num">
-            {offered} / {needed} seals
+            {offered} / {needed} {goods}
           </span>
         </div>
       </div>

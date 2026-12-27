@@ -45,7 +45,7 @@ import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import { stateHash } from '../sim/hash.ts'
 import { buildingAt, trapCount } from '../sim/grid.ts'
-import { shieldPoints } from '../sim/shield.ts'
+import { givenTotal, shieldPoints } from '../sim/shield.ts'
 import { freeSlots } from '../sim/pen.ts'
 import { runTicks } from '../sim/tick.ts'
 import type {
@@ -301,7 +301,7 @@ export const PHASES: PhaseDef[] = [
   { id: 'voyage', goal: 'launch and land on Mire', budgetMinutes: 15, wants: EMBER_SEALS, isDone: (s) => s.flags.landedOnMire },
   { id: 'mireSetup', goal: 'catch grub and moth, build the Mire line, weave the first cloth', budgetMinutes: 30, wants: EMBER_SEALS, isDone: (_s, seen) => seen.firstWoven !== undefined },
   { id: 'cargoHome', goal: 'ship cloth home to Ember', budgetMinutes: 25, wants: EMBER_SEALS, isDone: (_s, seen) => seen.clothHome !== undefined },
-  { id: 'sealing', goal: 'stamp the first seal and offer it at the altar', budgetMinutes: 15, wants: EMBER_SEALS, isDone: (s) => s.tribute.offeredTotal > 0 },
+  { id: 'sealing', goal: 'stamp the first seal and offer it at the altar', budgetMinutes: 15, wants: EMBER_SEALS, isDone: (s) => givenTotal(s) > 0 },
   { id: 'tribute', goal: 'keep sealing until tier 1 (25 seals)', budgetMinutes: 40, wants: EMBER_SEALS, isDone: (s) => s.flags.tier1Complete },
   { id: 'done', goal: 'tier 1 complete', budgetMinutes: Number.POSITIVE_INFINITY, wants: EMBER_SEALS, isDone: () => false },
 ]
@@ -1062,7 +1062,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     startStock,
     flow,
     diagnostics: diag,
-    seals: run.state.tribute.offeredTotal,
+    seals: givenTotal(run.state),
     trips: run.state.ship.trips,
     creatures: run.state.creatures.length,
     commands: run.commands,

@@ -49,13 +49,15 @@ export type AccountView = {
   drain: number
   offered: number
   needed: number
+  /** The current tier good's plural, e.g. "seals". */
+  goods: string
   /** Clock text of the time to the next cut, or null while the shield is at or above the cut line. */
   nextLevy: string | null
   lockdown: boolean
 }
 
 export function accountView(state: GameState, defs: Defs): AccountView {
-  const { offered, needed } = tributeProgress(state, defs)
+  const { offered, needed, goods } = tributeProgress(state, defs)
   const ticks = nextLevyTicks(state, defs)
   return {
     stage: ledgerStage(state, defs),
@@ -63,6 +65,7 @@ export function accountView(state: GameState, defs: Defs): AccountView {
     drain: drainPerMinute(state, defs),
     offered,
     needed,
+    goods,
     nextLevy: ticks === null ? null : clockText(ticks),
     lockdown: state.shield.lockdown,
   }

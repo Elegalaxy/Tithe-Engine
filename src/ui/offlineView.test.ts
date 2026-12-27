@@ -11,7 +11,7 @@ function report(over: Partial<OfflineReport> = {}): OfflineReport {
     capped: false,
     effectiveTicks: 36_000,
     stockDelta: { ember: {}, mire: {} },
-    sealsOffered: 0,
+    offered: {},
     shieldBefore: 80 * SHIELD_UNITS_PER_POINT,
     shieldAfter: 80 * SHIELD_UNITS_PER_POINT,
     shieldPointsBefore: 80,
@@ -20,7 +20,7 @@ function report(over: Partial<OfflineReport> = {}): OfflineReport {
     shieldGained: 0,
     lockdownStarted: false,
     lockdownEnded: false,
-    tier1Completed: false,
+    tiersCompleted: [],
     metersSetHungry: false,
     cuts: 0,
     events: [],
@@ -51,7 +51,7 @@ describe('welcomeView', () => {
   it('shows the shield change and the seals in whole points', () => {
     const v = welcomeView(
       report({
-        sealsOffered: 3,
+        offered: { seal: 3 },
         shieldPointsBefore: 80,
         shieldPointsAfter: 52,
         shieldDrained: 36 * SHIELD_UNITS_PER_POINT,
@@ -59,7 +59,7 @@ describe('welcomeView', () => {
       }),
       DEFS,
     )
-    expect(v).toMatchObject({ seals: 3, shieldBefore: 80, shieldAfter: 52, drained: 36, gained: 8 })
+    expect(v).toMatchObject({ offered: [{ id: 'seal', label: 'Seals', qty: 3 }], shieldBefore: 80, shieldAfter: 52, drained: 36, gained: 8 })
     expect(hasLedgerPart(v)).toBe(true)
   })
 
@@ -69,7 +69,7 @@ describe('welcomeView', () => {
 
   it('notes the cap, lockdown, tier and hunger in the right voice', () => {
     const v = welcomeView(
-      report({ elapsedTicks: 1_000_000, appliedTicks: 288_000, capped: true, lockdownStarted: true, tier1Completed: true, metersSetHungry: true }),
+      report({ elapsedTicks: 1_000_000, appliedTicks: 288_000, capped: true, lockdownStarted: true, tiersCompleted: [1], metersSetHungry: true }),
       DEFS,
     )
     expect(v.away).toBe('27 h 46 min')
@@ -86,14 +86,14 @@ describe('welcomeView', () => {
 describe('mergeWelcome', () => {
   it('adds times, gains and seals and spans the shield from first before to last after', () => {
     const [item] = DEFS.itemOrder
-    const a = welcomeView(report({ appliedTicks: 7200, elapsedTicks: 7200, sealsOffered: 1, stockDelta: { ember: { [item as string]: 4 }, mire: {} }, shieldPointsAfter: 70 }), DEFS)
+    const a = welcomeView(report({ appliedTicks: 7200, elapsedTicks: 7200, offered: { seal: 1 }, stockDelta: { ember: { [item as string]: 4 }, mire: {} }, shieldPointsAfter: 70 }), DEFS)
     const b = welcomeView(
-      report({ appliedTicks: 3600, elapsedTicks: 3600, sealsOffered: 2, stockDelta: { ember: { [item as string]: 6 }, mire: {} }, shieldPointsBefore: 70, shieldPointsAfter: 60, metersSetHungry: true }),
+      report({ appliedTicks: 3600, elapsedTicks: 3600, offered: { seal: 2 }, stockDelta: { ember: { [item as string]: 6 }, mire: {} }, shieldPointsBefore: 70, shieldPointsAfter: 60, metersSetHungry: true }),
       DEFS,
     )
     const m = mergeWelcome(a, b)
     expect(m.away).toBe('18 min')
-    expect(m.seals).toBe(3)
+    expect(m.offered).toEqual([{ id: 'seal', label: 'Seals', qty: 3 }])
     expect(m.shieldBefore).toBe(80)
     expect(m.shieldAfter).toBe(60)
     expect(m.planets[0]?.rows[0]?.delta).toBe(10)
@@ -102,7 +102,7 @@ describe('mergeWelcome', () => {
 })
 
 describe('welcomeReady', () => {
-  const snap = (over: object = {}) => ({ state: { flags: { tier1Complete: false, endSeen: false }, ...over } }) as never
+  const snap = (over: object = {}) => ({ state: { tribute: { tier: 1, given: {} }, flags: { tier1Complete: false, receiptSeen: 0 }, ...over } }) as never
   const ui = (over: object = {}) => ({ welcome: {}, problem: null, helpOpen: false, settingsOpen: false, ...over }) as never
   it('waits for the end receipt, help, settings and the load notice', () => {
     expect(welcomeReady(snap(), ui())).toBe(true)
@@ -110,7 +110,7 @@ describe('welcomeReady', () => {
     expect(welcomeReady(snap(), ui({ helpOpen: true }))).toBe(false)
     expect(welcomeReady(snap(), ui({ settingsOpen: true }))).toBe(false)
     expect(welcomeReady(snap(), ui({ problem: { kind: 'corrupt' } }))).toBe(false)
-    expect(welcomeReady(snap({ flags: { tier1Complete: true, endSeen: false } }), ui())).toBe(false)
-    expect(welcomeReady(snap({ flags: { tier1Complete: true, endSeen: true } }), ui())).toBe(true)
+    expect(welcomeReady(snap({ tribute: { tier: 2, given: {} }, flags: { tier1Complete: true, receiptSeen: 0 } }), ui())).toBe(false)
+    expect(welcomeReady(snap({ tribute: { tier: 2, given: {} }, flags: { tier1Complete: true, receiptSeen: 1 } }), ui())).toBe(true)
   })
 })

@@ -50,8 +50,8 @@ describe('shieldPoints and tributeProgress', () => {
 
   it('reads the quota of the current tier', () => {
     const s = createGame(DEFS, 'ledger')
-    const p = tributeProgress({ ...s, tribute: { ...s.tribute, offered: 12 } }, DEFS)
-    expect(p).toEqual({ offered: 12, needed: DEFS.tuning.tiers[0]?.needed })
+    const p = tributeProgress({ ...s, tribute: { ...s.tribute, given: { seal: 12 } } }, DEFS)
+    expect(p).toEqual({ offered: 12, needed: DEFS.tuning.tiers[0]?.needed, goods: 'seals' })
   })
 })
 

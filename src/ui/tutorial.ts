@@ -12,6 +12,7 @@
 
 import { DEFS } from '../content/index.ts'
 import { depositAt, missingItem, placeCost } from '../sim/grid.ts'
+import { givenTotal } from '../sim/shield.ts'
 import type { Building, GameState, PlanetId, Trap } from '../sim/types.ts'
 import { itemName, pennedOf } from './penView.ts'
 
@@ -55,7 +56,7 @@ function riggedOn(s: GameState, item: string): boolean {
 
 const launched = (s: GameState): boolean => s.milestones.firstLaunch !== undefined || s.ship.trips > 0
 const onMire = (s: GameState): boolean => s.flags.landedOnMire || has(s, 'landedOnMire')
-const sealed = (s: GameState): boolean => s.tribute.offeredTotal > 0 || s.flags.tier1Complete || has(s, 'firstSeal')
+const sealed = (s: GameState): boolean => givenTotal(s) > 0 || s.flags.tier1Complete || has(s, 'firstSeal')
 
 /** Shortage guidance for the first harness; bait and trough coal aren't build stock. */
 export function firstHarnessCoalHint(state: GameState): { have: number; need: number; recovery: string } | null {

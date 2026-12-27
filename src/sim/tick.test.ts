@@ -150,20 +150,19 @@ describe('dispenser -> belts -> intake', () => {
 describe('altar', () => {
   it('refuses coal (belt stalls) and accepts seal', () => {
     const coal = runTicks(buildLine(1, 1, 3, 'coal', 2, 'altar'), defs, 60)
-    expect(coal.tribute).toEqual({ tier: 1, offered: 0, offeredTotal: 0 })
+    expect(coal.tribute).toEqual({ tier: 1, given: {} })
     expect(inFlight(coal)).toBe(4)
     expect(coal.planets.ember.buildings.filter((x) => x.kind === 'belt').at(-1)).toMatchObject({ stalled: true })
 
     const events: SimEvent[] = []
     const seal = runTicks(buildLine(1, 1, 3, 'seal', 2, 'altar'), defs, 60, (e) => events.push(...e))
-    expect(seal.tribute.offered).toBe(5)
-    expect(seal.tribute.offeredTotal).toBe(5)
+    expect(seal.tribute.given).toEqual({ seal: 5 })
     expect(events.filter((e) => e.type === 'offered')).toHaveLength(5)
   })
 
   it('refuses an item of a higher tier than the current tribute tier', () => {
     const s = runTicks(buildLine(1, 1, 3, 'crown', 2, 'altar'), defs, 60)
-    expect(s.tribute.offered).toBe(0)
+    expect(s.tribute.given).toEqual({})
   })
 })
 

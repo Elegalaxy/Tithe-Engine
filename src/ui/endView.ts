@@ -1,10 +1,10 @@
 // Tier-1 end summary (plan Step 20), pure: when the overlay shows and what it lists. Shown while
-// `flags.tier1Complete && !flags.endSeen`; "Keep building" sends `dismissEnd`. This view is only the
+// `tribute.tier - 1 > flags.receiptSeen`; "Keep building" sends `dismissEnd`. This view is only the
 // data (milestone times, seals, shield, best traits); Step 22 polished the overlay on top of it.
 
 import type { Defs, GameState } from '../sim/types.ts'
 import { clockText } from './format.ts'
-import { shieldPoints } from './ledger.ts'
+import { goodsLabel, shieldPoints } from './ledger.ts'
 
 export const MILESTONE_LABEL: Record<string, string> = {
   firstCatch: 'First catch',
@@ -17,11 +17,13 @@ export const MILESTONE_LABEL: Record<string, string> = {
 }
 
 export function endVisible(state: GameState): boolean {
-  return state.flags.tier1Complete && !state.flags.endSeen
+  return state.tribute.tier - 1 > state.flags.receiptSeen
 }
 
 export type EndView = {
-  sealsRemitted: number
+  /** The tier-1 good: its label ("Seals") and how many have been given. */
+  goods: string
+  remitted: number
   shield: number
   creatures: number
   trips: number
@@ -54,8 +56,10 @@ export function endView(state: GameState, defs: Defs): EndView {
   const milestones = Object.entries(state.milestones)
     .sort((a, b) => a[1] - b[1])
     .map(([id, tick]) => ({ id, label: MILESTONE_LABEL[id] ?? id, time: clockText(tick) }))
+  const good = defs.tuning.tiers[0]?.good ?? 'seal'
   return {
-    sealsRemitted: state.tribute.offeredTotal,
+    goods: goodsLabel(defs, good),
+    remitted: state.tribute.given[good] ?? 0,
     shield: Math.floor(shieldPoints(state)),
     creatures: state.creatures.length,
     trips: state.ship.trips,

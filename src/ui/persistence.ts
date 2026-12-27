@@ -15,12 +15,15 @@
 // A load problem turns autosave off (the stored text is left alone) until `resetGame` (new game,
 // overwrites the stored save), `applyImport`, or `playWithoutSaving`.
 
+import { DEFS } from '../content/index.ts'
 import { exportSave, importSave, SAVE_KEY } from '../persist/save.ts'
 import type { SaveStore, StorageLike } from '../persist/save.ts'
 import { applyOffline } from '../sim/offline.ts'
 import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
+import { tierProgress } from '../sim/shield.ts'
 import type { GameState } from '../sim/types.ts'
 import { clockText } from './format.ts'
+import { goodsLabel } from './ledger.ts'
 import { mergeWelcome, welcomeView } from './offlineView.ts'
 import type { Startup } from './session.ts'
 import { hiddenCatchUpTicks, unknownIds } from './session.ts'
@@ -61,10 +64,11 @@ export type ImportPreview =
 
 /** Key facts of a state, for the import confirm and anywhere two saves are compared. */
 export function stateSummary(state: GameState): { label: string; value: string }[] {
+  const tribute = tierProgress(state, DEFS)
   return [
     { label: 'Game time', value: clockText(state.tick) },
     { label: 'Shield', value: `${Math.round(state.shield.units / SHIELD_UNITS_PER_POINT)} / 100` },
-    { label: 'Seals remitted', value: String(state.tribute.offeredTotal) },
+    { label: `${goodsLabel(DEFS, tribute.good)} remitted`, value: String(tribute.offered) },
     { label: 'Creatures', value: String(state.creatures.length) },
   ]
 }

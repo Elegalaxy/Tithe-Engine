@@ -60,7 +60,7 @@ export function createGame(defs: Defs, seed: string): GameState {
     nextId = made.nextId
   }
   return {
-    version: 2,
+    version: 3,
     seed,
     rng: createRng(seed),
     tick: 0,
@@ -77,8 +77,8 @@ export function createGame(defs: Defs, seed: string): GameState {
       trips: 0,
     },
     shield: { units: defs.tuning.shield.startPoints * SHIELD_UNITS_PER_POINT, lockdown: false, cutTimer: 0 },
-    tribute: { tier: 1, offered: 0, offeredTotal: 0 },
-    flags: { landedOnMire: false, tier1Complete: false, endSeen: false },
+    tribute: { tier: 1, given: {} },
+    flags: { landedOnMire: false, tier1Complete: false, receiptSeen: 0 },
     milestones: {},
     events: [],
   }

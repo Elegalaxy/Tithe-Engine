@@ -266,7 +266,8 @@ export type Trap = Extract<Building, { kind: 'trap' }>
 
 export type Egg = { id: number; species: SpeciesId; traits: Traits; hatchTick: number }
 
-export type FlowSample = { tick: number; stock: Record<ItemId, number>; offered: number }
+/** `offered` is the cumulative tribute per good (Ember only; `{}` on Mire). */
+export type FlowSample = { tick: number; stock: Record<ItemId, number>; offered: Record<ItemId, number> }
 
 export type PlanetState = {
   id: PlanetId
@@ -317,7 +318,7 @@ export type SimEvent =
   | { type: 'milestone'; tick: number; id: string }
 
 export type GameState = {
-  version: 2
+  version: 3
   seed: string
   rng: RngState
   tick: number
@@ -328,8 +329,10 @@ export type GameState = {
   essence: number
   ship: ShipState
   shield: { units: number; lockdown: boolean; cutTimer: number }
-  tribute: { tier: number; offered: number; offeredTotal: number }
-  flags: { landedOnMire: boolean; tier1Complete: boolean; endSeen: boolean }
+  /** `given` counts every good accepted at the altar, over the whole game. */
+  tribute: { tier: number; given: Record<ItemId, number> }
+  /** `receiptSeen` is the highest tier whose end receipt was dismissed. */
+  flags: { landedOnMire: boolean; tier1Complete: boolean; receiptSeen: number }
   /** Milestone id -> tick first reached. */
   milestones: Record<string, number>
   events: SimEvent[]

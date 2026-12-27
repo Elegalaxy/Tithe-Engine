@@ -84,7 +84,7 @@ describe('createGame', () => {
     expect(s.essence).toBe(0)
     expect(s.ship).toMatchObject({ repaired: false, at: 'ember', trips: 0 })
     expect(s.ship.manifest).toEqual({ ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 } })
-    expect(s.tribute).toEqual({ tier: 1, offered: 0, offeredTotal: 0 })
+    expect(s.tribute).toEqual({ tier: 1, given: {} })
     expect(s.events).toEqual([])
     expect(s.milestones).toEqual({})
     expect(s.planets.ember.unlocked).toBe(true)

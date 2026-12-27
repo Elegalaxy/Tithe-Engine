@@ -2,7 +2,7 @@
 
 Living design document. Source of truth for rules, numbers and first-playable scope. The portfolio brief is [docs/ideas/tithe-engine.md](../../docs/ideas/tithe-engine.md).
 
-Last updated: 2026-12-05
+Last updated: 2026-12-28
 
 Every rule is tagged:
 
@@ -104,6 +104,7 @@ Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIR
 ### 8.1 Grid and belts
 
 - Top-down square grid with belts, splitter and merger. **[CONFIRMED]** 12 × 8 per planet to start. A belt tile holds at most 2 items. **[PROVISIONAL]**
+- Completing tier 2 grows both worlds to 12 × 12, with new rows at the bottom and two new deposits each (Ember: coal (1,9), ore (1,10); Mire: spore beds (1,9), (1,10)). **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
 - Grid, belt, build UI, filter tile and save code are copied from Kitchen Line as new files. **[CONFIRMED]**
 
 ### 8.2 Harness connections
@@ -126,7 +127,14 @@ Each planet has a stock (warehouse) used by bait, build costs, troughs and ship 
 | Spore grub | Mire | harvester | on a spore bed: 1 spore | spores | coal (shipped from Ember) |
 | Spinner moth | Mire | processor | Weave 3 spores → 1 cloth | spores | spores |
 
-Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Species list and recipes **[CONFIRMED 2026-12-05]**; Render and Stamp input counts raised from 3 coal and 1 ingot **[CONFIRMED 2026-12-18]** (Step 24e: the economy made 2 to 4 times the coal and ingots tier 1 needs).
+Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Tier 2 recipes, locked until tier 1 is complete **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
+
+| Recipe | Worker | Planet | In -> out | Base cycle |
+| --- | --- | --- | --- | --- |
+| Cure | Spinner moth (second recipe; Weave stays its default) | Mire | 4 spores -> 1 resin | 8 s |
+| Cast | Furnace beetle | Ember | 1 seal + 1 resin + 12 coal -> 1 censer | 10 s |
+
+Species list and recipes **[CONFIRMED 2026-12-05]**; Render and Stamp input counts raised from 3 coal and 1 ingot **[CONFIRMED 2026-12-18]** (Step 24e: the economy made 2 to 4 times the coal and ingots tier 1 needs).
 
 ```
 Ember: coal seam --mole--> coal --beetle(render)--> fuel ---> ship
@@ -142,6 +150,7 @@ Coal feeds every Ember creature and spores every Mire creature. Mire is fixed; s
 - One ship, one repeating route; creatures cannot ride it. **[CONFIRMED]**
 - Repair before first launch: 40 ingots + 20 coal. Capacity 40 items, 120 s each way. Fuel 4 per round trip, burned when leaving Ember; the ship only refuels on Ember. **[PROVISIONAL (T)]**
 - Leaves as soon as the hold meets every quota of the manifest for that planet, when it is full, or after 60 s at the dock, whichever comes first. An empty manifest (no quotas) never counts as met: the ship waits the 60 s and leaves empty. A quota the stock cannot fill waits for the timer. Manifest: per-direction item quotas, default "all cloth" Mire to Ember, plus the bait coal the other way. Loading and unloading go through planet stock. **[PROVISIONAL]**
+- Completing tier 2 raises capacity to 60; a manifest quota may then be up to 60. **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**)
 - Fleets and multiple routes are **[LATER]**.
 
 ## 11. Tribute and shield
@@ -161,9 +170,14 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-07]** (was: o
 | Tier | Good | Needed | Shield per good | Unlocks |
 | --- | --- | --- | --- | --- |
 | 1 | Seal (ingot + cloth) | 25 | +2 (T) | Harness tier 2, +2 pen slots per planet. **The first playable ends here** with a summary; upkeep continues. |
-| 2 **[LATER]** | Censer (seal + 2 fuel + spore resin) | 30 | +3 | Ship capacity 60, larger grid |
+| 2 | Censer (1 seal + 1 resin + 12 coal) | 30 | +3 | Ship capacity 60, grid 12 × 12 |
 | 3 **[LATER]** | Reliquary (censer + a planet-3 good) | 30 | +4 | Harness tier 3, planet scanning |
 | 4+ **[LATER]** | Megaproject segments (one good per planet) | — | — | Lore A ending |
+
+Tier 2 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
+
+- Only censers count toward tier 2. Seals are still accepted and keep +2 shield, and seals given before tier 2 do not count: every save starts tier 2 at 0 / 30.
+- With no tier 3 yet, the drain after tier 2 stays at 1.5 per minute.
 
 ## 12. Pacing target (active play, 1×)
 
@@ -184,13 +198,15 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-07]** (was: o
 
 ## 13. Lore
 
-Version A now: the Assessors protect the homeworld for tribute; the final megaproject needs goods from every planet. **[CONFIRMED]** From tier 2, Assessor messages carry hint lines (data in `src/content`). The Lore C choice (the homeworld was once a creature farm; keep paying or rebel) is the ending after the megaproject. **[LATER]** Keep shield and tribute something a later flag can turn off. Title: **Tithe Engine**. **[CONFIRMED]**
+Version A now: the Assessors protect the homeworld for tribute; the final megaproject needs goods from every planet. **[CONFIRMED]** From tier 2, Assessor messages carry hint lines (data in `src/content`): five short lines that hint at the creature-farm past and never state it **[CONFIRMED 2026-12-28]** (thresholds: tier 1 complete, then 1, 10, 20 and 30 censers **[PROVISIONAL]**). The Lore C choice (the homeworld was once a creature farm; keep paying or rebel) is the ending after the megaproject. **[LATER]** Keep shield and tribute something a later flag can turn off. Title: **Tithe Engine**. **[CONFIRMED]**
 
 ## 14. First-playable scope
 
 In: Ember and Mire, 4 species, bait traps (grid buildings), pen panel with trough, harnesses tier 1 and 2, essence and breeding, grid with belts/splitter/merger/filter, depot tiles, one ship and route, the seal tribute (tier 1), capped idle with offline catch-up, save and load, headless harness.
 
 Out: lore C, planets beyond Mire, fleets, unlimited idle, active catching, harness tier 3, diet mutation, creature travel, tribute tiers 2+.
+
+After the first playable, tribute tier 2 (censer, resin, hold 60, grid 12 × 12, hint lines) is in scope **[CONFIRMED 2026-12-28]**; plan: `doc/plans/2026-12-27-tribute-tier-2.md`.
 
 Cut order if scope slips: auto-only ship manifest; offline catch-up last; drop the Render recipe (coal as fuel); drop pen drops. Keep belts, harnesses, breeding and the altar.
 
@@ -233,7 +249,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - **D4** Replaced 2026-12-18: traps are grid buildings (section 6). Until then they lived in the pen panel as slots. The pen panel keeps creatures, eggs, breeding, the trough and essence, and shows the traps as a read-only summary with a "Show" button.
 - **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
-- **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving. **[CONFIRMED 2026-12-18]** (15% / 10% / 7.5%).
+- **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving. **[CONFIRMED 2026-12-18]** (15% / 10% / 7.5%). While there is no tier 3, the drain and this share stay at the tier-2 values (1.5/min, 10%) after tier 2 **[CONFIRMED 2026-12-28]**.
 - **D8** The Mire tab is visible but locked until the first landing.
 - **D9** A tab hidden for more than 60 s is treated as offline catch-up on return (content number).
 - **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Only harnesses can go on deposits.
@@ -244,7 +260,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
 - Shield pressure before tier 1 (section 12): bots never drop below ~90, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
-- Tribute tiers 2+: recipes and unlocks are sketches only.
+- Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]** until the bot plays it. Tiers 3+: recipes and unlocks are sketches only.
 - Planet 3 and scanning rules.
 - When creatures and bloodlines may travel by ship.
 - Whether diet mutation returns once a planet has two feed items.

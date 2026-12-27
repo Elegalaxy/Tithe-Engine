@@ -1,4 +1,4 @@
-// Shield, tribute progress, the Assessors' cut, lockdown and the tier-1 end (plan Step 13, GAME_DESIGN 11).
+// Shield, tribute progress, the Assessors' cut, lockdown and tier completion (plan Step 13, GAME_DESIGN 11).
 // Shield is stored in integer units (SHIELD_UNITS_PER_POINT per point), 0 .. 100 points.
 //   Grace: nothing here drains, cuts or locks down until `flags.landedOnMire` (cargo in flight is no one's stock).
 //   Drain: tuning.shield.drainUnitsPerTick[tier - 1] every tick (tier 1 = 600 ticks per point).
@@ -9,12 +9,13 @@
 //     i.e. seals, are never taken), then resets.
 //     At 25 points or more the timer resets to 0.
 //   Lockdown: starts at 0 units, ends at lockdownEndsAtPoints or more (hysteresis); harness workPct reads it.
-//   Tier 1 ends when offeredTotal reaches tiers[0].needed: tribute.tier 2, +bonusSlotsPerPlanet slots on each
-//     planet, `flags.tier1Complete` (unlocks harness tier 2 in Step 14), milestone `tier1`. Applied once.
+//   Tier n ends when `tribute.given[tiers[n - 1].good]` reaches its needed count: tribute.tier n + 1,
+//     +bonusSlotsPerPlanet slots on each planet, milestone `tier<n>`; tier 1 also sets `flags.tier1Complete`
+//     (unlocks harness tier 2 in Step 14). Each tier is applied once, in order.
 //   `tuning.shield.enabled` off skips drain, warnings, cut and lockdown (tribute still counts).
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
-import type { Defs, GameState, PlanetId } from './types.ts'
+import type { Defs, GameState, ItemId, PlanetId } from './types.ts'
 
 const PLANETS: PlanetId[] = ['ember', 'mire']
 
@@ -29,10 +30,24 @@ export function shieldDrainPerTick(state: GameState, defs: Defs): number {
   return list[Math.min(Math.max(state.tribute.tier, 1), list.length) - 1] ?? 0
 }
 
+/** Every good accepted at the altar, of any kind. */
+export function givenTotal(state: GameState): number {
+  return Object.values(state.tribute.given).reduce((sum, n) => sum + n, 0)
+}
+
+/** The current tier's good and count against its quota (the last tier's once past the table). */
+export function tierProgress(state: GameState, defs: Defs): { good: ItemId; offered: number; needed: number } {
+  const tiers = defs.tuning.tiers
+  const tier = tiers[Math.min(Math.max(state.tribute.tier, 1), tiers.length) - 1]
+  const good = tier?.good ?? 'seal'
+  return { good, offered: state.tribute.given[good] ?? 0, needed: tier?.needed ?? 0 }
+}
+
 /** Seals still needed for tier 1 (0 once complete). */
 export function tier1Remaining(state: GameState, defs: Defs): number {
-  const needed = defs.tuning.tiers[0]?.needed ?? 0
-  return state.flags.tier1Complete ? 0 : Math.max(0, needed - state.tribute.offeredTotal)
+  const tier = defs.tuning.tiers[0]
+  if (tier === undefined || state.flags.tier1Complete) return 0
+  return Math.max(0, tier.needed - (state.tribute.given[tier.good] ?? 0))
 }
 
 /** Called by the altar for each accepted good of `goodTier`: adds shield, clamped at the maximum. */
@@ -81,20 +96,23 @@ function stepDrain(state: GameState, defs: Defs): void {
   }
 }
 
-/** Completes tier 1 once enough seals were offered (also used by offline catch-up). */
-export function checkTier1(state: GameState, defs: Defs): void {
-  const tier = defs.tuning.tiers?.[0]
-  if (tier === undefined || state.flags.tier1Complete || state.tribute.offeredTotal < tier.needed) return
-  state.flags.tier1Complete = true
-  state.tribute.tier = 2
-  for (const id of PLANETS) state.planets[id].slots += tier.bonusSlotsPerPlanet
-  state.milestones.tier1 = state.tick
-  state.events.push({ type: 'tierComplete', tick: state.tick, tier: 1 })
-  state.events.push({ type: 'milestone', tick: state.tick, id: 'tier1' })
+/** Completes every tier whose quota is met, in order (also used by offline catch-up). */
+export function checkTiers(state: GameState, defs: Defs): void {
+  for (;;) {
+    const n = state.tribute.tier
+    const tier = defs.tuning.tiers?.[n - 1]
+    if (tier === undefined || (state.tribute.given[tier.good] ?? 0) < tier.needed) return
+    state.tribute.tier = n + 1
+    if (n === 1) state.flags.tier1Complete = true
+    for (const id of PLANETS) state.planets[id].slots += tier.bonusSlotsPerPlanet
+    state.milestones[`tier${n}`] = state.tick
+    state.events.push({ type: 'tierComplete', tick: state.tick, tier: n })
+    state.events.push({ type: 'milestone', tick: state.tick, id: `tier${n}` })
+  }
 }
 
 /** Shield and tribute hook, run after the ship each tick. Mutates `state`. */
 export function stepShield(state: GameState, defs: Defs): void {
   if (defs.tuning.shield?.enabled === true && state.flags.landedOnMire) stepDrain(state, defs)
-  checkTier1(state, defs)
+  checkTiers(state, defs)
 }

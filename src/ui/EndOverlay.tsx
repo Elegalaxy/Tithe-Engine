@@ -1,5 +1,5 @@
 // Tier-1 end summary (plan Steps 20 and 22), the Assessors' receipt in ledger style: a native modal
-// <dialog> shown while `flags.tier1Complete && !flags.endSeen`. Seals, shield, creatures, best
+// <dialog> shown while `tribute.tier - 1 > flags.receiptSeen`. Seals, shield, creatures, best
 // traits and the milestone times are key-value rows; "Keep building" sends `dismissEnd`. Esc does
 // the same. Decision (Step 22): the game PAUSES while the receipt is open, so the shield does not
 // drain while the player reads, and resumes at the previous speed on "Keep building". It
@@ -54,13 +54,13 @@ export default function EndOverlay({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) 
         <Icon name="tribute" size={20} /> First tithe received
       </h2>
       <p id="end-text" className="end-text">
-        {tierComplete(1, tier?.needed ?? v.sealsRemitted, 2, tier?.bonusSlotsPerPlanet ?? 0)}
+        {tierComplete(1, tier?.needed ?? v.remitted, 2, tier?.bonusSlotsPerPlanet ?? 0, v.goods.toLowerCase())}
       </p>
       <dl className="kv end-kv">
         <div className="kv-row">
-          <dt>Seals remitted</dt>
+          <dt>{v.goods} remitted</dt>
           <dd>
-            <span className="num">{v.sealsRemitted}</span>
+            <span className="num">{v.remitted}</span>
           </dd>
         </div>
         <div className="kv-row">

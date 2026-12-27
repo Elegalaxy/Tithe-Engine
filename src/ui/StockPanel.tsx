@@ -86,7 +86,7 @@ export default function StockPanel({ store, snap, planet }: { store: GameStore; 
               <span className="num">
                 {acct.offered} / {acct.needed}
               </span>{' '}
-              seals
+              {acct.goods}
             </dd>
           </div>
           <div className="kv-row">

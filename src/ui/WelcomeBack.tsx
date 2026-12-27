@@ -1,5 +1,5 @@
 // Welcome back (plan Step 21): a modal <dialog> shown after offline or hidden-tab catch-up. Game voice
-// for the time away, the stock gained and the hungry note; the Assessors' part (seals, shield before
+// for the time away, the stock gained and the hungry note; the Assessors' part (goods offered, shield before
 // and after, lockdown, tier) sits in a ledger-style block. Deferred while the end receipt, the load
 // notice, help or settings are open (it stays queued in `ui.welcome`). The game is paused while it is
 // open and resumes at the previous speed on "Back to work".
@@ -98,12 +98,14 @@ export default function WelcomeBack({ store, uiStore, snap, ui }: { store: GameS
         <section className="welcome-ledger" aria-label="The Assessors' account">
           <p className="welcome-ledger-head">The Assessors &middot; Account</p>
           <dl className="kv">
-            <div className="kv-row">
-              <dt>Seals offered</dt>
-              <dd>
-                <span className="num">{v.seals}</span>
-              </dd>
-            </div>
+            {v.offered.map((o) => (
+              <div key={o.id} className="kv-row">
+                <dt>{o.label} offered</dt>
+                <dd>
+                  <span className="num">{o.qty}</span>
+                </dd>
+              </div>
+            ))}
             <div className="kv-row">
               <dt>Shield</dt>
               <dd>

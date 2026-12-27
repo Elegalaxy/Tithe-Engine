@@ -315,7 +315,7 @@ describe('trapTiles', () => {
     expect(s.planets.ember.tiles[2]).toBe(1)
     expect(s.planets.ember.tiles[3]).toBe(2)
     expect(s.planets.mire.tiles[2]).toBe(3)
-    expect(s.version).toBe(2)
+    expect(s.version).toBe(3)
   })
 })
 

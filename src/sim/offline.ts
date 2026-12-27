@@ -3,14 +3,14 @@
 //
 // Flow samples (`stepFlow`, run each tick after the shield): every flowWindowTicks / (flowSamples - 1) ticks
 //   (600) each unlocked planet pushes `{ tick, stock, offered }` and keeps the last `flowSamples` (11), so the
-//   window spans 10 minutes. `offered` is the cumulative `tribute.offeredTotal` (monotonic, keeps counting after
-//   tier 1, unlike `tribute.offered`) on Ember, where the altar lives, and 0 on Mire. Cargo in flight is in no
+//   window spans 10 minutes. `offered` is the cumulative `tribute.given` per good (monotonic, keeps counting after
+//   a tier ends) on Ember, where the altar lives, and {} on Mire. Cargo in flight is in no
 //   planet's stock, so the window (longer than a ship round trip) is what smooths it. Fewer than 2 samples = zero rate.
 //
 // applyOffline(state, defs, elapsedTicks) -> { state, report } (pure, no RNG, no Date; the caller passes the ticks):
 //   real = min(elapsed, capTicks). effective = min(real, fullRateTicks) + floor(rest x overflowPct / 100).
-//   Each planet: stock[item] += floor(windowDelta x effective / windowTicks), never below 0; seals offered use the
-//   same formula on the cumulative counter and each adds `shieldPerGood` points, tier 1 completion is re-checked.
+//   Each planet: stock[item] += floor(windowDelta x effective / windowTicks), never below 0; each good offered uses the
+//   same formula on its cumulative counter and adds that good's own `shieldPerGood` points; tiers are re-checked.
 //   Shield: drain = floor(real x shieldDrainPerTick x permille / 1000) for the tribute tier at the start (D7: the
 //   per-mille falls by tier so 8 h always drains about 72 points); no drain before landing or when shield is off.
 //   Net shield is clamped to 0..100. The Assessors' cut does not run offline (D6); lockdown is checked at the end.
@@ -19,7 +19,7 @@
 //   because the old window no longer describes the present.
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
-import { checkTier1, shieldDrainPerTick } from './shield.ts'
+import { checkTiers, shieldDrainPerTick } from './shield.ts'
 import type { Defs, FlowSample, GameState, ItemId, PlanetId, SimEvent } from './types.ts'
 
 const PLANET_IDS: PlanetId[] = ['ember', 'mire']
@@ -33,7 +33,8 @@ export type OfflineReport = {
   effectiveTicks: number
   /** Net stock change actually applied, per planet and item (zero entries omitted). */
   stockDelta: Record<PlanetId, Record<ItemId, number>>
-  sealsOffered: number
+  /** Goods offered at the altar during the absence, per item (zero entries omitted). */
+  offered: Record<ItemId, number>
   shieldBefore: number
   shieldAfter: number
   /** Shield points, for display. */
@@ -43,7 +44,8 @@ export type OfflineReport = {
   shieldGained: number
   lockdownStarted: boolean
   lockdownEnded: boolean
-  tier1Completed: boolean
+  /** Tier numbers completed by this catch-up, in order. */
+  tiersCompleted: number[]
   metersSetHungry: boolean
   /** Always 0: the Assessors' cut does not run offline (D6). Kept so the UI summary has a stable shape. */
   cuts: number
@@ -70,7 +72,7 @@ function pushSample(state: GameState, defs: Defs, id: PlanetId): void {
   const sample: FlowSample = {
     tick: state.tick,
     stock: { ...planet.stock },
-    offered: id === 'ember' ? state.tribute.offeredTotal : 0,
+    offered: id === 'ember' ? { ...state.tribute.given } : {},
   }
   planet.flow.push(sample)
   const max = defs.tuning.offline.flowSamples
@@ -109,7 +111,7 @@ export function applyOffline(
     capped: elapsed > o.capTicks,
     effectiveTicks: eff,
     stockDelta: { ember: {}, mire: {} },
-    sealsOffered: 0,
+    offered: {},
     shieldBefore: draft.shield.units,
     shieldAfter: draft.shield.units,
     shieldPointsBefore: draft.shield.units / SHIELD_UNITS_PER_POINT,
@@ -118,7 +120,7 @@ export function applyOffline(
     shieldGained: 0,
     lockdownStarted: false,
     lockdownEnded: false,
-    tier1Completed: false,
+    tiersCompleted: [],
     metersSetHungry: false,
     cuts: 0,
     events,
@@ -127,7 +129,7 @@ export function applyOffline(
   draft.events = []
 
   const drain = offlineShieldDrain(draft, defs, real)
-  let sealsUnits = 0
+  let tributeUnits = 0
 
   for (const id of PLANET_IDS) {
     const planet = draft.planets[id]
@@ -146,13 +148,14 @@ export function applyOffline(
           report.stockDelta[id][item] = after - before
         }
       }
-      const seals = Math.max(0, Math.floor(((last.offered - first.offered) * eff) / windowTicks))
-      if (seals > 0 && id === 'ember') {
-        draft.tribute.offered += seals
-        draft.tribute.offeredTotal += seals
-        report.sealsOffered += seals
-        const perGood = defs.tuning.tiers?.[draft.tribute.tier - 1]?.shieldPerGood ?? defs.tuning.tiers?.[0]?.shieldPerGood ?? 0
-        sealsUnits += seals * perGood * SHIELD_UNITS_PER_POINT
+      for (const good of id === 'ember' ? defs.itemOrder : []) {
+        const n = Math.max(0, Math.floor((((last.offered[good] ?? 0) - (first.offered[good] ?? 0)) * eff) / windowTicks))
+        if (n === 0) continue
+        draft.tribute.given[good] = (draft.tribute.given[good] ?? 0) + n
+        report.offered[good] = (report.offered[good] ?? 0) + n
+        const goodTier = defs.items[good]?.tributeTier ?? 1
+        const perGood = defs.tuning.tiers?.[goodTier - 1]?.shieldPerGood ?? defs.tuning.shield?.sealShieldPoints ?? 0
+        tributeUnits += n * perGood * SHIELD_UNITS_PER_POINT
       }
     }
   }
@@ -161,9 +164,9 @@ export function applyOffline(
   const max = SHIELD_MAX_POINTS * SHIELD_UNITS_PER_POINT
   const sh = draft.shield
   if (defs.tuning.shield?.enabled === true) {
-    sh.units = Math.min(max, Math.max(0, sh.units - drain + sealsUnits))
+    sh.units = Math.min(max, Math.max(0, sh.units - drain + tributeUnits))
     report.shieldDrained = drain
-    report.shieldGained = sealsUnits
+    report.shieldGained = tributeUnits
     const cfg = defs.tuning.shield
     if (!sh.lockdown && sh.units <= 0) {
       sh.lockdown = true
@@ -177,9 +180,9 @@ export function applyOffline(
   }
 
   draft.tick += real
-  const wasComplete = draft.flags.tier1Complete
-  checkTier1(draft, defs)
-  report.tier1Completed = !wasComplete && draft.flags.tier1Complete
+  const tierBefore = draft.tribute.tier
+  checkTiers(draft, defs)
+  for (let n = tierBefore; n < draft.tribute.tier; n += 1) report.tiersCompleted.push(n)
   events.push(...draft.events)
 
   if (real > o.hungryAfterTicks) {

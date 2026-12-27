@@ -446,12 +446,13 @@ function setManifest(state: GameState, defs: Defs, cmd: Extract<Command, { type:
   return { state: next, result: { ok: true } }
 }
 
-/** dismissEnd: acknowledge the tier-1 end summary (only after tier 1 is complete; once). */
+/** dismissEnd: acknowledge the oldest unseen tier receipt (one per completed tier). */
 function dismissEnd(state: GameState, cmd: Extract<Command, { type: 'dismissEnd' }>): ApplyOutcome {
-  if (!state.flags.tier1Complete) return reject(state, cmd, 'tier 1 not complete')
-  if (state.flags.endSeen) return reject(state, cmd, 'already dismissed')
+  const completed = state.tribute.tier - 1
+  if (completed < 1) return reject(state, cmd, 'tier 1 not complete')
+  if (completed <= state.flags.receiptSeen) return reject(state, cmd, 'already dismissed')
   const next = structuredClone(state)
-  next.flags.endSeen = true
+  next.flags.receiptSeen += 1
   return { state: next, result: { ok: true } }
 }
 

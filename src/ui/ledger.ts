@@ -4,8 +4,8 @@
 // points). Thresholds come from `defs.tuning.shield`; nothing is hard-coded here.
 
 import { SHIELD_UNITS_PER_POINT, TICKS_PER_SECOND } from '../sim/constants.ts'
-import { shieldDrainPerTick } from '../sim/shield.ts'
-import type { Defs, GameState } from '../sim/types.ts'
+import { shieldDrainPerTick, tierProgress } from '../sim/shield.ts'
+import type { Defs, GameState, ItemId } from '../sim/types.ts'
 
 export type LedgerStage = 'grace' | 'standing' | 'notice' | 'levy' | 'lockdown'
 
@@ -28,11 +28,21 @@ export function ledgerStage(state: GameState, defs: Defs): LedgerStage {
   return 'standing'
 }
 
-/** Seals offered against the current tier's quota (the last tier's quota once past the table). */
-export function tributeProgress(state: GameState, defs: Defs): { offered: number; needed: number } {
-  const tiers = defs.tuning.tiers
-  const tier = tiers[Math.min(Math.max(state.tribute.tier, 1), tiers.length) - 1]
-  return { offered: state.tribute.offered, needed: tier?.needed ?? 0 }
+/** A tribute good's plural, lower case ("seals"). */
+export function goodsName(defs: Defs, good: ItemId): string {
+  return `${(defs.items[good]?.name ?? good).toLowerCase()}s`
+}
+
+/** The same with a capital, for the start of a label ("Seals remitted"). */
+export function goodsLabel(defs: Defs, good: ItemId): string {
+  const name = goodsName(defs, good)
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+/** The current tier's good offered against its quota (the last tier's once past the table). */
+export function tributeProgress(state: GameState, defs: Defs): { offered: number; needed: number; goods: string } {
+  const { good, offered, needed } = tierProgress(state, defs)
+  return { offered, needed, goods: goodsName(defs, good) }
 }
 
 /** Shield points lost per minute at the current tribute tier (0 during grace). */
