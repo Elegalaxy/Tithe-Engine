@@ -101,7 +101,7 @@ Status: done
 
 ## T2-7: balance, browser pass, docs
 
-Status: todo
+Status: done
 
 - Floor, casual and slow with `--until tier2 --seeds 20`. Starting target for tier 1 -> tier 2: 12-20 min floor, 20-30 min casual. Tune Cast coal first, then Cure spores, then cycle times; design doc first.
 - 8 h offline at tier 2 drains about 72 points.
@@ -121,3 +121,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 - 2026-12-28: T2-3 done. Tier 2 gives hold 60 (also the quota limit) and 12x12 planets with 2 new deposits each (`sim/grow.ts`). `checkTiers` rechecks growth every call, so saves that had already completed tier 2 grow on their first tick or offline catch-up. No save or hash change; floor and casual 20-seed output identical before and after. Not checked in a browser.
 - 2026-12-28: T2-5 done. Receipt per tier with rewards as rows (milestones now all labelled), Censer chapter, five Assessor lines with a Correspondence block, nine stock chips on two rows at 375px, and hidden text no longer stretches the page when the Inspector scrolls. No save or hash change. Browser check at 375/768/1024, keyboard and reduced motion not yet done.
 - 2026-12-28: T2-6 done. `--until tier1|tier2`; default output byte-identical (floor, casual, slow, text and JSON). 20 seeds, tier 1 -> tier 2 median: floor 18.4 min (p10 13.7, p90 33.5), casual 17.6 (p10 13.0, p90 22.0); tier 2 at median 40.9 / 47.2 min; floor and casual 20/20, no rejected commands. Slow reaches tier 2 in 1/20 at the 240 min cap, 20/20 at 600 (median 113.8 min after tier 1).
+- 2026-12-28: T2-7 done. Cast coal 12 -> 24 (only number changed; Cast coal was the only lever needed). 20 seeds, tier 1 -> tier 2 median: floor 18.4 -> 19.2 min (p90 33.5 -> 33.8), casual 17.6 -> 21.3; slow unchanged (1/20 at 240 min). Tier-1 bot output byte-identical. 8 h offline at tier 2 drains 72 points (test). The floor long tail is Weave and Cure sharing Mire spore stock (the bot never stops Weave). Browser pass done by the coordinator. UI_DESIGN, GAME_DESIGN 12 and HANDOFF updated. Not hand-played.

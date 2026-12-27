@@ -198,6 +198,25 @@ Strings (build in `src/ui/copy.ts`; Step 20 wires them to events):
 
 Steps 19-22 adopt it: **19** CreatureCard, PenPanel, BreedPicker and TrapRow use `.panel`, `.chip`, meter classes and species `<Icon>`s; Retire uses the two-step confirm. **20** ShieldBar extends `ShieldLedger` (cut countdown, drain per minute); event toasts use `copy.ts` with `voice: 'ledger'` for shield, cut, lockdown and tier events; StockPanel and ShipPanel use KV rows, `compact()` and the progress meter. **21** WelcomeBack is a game-voice `<dialog>`; corrupt-save notice uses the error state. **22** EndScreen is a ledger-voice `<dialog>`; the contrast test already exists, so Step 22 only adds new pairs.
 
+## 6b. Tribute tier 2 (Censer)
+
+**Items.** Both follow the section 3 item rules (shared SVG path in `art/shapes.ts`, canvas drawing, 1.5px `--item-outline`).
+
+| Item | Shape | Colour | Contrast |
+| --- | --- | --- | --- |
+| Resin | faceted nugget, three facet edges meeting inside | `--item-resin: #8fd6c4` | 3:1 against both belt sheaths (`tests/contrast.test.ts`) |
+| Censer | small cap on a diamond body with three vents; Assessor goods, so ledger style | `--ledger-ink` | same pairs as the seal |
+
+Tier-2 goods are hidden from stock rows, top-bar chips, dispenser and filter selects and the manifest until the tier unlocks them (`src/ui/knownItems.ts`).
+
+**Recipe row (Inspector).** Under the recipe select: each input as icon + tabular count, a belt arrow, then the output (`.recipe-io`, wraps when narrow). Names are read out and shown on hover. Buffer pips are capped at 12 segments filled in proportion; the exact `n / max` stays beside them.
+
+**Receipt (`EndOverlay.tsx`, ledger style).** One dialog per tier, covering tier `receiptSeen + 1`; two tiers finished together give two receipts in order. Goods remitted and each reward are key-value rows (tier 2: Ship hold 60, Ground on each world 12 × 12), then shield, creatures, ship trips, best traits and milestone times. The game pauses while it is open. Primary action: "Keep building".
+
+**Correspondence (Stock panel, account card).** The Assessors' five hint lines (`src/content/assessors.ts`). A new line arrives as a ledger toast; received lines are kept in a collapsible "Correspondence (n)" block: a native `<details>` in ledger style, hairline rule between lines, hidden until the first line.
+
+**Board.** The grid grows to 12 × 12 at tier 2; the wrapper takes `--grid-ratio` from the planet size so phones keep square tiles.
+
 ## 7. Risks and open points
 
 1. Mire accent is yellow-green (`#b5e655`) so it is not confused with `--good` (`#7fd98f`).

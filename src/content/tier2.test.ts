@@ -132,6 +132,15 @@ describe('the censer tribute', () => {
     }
   })
 
+  it('drains 72 points over 8 h offline at tier 2 (D7)', () => {
+    const s = setup(2)
+    s.flags.landedOnMire = true
+    s.shield.units = 100 * SHIELD_UNITS_PER_POINT
+    const { report } = applyOffline(s, DEFS, DEFS.tuning.offline.capTicks)
+    expect(report.shieldDrained).toBe(72 * SHIELD_UNITS_PER_POINT)
+    expect(report.shieldPointsAfter).toBe(28)
+  })
+
   it('marks firstResin when made resin reaches an Intake', () => {
     const s = setup(2)
     const intake = { id: 903, kind: 'intake', x: 1, y: 1, dir: 0, status: 'idle' } as Extract<Building, { kind: 'intake' }>

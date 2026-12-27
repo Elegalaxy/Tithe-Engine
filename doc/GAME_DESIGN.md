@@ -132,7 +132,7 @@ Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **
 | Recipe | Worker | Planet | In -> out | Base cycle |
 | --- | --- | --- | --- | --- |
 | Cure | Spinner moth (second recipe; Weave stays its default) | Mire | 4 spores -> 1 resin | 8 s |
-| Cast | Furnace beetle | Ember | 1 seal + 1 resin + 12 coal -> 1 censer | 10 s |
+| Cast | Furnace beetle | Ember | 1 seal + 1 resin + 24 coal -> 1 censer | 10 s |
 
 Species list and recipes **[CONFIRMED 2026-12-05]**; Render and Stamp input counts raised from 3 coal and 1 ingot **[CONFIRMED 2026-12-18]** (Step 24e: the economy made 2 to 4 times the coal and ingots tier 1 needs).
 
@@ -170,7 +170,7 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-07]** (was: o
 | Tier | Good | Needed | Shield per good | Unlocks |
 | --- | --- | --- | --- | --- |
 | 1 | Seal (ingot + cloth) | 25 | +2 (T) | Harness tier 2, +2 pen slots per planet. **The first playable ends here** with a summary; upkeep continues. |
-| 2 | Censer (1 seal + 1 resin + 12 coal) | 30 | +3 | Ship capacity 60, grid 12 × 12 |
+| 2 | Censer (1 seal + 1 resin + 24 coal) | 30 | +3 | Ship capacity 60, grid 12 × 12 |
 | 3 **[LATER]** | Reliquary (censer + a planet-3 good) | 30 | +4 | Harness tier 3, planet scanning |
 | 4+ **[LATER]** | Megaproject segments (one good per planet) | — | — | Lore A ending |
 
@@ -195,6 +195,17 @@ Tier 2 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
 - The casual bot is still an optimist (it never misreads a panel, and it breeds little). A real first-time human is expected to land 1.5-2.5x above the casual column; the first hand-play session sets whether that is acceptable. The old estimate (first launch ~30, first seal ~50, tier 1 65-75 min) stays as the **human upper bound**, not a target to tune towards.
 - First breed: the casual bot breeds late (median 1 breed per run, about minute 30) because essence comes only from retiring creatures. A human is expected to breed by ~15-30 min; **[OPEN]** until hand-play.
 - Shield pressure: both bots keep the shield high (floor min ~91, casual min ~91), so the cut and lockdown are not exercised before tier 1. Pressure comes from a slower human, long idle gaps and later tiers. **[OPEN]** whether tier 1 should bite sooner (section 16).
+
+**Tier 2 (measured 2026-12-28, `--until tier2 --seeds 20`, median with p10-p90).** Bot-measured only, not hand-played. **[PROVISIONAL]**
+
+| Milestone | Bot floor | Casual |
+| --- | --- | --- |
+| Tier 1 complete -> tier 2 complete (target: floor 12-20, casual 20-30 min) | 19 min (14-34) | 21 min (15-25) |
+| Tier 2 complete, from the start | 42 min (37-56) | 50 min (44-57) |
+
+- Cast coal was raised from 12 to 24 to reach the casual target (it was 17.6 min; floor 18.4). Tier-1 pacing is unchanged.
+- The slow bot reaches tier 2 in 1/20 runs within 240 min and 20/20 within 600 (median 114 min after tier 1).
+- The floor long tail comes from the bot never switching Weave off: both moths draw from the same spore stock, so Cure can starve while unused cloth piles up (median 189 against 55 needed). A player can stop one. **[OPEN]** until hand-play.
 
 ## 13. Lore
 
@@ -260,7 +271,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
 - Shield pressure before tier 1 (section 12): bots never drop below ~90, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
-- Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]** until the bot plays it. Tiers 3+: recipes and unlocks are sketches only.
+- Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]**: the bots have played it (section 12), no human has. Tiers 3+: recipes and unlocks are sketches only.
 - Planet 3 and scanning rules.
 - When creatures and bloodlines may travel by ship.
 - Whether diet mutation returns once a planet has two feed items.
