@@ -11,8 +11,9 @@
 //     whenever a whole item fits its meter, so only the surplus goes out. It does not wake a creature that
 //     is dormant with an empty output.
 //   Processor (species.role 'processor', plan Step 8): runs its recipe. The recipe is the harness `recipe`
-//     (beetle: smelt/render/stamp, set by `configure`); a species with exactly one recipe (moth: weave)
-//     always runs it and `rig` sets it. A cycle starts when every input holds a full batch and the output
+//     (beetle: smelt/render/stamp/cast, moth: weave/cure; set by `configure`); `rig` sets the species'
+//     defaultRecipe (moth: weave) when the harness has none it can run; a species with exactly one recipe
+//     always runs it. Recipes with an `unlockTier` are locked until the tribute tier reaches it. A cycle starts when every input holds a full batch and the output
 //     has room: it consumes the batch, then progress += workPct per tick toward cycleTicks(baseTicks,
 //     speed) x WORK_PER_CYCLE_TICK; on completion 1 output item (+1 on the yield roll, may overshoot the
 //     cap by one). If the next batch is ready at completion the leftover work carries over, else it is
@@ -31,13 +32,18 @@ import { WORK_PER_CYCLE_TICK, cycleTicks, hungerState, workPct } from './creatur
 import { buildingAt, depositAt, neighbor } from './grid.ts'
 import { nextInt } from './rng.ts'
 import { opposite, tryInsert } from './transfer.ts'
-import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState, RecipeDef, SpeciesDef } from './types.ts'
+import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState, RecipeDef, RecipeId, SpeciesDef, SpeciesId } from './types.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
 
 function riggedCreature(state: GameState, b: Harness): Creature | undefined {
   if (b.creatureId === null) return undefined
   return state.creatures.find((c) => c.id === b.creatureId)
+}
+
+/** The recipes of a species that the current tribute tier has unlocked, in species order. */
+export function unlockedRecipes(state: GameState, defs: Defs, speciesId: SpeciesId): RecipeId[] {
+  return (defs.species[speciesId]?.recipes ?? []).filter((id) => state.tribute.tier >= (defs.recipes[id]?.unlockTier ?? 1))
 }
 
 /** The recipe a harness runs for its creature, or null (harvester, no recipe set, or one the species cannot run). */

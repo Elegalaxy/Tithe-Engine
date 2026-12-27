@@ -9,6 +9,7 @@
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
 import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
+import { unlockedRecipes } from './harness.ts'
 import { freeSlots } from './pen.ts'
 import { isManifestItem } from './ship.ts'
 import { baitItems } from './traps.ts'
@@ -184,10 +185,12 @@ function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: D
     if (cmd.recipe !== null && (typeof cmd.recipe !== 'string' || defs.recipes[cmd.recipe] === undefined)) {
       return 'invalid config'
     }
-    // With a creature rigged the recipe must be one its species can run. A species with exactly one
-    // recipe (moth: weave) runs it automatically; configuring that recipe is a no-op, anything else is rejected.
+    // A locked recipe is refused, rigged or not.
+    if (cmd.recipe !== null && state.tribute.tier < (defs.recipes[cmd.recipe]?.unlockTier ?? 1)) return 'recipe locked'
+    // With a creature rigged the recipe must be one its species can run. While only one recipe is unlocked
+    // it cannot be cleared; configuring it again is a no-op, anything else is rejected.
     const creature = b.creatureId === null ? undefined : state.creatures.find((c) => c.id === b.creatureId)
-    const runnable = creature === undefined ? undefined : defs.species[creature.species]?.recipes
+    const runnable = creature === undefined ? undefined : unlockedRecipes(state, defs, creature.species)
     if (runnable !== undefined) {
       if (cmd.recipe === null ? runnable.length === 1 : !runnable.includes(cmd.recipe)) return 'species cannot run that recipe'
     }
@@ -276,9 +279,12 @@ function rig(state: GameState, defs: Defs, cmd: RigCommand): ApplyOutcome {
   if (harness === undefined || harness.kind !== 'harness' || c === undefined) return reject(state, cmd, 'nothing there')
   harness.creatureId = c.id
   harness.progress = 0
-  // A single-recipe species (moth) runs its recipe automatically; a recipe the species cannot run is cleared.
+  // A single-recipe species runs its recipe automatically. Otherwise a missing, locked or foreign recipe is
+  // replaced by the species default (moth: weave), or cleared when it has none.
   if (species.recipes.length === 1) harness.recipe = species.recipes[0]
-  else if (harness.recipe !== null && !species.recipes.includes(harness.recipe)) harness.recipe = null
+  else if (harness.recipe === null || !unlockedRecipes(next, defs, species.id).includes(harness.recipe)) {
+    harness.recipe = species.defaultRecipe ?? null
+  }
   c.rig = harness.id
   return { state: next, result: { ok: true } }
 }

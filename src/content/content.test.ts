@@ -24,7 +24,7 @@ function allCosts(defs: Defs): Record<string, number>[] {
 describe('content', () => {
   it('item order lists every item once', () => {
     expect([...DEFS.itemOrder].sort()).toEqual(Object.keys(DEFS.items).sort())
-    expect(DEFS.itemOrder).toEqual(['coal', 'ore', 'spores', 'ingot', 'cloth', 'fuel', 'seal'])
+    expect(DEFS.itemOrder).toEqual(['coal', 'ore', 'spores', 'ingot', 'cloth', 'resin', 'fuel', 'seal', 'censer'])
   })
 
   it('every recipe input and output is an item', () => {
@@ -54,7 +54,7 @@ describe('content', () => {
     for (const item of Object.keys(DEFS.tuning.trap.extraTrapCost)) expect(DEFS.items[item]).toBeDefined()
   })
 
-  it('the seal is reachable from deposits through the recipes', () => {
+  it('the seal and the censer are reachable from deposits through the recipes', () => {
     const have = new Set<ItemId>()
     for (const p of Object.values(DEFS.planets)) for (const d of p.deposits) have.add(d.item)
     let changed = true
@@ -69,6 +69,7 @@ describe('content', () => {
       }
     }
     expect(have.has('seal')).toBe(true)
+    expect(have.has('censer')).toBe(true)
     expect(have.has(DEFS.tuning.ship.fuelItem)).toBe(true)
   })
 

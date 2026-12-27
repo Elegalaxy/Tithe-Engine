@@ -1,13 +1,14 @@
 // Depot tiles (plan Step 4, GAME_DESIGN 8.3): intake, dispenser and altar.
 //   Intake: accepts any item from its back, left or right into the planet's stock; emits `intake`.
 //     The first harness-made item (`made`) sets the `firstLine` milestone; the first made ingot, fuel and
-//     cloth set `firstIngot`, `firstFuel` and `firstCloth` (passive, read by the tutorial and end summary).
+//     cloth set `firstIngot`, `firstFuel` and `firstCloth`, and the first made resin `firstResin` (passive, read by the tutorial and end summary).
 //   Dispenser: counts its cooldown down; at 0, if an item is set, stock > 0 and the front tile
 //     accepts, it takes 1 from stock and pushes it (emits `dispensed`), then waits
 //     tuning.logistics.dispenserIntervalTicks. It also holds (`blocked`) while a trap waits for its bait item (traps.ts baitReserved). Otherwise it retries next tick (status `blocked`/`empty`).
 //   Altar (Ember only): accepts only items whose def has tributeTier <= the current tribute tier
-//     (the seal); counts it in tribute.given[item]; emits `offered`. Each good also adds shield (shield.ts).
-//     The first made seal sets the `firstSeal` milestone.
+//     (seals always, censers from tier 2); counts it in tribute.given[item]; emits `offered`. Each good also adds shield (shield.ts).
+//     The censer is accepted from tier 2. The first made seal sets the `firstSeal` milestone, the first made
+//     censer `firstCenser`.
 
 import { buildingAt, neighbor } from './grid.ts'
 import { addTribute } from './shield.ts'
@@ -18,7 +19,7 @@ import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.
 type Of<K extends Building['kind']> = Extract<Building, { kind: K }>
 
 /** Item that sets its own first-made milestone when a made one reaches an Intake. */
-const INTAKE_MILESTONES: Partial<Record<string, string>> = { ingot: 'firstIngot', fuel: 'firstFuel', cloth: 'firstCloth' }
+const INTAKE_MILESTONES: Partial<Record<string, string>> = { ingot: 'firstIngot', fuel: 'firstFuel', cloth: 'firstCloth', resin: 'firstResin' }
 
 /** Set a milestone the first time only, with the same `milestone` event as `firstLine`. */
 function markMilestone(state: GameState, id: string): void {
@@ -60,6 +61,7 @@ export function acceptAltar(
   state.tribute.given[item.type] = (state.tribute.given[item.type] ?? 0) + 1
   addTribute(state, defs, tier)
   if (item.made === true && item.type === 'seal') markMilestone(state, 'firstSeal')
+  if (item.made === true && item.type === 'censer') markMilestone(state, 'firstCenser')
   b.status = 'ok'
   state.events.push({ type: 'offered', tick: state.tick, item: item.type })
   return true

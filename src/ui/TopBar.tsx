@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import type { PlanetId } from '../sim/types.ts'
 import { itemIconName } from './art/shapes.ts'
+import { itemOrder } from './knownItems.ts'
 import { clockText, compact } from './format.ts'
 import Icon from './Icon.tsx'
 import { SPEEDS } from './store.ts'
@@ -44,7 +45,7 @@ export default function TopBar({
         <span className="num clock">{clockText(s.tick)}</span>
       </div>
       <ul className="stock" aria-label={`${store.defs.planets[planet].name} stock`}>
-        {store.defs.itemOrder.map((id) => {
+        {itemOrder(snap.state, store.defs).map((id) => {
           const name = store.defs.items[id]?.name ?? id
           return (
             <li key={id} className="stock-chip" title={name}>

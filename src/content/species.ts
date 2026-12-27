@@ -23,7 +23,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     diet: 'coal',
     bait: 'ore',
     feedBaseTenths: 15,
-    recipes: ['smelt', 'render', 'stamp'],
+    recipes: ['smelt', 'render', 'stamp', 'cast'],
     penDrops: [],
   },
   grub: {
@@ -45,7 +45,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     diet: 'spores',
     bait: 'spores',
     feedBaseTenths: 15,
-    recipes: ['weave'],
+    recipes: ['weave', 'cure'],
+    defaultRecipe: 'weave',
     penDrops: [],
   },
 }

@@ -220,8 +220,9 @@ describe('retire and recipes', () => {
     expect(retireEssence(c, DEFS)).toBe(6 + 4 + (11 - 3))
   })
   it('lists the recipes of a species', () => {
-    expect(recipeChoices(DEFS, creature(1, { species: 'beetle' }))).toEqual(['smelt', 'render', 'stamp'])
-    expect(recipeChoices(DEFS, creature(1))).toEqual([])
+    const s = createGame(DEFS, 'recipes')
+    expect(recipeChoices(s, DEFS, creature(1, { species: 'beetle' }))).toEqual(['smelt', 'render', 'stamp'])
+    expect(recipeChoices(s, DEFS, creature(1))).toEqual([])
   })
 })
 

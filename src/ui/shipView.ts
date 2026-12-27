@@ -6,6 +6,7 @@ import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { cargoTotal, fuelNeeded, shipStatus } from '../sim/ship.ts'
 import type { ShipStatus } from '../sim/ship.ts'
 import type { Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
+import { itemOrder } from './knownItems.ts'
 
 function itemLabel(defs: Defs, id: ItemId): string {
   return defs.items[id]?.name.toLowerCase() ?? id
@@ -119,13 +120,14 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
   const rows: ManifestRow[] = []
   const addable: ManifestView['addable'] = []
   let total = 0
+  const known = itemOrder(state, defs)
   for (const item of defs.itemOrder) {
     const qty = quotas[item] ?? 0
     const name = defs.items[item]?.name ?? item
     if (qty > 0) {
       rows.push({ item, name, qty, stock: stock[item] ?? 0, max: cfg.manifestMax })
       total += qty
-    } else addable.push({ item, name })
+    } else if (known.includes(item)) addable.push({ item, name })
   }
   const warnings: string[] = []
   const home = planetLabel(defs, from)

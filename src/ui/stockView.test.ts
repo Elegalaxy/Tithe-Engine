@@ -31,11 +31,11 @@ describe('netText', () => {
 })
 
 describe('stockRows', () => {
-  it('has a row per item in order, empty ones included', () => {
+  it('has a row per unlocked item in order, empty ones included', () => {
     const s = createGame(DEFS, 'stock')
     s.planets.ember.stock = { ore: 7 }
     const rows = stockRows(s, DEFS, 'ember')
-    expect(rows.map((r) => r.item)).toEqual(DEFS.itemOrder)
+    expect(rows.map((r) => r.item)).toEqual(DEFS.itemOrder.filter((id) => id !== 'resin' && id !== 'censer'))
     expect(rows.find((r) => r.item === 'ore')).toMatchObject({ qty: 7, net: null, name: 'Ore' })
     expect(rows.find((r) => r.item === 'coal')?.qty).toBe(0)
   })

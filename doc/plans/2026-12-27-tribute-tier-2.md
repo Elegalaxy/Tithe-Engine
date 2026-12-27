@@ -40,7 +40,7 @@ Status: done
 
 ## T2-2: resin, censer, recipe unlocks (sim + content)
 
-Status: todo
+Status: done
 
 - Types: `RecipeDef.unlockTier?`, `ItemDef.unlockTier?`, `SpeciesDef.defaultRecipe?`.
 - `items.ts` order: coal, ore, spores, ingot, cloth, resin, fuel, seal, censer; resin `unlockTier: 2`; censer `tributeTier: 2`, `unlockTier: 2`.
@@ -116,3 +116,4 @@ Planet 3 + tier 3; harness tier 3; planet scanning; diet mutation; bloodline tra
 
 - 2026-12-28: plan approved and written out in full.
 - 2026-12-28: T2-1 done. Save v3, golden hash `58bb2e054b354134` -> `c0b07ae7dd0f2385` (state shape only: the new run converted back to the v2 layout hashes to the old value). Floor and casual 20-seed output identical before and after. Floor median tier 1 22.7 min, casual 29.3 min.
+- 2026-12-28: T2-2 done. Resin, censer, Cure and Cast (locked until tribute tier 2), tier-2 entry, drain clamps at 1.5/min. No save or golden-hash change; floor and casual 20-seed output identical before and after. Resin and censer use the fallback art until T2-4. The tier-2 receipt still shows tier-1 copy until T2-5.

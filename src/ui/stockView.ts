@@ -6,6 +6,7 @@
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import type { Defs, FlowSample, GameState, ItemId, PlanetId } from '../sim/types.ts'
 import { clockText } from './format.ts'
+import { itemOrder } from './knownItems.ts'
 import { drainPerMinute, ledgerStage, nextLevyTicks, shieldPoints, tributeProgress } from './ledger.ts'
 import type { LedgerStage } from './ledger.ts'
 
@@ -23,10 +24,10 @@ export function netPerMinute(flow: readonly FlowSample[], item: ItemId): number 
 
 export type StockRow = { item: ItemId; name: string; qty: number; net: number | null }
 
-/** One row per item in definition order, including empty ones so the table never changes shape. */
+/** One row per unlocked item in definition order, including empty ones so the table keeps its shape within a tier. */
 export function stockRows(state: GameState, defs: Defs, planet: PlanetId): StockRow[] {
   const p = state.planets[planet]
-  return defs.itemOrder.map((item) => ({
+  return itemOrder(state, defs).map((item) => ({
     item,
     name: defs.items[item]?.name ?? item,
     qty: p.stock[item] ?? 0,

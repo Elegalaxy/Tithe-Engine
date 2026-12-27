@@ -89,7 +89,8 @@ export const TUNING: Tuning = {
     enabled: true,
     startPoints: 100,
     // 1200 units = 1 point; 2 units/tick = 1 point per minute.
-    drainUnitsPerTick: [2, 3, 4],
+    // Lookups clamp to the last entry, so tier 3 stays at 1.5/min; 4 (2/min) returns with tier 3.
+    drainUnitsPerTick: [2, 3],
     sealShieldPoints: 2,
     warnAtPoints: [50, 25],
     cutBelowPoints: 25,
@@ -98,15 +99,20 @@ export const TUNING: Tuning = {
     lockdownWorkPct: 50,
     lockdownEndsAtPoints: 10,
   },
-  // GAME_DESIGN 11 tier table: tier 1 = 25 seals, +2 shield each, +2 pen slots per planet.
-  tiers: [{ good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 }],
-  // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% / 7.5% of online drain;
+  // GAME_DESIGN 11 tier table: tier 1 = 25 seals, +2 shield each, +2 pen slots per planet;
+  // tier 2 = 30 censers, +3 shield each.
+  tiers: [
+    { good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 },
+    { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0 },
+  ],
+  // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% of online drain
+  // (7.5% returns with tier 3; lookups clamp to the last entry);
   // meters set to 30% after more than 2 h; rolling 10-minute flow window of 11 samples; hidden tab > 60 s.
   offline: {
     capTicks: 8 * HOUR,
     fullRateTicks: 2 * HOUR,
     overflowPct: 50,
-    shieldDrainPermille: [150, 100, 75],
+    shieldDrainPermille: [150, 100],
     hungryAfterTicks: 2 * HOUR,
     hungryMeterPct: 30,
     flowWindowTicks: 10 * MINUTE,

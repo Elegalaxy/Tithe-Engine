@@ -24,6 +24,8 @@ export type ItemDef = {
   name: string
   /** Altar accepts the item when `tributeTier` is at or below the current tribute tier. */
   tributeTier?: number
+  /** The item stays hidden in the UI until the tribute tier reaches this (omitted = 1, always shown). */
+  unlockTier?: number
 }
 
 export type SpeciesRole = 'harvester' | 'processor'
@@ -39,6 +41,8 @@ export type SpeciesDef = {
   feedBaseTenths: number
   /** Processors only: recipes this species can run. */
   recipes: RecipeId[]
+  /** Processors only: what `rig` sets when the harness has no recipe this species can run. */
+  defaultRecipe?: RecipeId
   /** Harvesters only: items dropped in the pen, alternating in list order (D2). */
   penDrops: ItemId[]
 }
@@ -49,6 +53,8 @@ export type RecipeDef = {
   inputs: Record<ItemId, number>
   output: ItemId
   baseTicks: number
+  /** Locked until the tribute tier reaches this (omitted = 1). */
+  unlockTier?: number
 }
 
 export type DepositDef = { x: number; y: number; item: ItemId }
@@ -151,7 +157,7 @@ export type Tuning = {
   shield: {
     enabled: boolean
     startPoints: number
-    /** Drain units per tick by tribute tier (2/3/4 = 1/1.5/2 points per minute). */
+    /** Drain units per tick by tribute tier (2/3 = 1/1.5 points per minute; later tiers use the last entry). */
     drainUnitsPerTick: number[]
     /** Shield points added per seal (tier-1 good). */
     sealShieldPoints: number
@@ -174,7 +180,7 @@ export type Tuning = {
     capTicks: number
     fullRateTicks: number
     overflowPct: number
-    /** Offline shield drain as per-mille of the real drain, by tribute tier (15%, 10%, 7.5%). */
+    /** Offline shield drain as per-mille of the real drain, by tribute tier (15%, 10%; later tiers use the last). */
     shieldDrainPermille: number[]
     hungryAfterTicks: number
     hungryMeterPct: number

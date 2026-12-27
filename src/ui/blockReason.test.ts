@@ -140,12 +140,13 @@ describe('buildingWhy', () => {
     expect(buildingWhy(s, DEFS, 'ember', one)).toBe('Smelt needs 1 more ore.')
   })
 
-  it('uses the automatic Weave recipe when a moth harness has no stored recipe', () => {
+  it('names the missing Weave batch for a moth, and reports no recipe once it is cleared', () => {
     const s = game()
     s.planets.mire.unlocked = true
     s.creatures.push(creature(21, 'moth', { rig: 9 }))
-    const moth = harness({ id: 9, x: 4, y: 4, creatureId: 21, recipe: null, input: { spores: 1 }, status: 'idle' })
+    const moth = harness({ id: 9, x: 4, y: 4, creatureId: 21, recipe: 'weave', input: { spores: 1 }, status: 'idle' })
     expect(buildingWhy(s, DEFS, 'mire', moth)).toBe('Weave needs 2 more spores.')
+    expect(buildingWhy(s, DEFS, 'mire', { ...moth, recipe: null, status: 'noRecipe' })).toMatch(/recipe/i)
   })
 
   it('does not warn about missing inputs while a batch is running, and keeps blocked and dormant first', () => {

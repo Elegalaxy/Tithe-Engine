@@ -7,6 +7,7 @@ import { FEED_UNITS_PER_ITEM, TICKS_PER_SECOND } from '../sim/constants.ts'
 import { essenceOf, hungerState } from '../sim/creatures.ts'
 import type { HungerState } from '../sim/creatures.ts'
 import { depositAt } from '../sim/grid.ts'
+import { unlockedRecipes } from '../sim/harness.ts'
 import { freeSlots, populationOf, troughItem } from '../sim/pen.ts'
 import { baitItems, baitSpecies, trapStatus } from '../sim/traps.ts'
 import type { TrapStatus } from '../sim/traps.ts'
@@ -271,7 +272,7 @@ export function rigCandidates(state: GameState, defs: Defs, planet: PlanetId, ha
   return pennedOf(state, planet).filter((c) => rigReason(state, defs, c, harness) === null)
 }
 
-/** The recipe ids a rigged creature's harness can be set to (empty for a harvester). */
-export function recipeChoices(defs: Defs, creature: Creature): string[] {
-  return defs.species[creature.species]?.recipes ?? []
+/** The unlocked recipe ids a rigged creature's harness can be set to (empty for a harvester). */
+export function recipeChoices(state: GameState, defs: Defs, creature: Creature): string[] {
+  return unlockedRecipes(state, defs, creature.species)
 }

@@ -11,6 +11,7 @@ import { removeAt, report, rotateBuilding } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { buildingWhy } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
+import { itemOrder } from './knownItems.ts'
 import type { IconName } from './art/shapes.ts'
 import { costText } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
@@ -81,12 +82,15 @@ function ItemSelect({
   label,
   value,
   noneLabel,
+  items,
   defs,
   onChange,
 }: {
   label: string
   value: ItemId | null
   noneLabel: string
+  /** The unlocked items (knownItems.ts). */
+  items: ItemId[]
   defs: Defs
   onChange: (item: ItemId | null) => void
 }) {
@@ -99,7 +103,7 @@ function ItemSelect({
         onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
       >
         <option value="">{noneLabel}</option>
-        {defs.itemOrder.map((id) => (
+        {items.map((id) => (
           <option key={id} value={id}>
             {defs.items[id]?.name ?? id}
           </option>
@@ -217,12 +221,13 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
             label="Sends left"
             value={b.filterItem}
             noneLabel="Nothing (all items go forward)"
+            items={itemOrder(snap.state, defs)}
             defs={defs}
             onChange={(filterItem) => configure({ filterItem })}
           />
         )}
         {b.kind === 'dispenser' && (
-          <ItemSelect label="Dispenses" value={b.item} noneLabel="Nothing" defs={defs} onChange={(item) => configure({ item })} />
+          <ItemSelect label="Dispenses" value={b.item} noneLabel="Nothing" items={itemOrder(snap.state, defs)} defs={defs} onChange={(item) => configure({ item })} />
         )}
         {b.kind === 'harness' && <HarnessControls ctx={ctx} snap={snap} b={b} planet={planet} />}
         <div className="tool-row">

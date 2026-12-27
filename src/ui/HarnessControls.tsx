@@ -112,7 +112,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
     )
   }
   const species = defs.species[creature.species]
-  const recipes = recipeChoices(defs, creature)
+  const recipes = recipeChoices(snap.state, defs, creature)
   const recipe = b.recipe === null ? undefined : defs.recipes[b.recipe]
   const batches = defs.tuning.harness.inputBatches[b.tier - 1] ?? 1
   const cap = defs.tuning.harness.harvesterOutputCap
