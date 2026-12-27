@@ -305,6 +305,16 @@ export function unrigAction(ctx: Ctx, creatureId: number): boolean {
   return creatureCommand(ctx, { type: 'unrig', creatureId }, `${creatureName(ctx, creatureId)} #${creatureId} back in the pen`)
 }
 
+export function upgradeHarnessAction(ctx: Ctx, at: Point): boolean {
+  const ok = report(ctx, ctx.store.dispatch({ type: 'upgradeHarness', planet: planetOf(ctx), x: at.x, y: at.y }))
+  if (ok) ctx.ui.showToast('Harness upgraded to tier 2', 'good')
+  return ok
+}
+
+export function setSide2Action(ctx: Ctx, at: Point, side2: boolean): boolean {
+  return report(ctx, ctx.store.dispatch({ type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, side2 }))
+}
+
 export function topUpAction(ctx: Ctx, creatureId: number): boolean {
   return creatureCommand(ctx, { type: 'topUp', creatureId }, `${creatureName(ctx, creatureId)} #${creatureId} fed`)
 }

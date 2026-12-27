@@ -90,6 +90,8 @@ export function inverseOf(state: GameState, cmd: Command): Command[] | null {
     const cfg = currentConfig(b)
     const hasConfig = Object.values(cfg).some((v) => v !== null && v !== false)
     if (hasConfig) out.push({ type: 'configure', planet: cmd.planet, x: b.x, y: b.y, ...cfg })
+    // Removal refunded the upgrade, so putting the harness back buys it again.
+    if (b.kind === 'harness' && b.tier === 2) out.push({ type: 'upgradeHarness', planet: cmd.planet, x: b.x, y: b.y })
     return out
   }
   if (cmd.type === 'rotate') {

@@ -229,7 +229,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - **D1** Essence is a single global counter, not a stock item.
 - **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
-- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
+- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% (a tier 2 harness also gives back its upgrade items and essence) and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
 - **D4** Replaced 2026-12-18: traps are grid buildings (section 6). Until then they lived in the pen panel as slots. The pen panel keeps creatures, eggs, breeding, the trough and essence, and shows the traps as a read-only summary with a "Show" button.
 - **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.

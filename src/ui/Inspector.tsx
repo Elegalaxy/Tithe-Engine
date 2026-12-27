@@ -159,7 +159,9 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
   const why = buildingWhy(snap.state, defs, planet, b)
   const isTrap = b.kind === 'trap'
   const plainRefund = costText(defs, def?.cost[planet] ?? {})
-  const refundLine = b.kind === 'trap' ? trapRefundText(snap.state, defs, planet, b) : `Refunds ${plainRefund === 'Free' ? 'nothing' : plainRefund}`
+  const { upgradeCost, upgradeEssence } = defs.tuning.harness
+  const upgradeRefund = b.kind === 'harness' && b.tier === 2 ? `, ${costText(defs, upgradeCost)}, ${upgradeEssence} essence` : ''
+  const refundLine = b.kind === 'trap' ? trapRefundText(snap.state, defs, planet, b) : `Refunds ${plainRefund === 'Free' ? 'nothing' : plainRefund}${upgradeRefund}`
   const configure = (patch: { filterItem?: ItemId | null; item?: ItemId | null }): void => {
     report(ctx, ctx.store.dispatch({ type: 'configure', planet, x: b.x, y: b.y, ...patch }))
   }

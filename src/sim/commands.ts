@@ -144,6 +144,11 @@ function remove(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'rem
   const b = planet.buildings[idx]
   for (const [item, qty] of Object.entries(removeRefund(state, defs, cmd.planet, b.kind))) addStock(planet, item, qty)
   for (const item of heldItems(b, defs)) addStock(planet, item, 1)
+  // An upgraded harness gives back the upgrade as well (D3: removal refunds 100%).
+  if (b.kind === 'harness' && b.tier === 2) {
+    for (const [item, qty] of Object.entries(defs.tuning.harness.upgradeCost)) addStock(planet, item, qty)
+    next.essence += defs.tuning.harness.upgradeEssence
+  }
   if (b.kind === 'harness' && b.creatureId !== null) {
     const creature = next.creatures.find((c) => c.id === b.creatureId)
     if (creature !== undefined) creature.rig = null

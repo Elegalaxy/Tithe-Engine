@@ -3,14 +3,17 @@
 // the penned creatures that can work it, each with a Rig button.
 
 import type { Building, PlanetId } from '../sim/types.ts'
-import { rigAction, setRecipeAction, topUpAction, unrigAction } from './actions.ts'
+import { rigAction, setRecipeAction, setSide2Action, topUpAction, unrigAction, upgradeHarnessAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import ActionButton from './ActionButton.tsx'
 import { itemIconName } from './art/shapes.ts'
 import CreatureCard from './CreatureCard.tsx'
+import { dirName } from './format.ts'
+import { upgradeView } from './harnessUpgradeView.ts'
 import Icon from './Icon.tsx'
 import { hungerView, pennedOf, pipRow, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
 import type { Snapshot } from './store.ts'
+import { side2Dir } from '../sim/harness.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
 
@@ -30,6 +33,39 @@ function BufferRow({ label, icon, have, max }: { label: string; icon: ReturnType
           {have} / {max}
         </span>
       </dd>
+    </div>
+  )
+}
+
+// Tier row: the upgrade button once tier 2 is permitted, then the second-output switch.
+function TierRow({ ctx, snap, b, planet }: { ctx: Ctx; snap: Snapshot; b: Harness; planet: PlanetId }) {
+  const at = { x: b.x, y: b.y }
+  if (b.tier === 2) {
+    return (
+      <div className="harness-tier">
+        <dl className="kv">
+          <div className="kv-row">
+            <dt>Harness tier</dt>
+            <dd className="num">2 (output x{(ctx.store.defs.tuning.harness.outputPct[1] ?? 100) / 100})</dd>
+          </div>
+        </dl>
+        <label className="check-row">
+          <input type="checkbox" checked={b.side2} onChange={(e) => setSide2Action(ctx, at, e.target.checked)} />
+          Second output ({dirName(side2Dir(b.dir))})
+        </label>
+      </div>
+    )
+  }
+  const up = upgradeView(snap.state, ctx.store.defs, planet)
+  if (up === null) return null
+  return (
+    <div className="harness-tier">
+      <ActionButton ctx={ctx} icon="harness" label="Upgrade to tier 2" sub={up.cost} reason={up.reason} onAct={() => upgradeHarnessAction(ctx, at)} />
+      {up.reason !== null && (
+        <p className="pal-reason">
+          <Icon name="warning" size={14} /> {up.reason}
+        </p>
+      )}
     </div>
   )
 }
@@ -71,6 +107,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
             })}
           </ul>
         )}
+        <TierRow ctx={ctx} snap={snap} b={b} planet={planet} />
       </div>
     )
   }
@@ -133,6 +170,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
           <BufferRow label="Output" icon="belt" have={b.output.length} max={cap} />
         </dl>
       )}
+      <TierRow ctx={ctx} snap={snap} b={b} planet={planet} />
     </div>
   )
 }
