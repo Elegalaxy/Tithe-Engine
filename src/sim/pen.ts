@@ -10,6 +10,7 @@
 // no diet item and nobody to make it. Then reliefAmount diet items arrive every pen.reliefTicks (see stepRelief; the field is optional, omitted = off).
 
 import { depositAt } from './grid.ts'
+import { noteMade, noteUsed } from './tally.ts'
 import { FEED_UNITS_PER_ITEM } from './constants.ts'
 import type { Creature, Defs, GameState, ItemId, PlanetId, PlanetState } from './types.ts'
 
@@ -46,6 +47,7 @@ export function stepTrough(state: GameState, defs: Defs, planet: PlanetState): v
   if (take > 0) {
     planet.stock[item] = (planet.stock[item] ?? 0) - take
     planet.trough += take
+    noteUsed(planet, item, take)
   }
   const room = defs.tuning.hunger.feedMaxUnits - FEED_UNITS_PER_ITEM
   for (const c of penned) {
@@ -68,6 +70,7 @@ export function stepPenDrops(state: GameState, defs: Defs, planet: PlanetState):
     const item = sp.penDrops[c.dropIndex % sp.penDrops.length]
     c.dropIndex = (c.dropIndex + 1) % sp.penDrops.length
     planet.stock[item] = (planet.stock[item] ?? 0) + 1
+    noteMade(planet, item)
   }
 }
 
@@ -91,5 +94,6 @@ export function stepRelief(state: GameState, defs: Defs, planet: PlanetState): v
   if (!owned) return
   const qty = defs.tuning.pen?.reliefAmount ?? 1
   planet.stock[item] = qty
+  noteMade(planet, item, qty)
   state.events.push({ type: 'relief', tick: state.tick, planet: planet.id, item, qty })
 }

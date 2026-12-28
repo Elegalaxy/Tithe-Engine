@@ -2,20 +2,23 @@
 // Online all unlocked planets tick fully; the per-line rates below are used ONLY by `applyOffline`, never a tick replay.
 //
 // Flow samples (`stepFlow`, run each tick after the shield): every flowWindowTicks / (flowSamples - 1) ticks
-//   (600) each unlocked planet pushes `{ tick, stock, offered }` and keeps the last `flowSamples` (11), so the
-//   window spans 10 minutes. `offered` is the cumulative `tribute.given` per good (monotonic, keeps counting after
-//   a tier ends) on Ember, where the altar lives, and {} on Mire. Cargo in flight is in no
-//   planet's stock, so the window (longer than a ship round trip) is what smooths it. Fewer than 2 samples = zero rate.
+//   (600) each unlocked planet pushes `{ tick, stock, offered, made, used }` and keeps the last `flowSamples` (11), so
+//   the window spans 10 minutes. `offered` is the cumulative `tribute.given` per good (monotonic, keeps counting after
+//   a tier ends) on Ember, where the altar lives, and {} elsewhere. `made` and `used` are the planet's cumulative
+//   supply and use counters (tally.ts); ship moves are in neither, so cargo in flight is no loss. `stock` is for the
+//   UI only. Fewer than 2 samples = zero rate.
 //
 // applyOffline(state, defs, elapsedTicks) -> { state, report } (pure, no RNG, no Date; the caller passes the ticks):
 //   real = min(elapsed, capTicks). effective = min(real, fullRateTicks) + floor(rest x overflowPct / 100).
 //   Materials (`planetStops`): each planet's effective ticks end when its first ingredient (rigged recipe inputs and
-//   dispenser items) would run out, stock x windowTicks / drain. A fall of `drainSlack` items or fewer is noise. An
-//   ingredient on a ship manifest is pooled over all planets and the hold. A planet that stops also stops those it
-//   ships an ingredient to.
-//   Each planet: stock[item] += floor(windowDelta x planetTicks / windowTicks), never below 0, and a gain never
-//   lifts it above the Intake stock limit for the item (intake.ts intakeCaps); each good offered (Ember's ticks) uses
-//   the same formula on its cumulative counter and adds that good's own `shieldPerGood` points; tiers are re-checked.
+//   dispenser items) would run out, stock x windowTicks / drain, where drain = used - made over the window. A drain
+//   of `drainSlack` items or fewer is noise. An ingredient on a ship manifest is pooled over all planets (and, for
+//   what is held now, the hold). A planet that stops also stops those it ships an ingredient to.
+//   Each planet: net = floor((made - used over the window) x planetTicks / windowTicks) per item; for a shipped item
+//   the surplus planets cover the deficit planets. stock never goes below 0 (a shipped item's shortfall comes out of
+//   the other planets' stock), and a gain never lifts it above the Intake stock limit for the item (intake.ts
+//   intakeCaps). Each good offered (Ember's ticks) uses the same formula on its cumulative counter and adds that
+//   good's own `shieldPerGood` points; tiers are re-checked.
 //   Shield: drain = floor(real x shieldDrainPerTick x permille / 1000) for the drain tier (shield.ts `drainTier`) at the start (D7: the
 //   per-mille falls by tier so 8 h always drains about 72 points); no drain before landing or when shield is off.
 //   Net shield is clamped to 0..100. The Assessors' cut does not run offline (D6); lockdown is checked at the end.
@@ -81,6 +84,8 @@ function pushSample(state: GameState, defs: Defs, id: PlanetId): void {
     tick: state.tick,
     stock: { ...planet.stock },
     offered: id === 'ember' ? { ...state.tribute.given } : {},
+    made: { ...planet.made },
+    used: { ...planet.used },
   }
   planet.flow.push(sample)
   const max = defs.tuning.offline.flowSamples
@@ -120,16 +125,33 @@ function ingredientsOf(state: GameState, defs: Defs, id: PlanetId): Set<ItemId> 
 
 type Stop = { ticks: number; item: ItemId }
 
+/** A planet's sample window: its change in made and used per item, over `ticks`. */
+type Window = { ticks: number; made: Record<ItemId, number>; used: Record<ItemId, number> }
+
+/** The window of a planet's flow from its first sample at or after `from` to its last; null with fewer than 2 samples. */
+function windowOf(flow: readonly FlowSample[], from = 0): Window | null {
+  const first = flow.find((s) => s.tick >= from)
+  const last = flow[flow.length - 1]
+  if (first === undefined || last === undefined || last.tick <= first.tick) return null
+  const delta = (a: Record<ItemId, number>, b: Record<ItemId, number>): Record<ItemId, number> =>
+    Object.fromEntries(Object.keys(b).map((item) => [item, (b[item] ?? 0) - (a[item] ?? 0)]))
+  return { ticks: last.tick - first.tick, made: delta(first.made, last.made), used: delta(first.used, last.used) }
+}
+
+/** True when any open planet's manifest carries the item. */
+function isShipped(state: GameState, open: readonly PlanetId[], item: ItemId): boolean {
+  return open.some((id) => (state.ship.manifest[id][item] ?? 0) > 0)
+}
+
 /**
  * Per planet, the effective ticks until its first ingredient runs out (planets that never do are absent).
- * An ingredient on a ship manifest counts as one stock over all planets (and, for what is held now, the hold), so a
- * delivery between planets is no drain. Samples do not record the hold, so cargo in flight at a sample reads as one.
+ * An ingredient on a ship manifest counts as one stock over all planets (and, for what is held now, the hold), with
+ * one supply and use, so neither a delivery nor cargo in flight is a drain.
  */
 function planetStops(state: GameState, defs: Defs, eff: number): Partial<Record<PlanetId, Stop>> {
   const slack = defs.tuning.offline.drainSlack
   const open = PLANET_IDS.filter((id) => state.planets[id].unlocked)
   const ingredients = { ember: ingredientsOf(state, defs, 'ember'), mire: ingredientsOf(state, defs, 'mire'), rime: ingredientsOf(state, defs, 'rime') }
-  const shipped = (item: ItemId): boolean => open.some((id) => (state.ship.manifest[id][item] ?? 0) > 0)
   const stops: Partial<Record<PlanetId, Stop>> = {}
   const stopAt = (id: PlanetId, stop: Stop): boolean => {
     if (stop.ticks >= (stops[id]?.ticks ?? eff)) return false
@@ -138,24 +160,20 @@ function planetStops(state: GameState, defs: Defs, eff: number): Partial<Record<
   }
   for (const id of open) {
     const flow = state.planets[id].flow
-    const first = flow[0]
-    const last = flow[flow.length - 1]
-    if (first === undefined || last === undefined || last.tick <= first.tick) continue
+    const own = windowOf(flow)
+    if (own === null) continue
+    const from = flow[0]?.tick ?? 0
     for (const item of defs.itemOrder) {
       if (!ingredients[id].has(item)) continue
-      const pooled = shipped(item)
-      const group = pooled ? open : [id]
-      let start = 0
-      let end = 0
+      const pooled = isShipped(state, open, item)
+      let drain = 0
       let held = pooled ? (state.ship.cargo[item] ?? 0) : 0
-      for (const p of group) {
-        const samples = state.planets[p].flow
-        start += samples.find((s) => s.tick === first.tick)?.stock[item] ?? 0
-        end += samples[samples.length - 1]?.stock[item] ?? 0
+      for (const p of pooled ? open : [id]) {
+        const w = windowOf(state.planets[p].flow, from)
+        drain += (w?.used[item] ?? 0) - (w?.made[item] ?? 0)
         held += state.planets[p].stock[item] ?? 0
       }
-      const drain = start - end
-      if (drain > slack) stopAt(id, { item, ticks: Math.floor((held * (last.tick - first.tick)) / drain) })
+      if (drain > slack) stopAt(id, { item, ticks: Math.floor((held * own.ticks) / drain) })
     }
   }
   // A stopped planet stops the planets it ships an ingredient to.
@@ -173,6 +191,61 @@ function planetStops(state: GameState, defs: Defs, eff: number): Partial<Record<
     }
   }
   return stops
+}
+
+/**
+ * Applies each planet's net production (made - used, scaled to its effective ticks) to `draft`'s stock and returns
+ * what changed. For a shipped item the surplus planets cover the deficit planets first; what a planet still cannot
+ * pay from its own stock comes out of the others'.
+ */
+function applyStock(
+  state: GameState,
+  draft: GameState,
+  defs: Defs,
+  ticksOf: (id: PlanetId) => number,
+): OfflineReport['stockDelta'] {
+  const open = PLANET_IDS.filter((id) => draft.planets[id].unlocked)
+  const windows = open.map((id) => ({ id, w: windowOf(state.planets[id].flow) }))
+  const items = new Set(windows.flatMap(({ w }) => (w === null ? [] : [...Object.keys(w.made), ...Object.keys(w.used)])))
+  const caps = { ember: intakeCaps(draft, defs, 'ember'), mire: intakeCaps(draft, defs, 'mire'), rime: intakeCaps(draft, defs, 'rime') }
+  const delta: OfflineReport['stockDelta'] = { ember: {}, mire: {}, rime: {} }
+  for (const item of items) {
+    const net = windows.map(({ id, w }) => ({
+      id,
+      n: w === null ? 0 : Math.floor((((w.made[item] ?? 0) - (w.used[item] ?? 0)) * ticksOf(id)) / w.ticks),
+    }))
+    const shipped = isShipped(state, open, item)
+    if (shipped) {
+      for (const short of net) {
+        for (const spare of net) {
+          const moved = Math.max(0, Math.min(-short.n, spare.n))
+          short.n += moved
+          spare.n -= moved
+        }
+      }
+    }
+    const before = Object.fromEntries(open.map((id) => [id, draft.planets[id].stock[item] ?? 0])) as Record<PlanetId, number>
+    let shortfall = 0
+    for (const { id, n } of net) {
+      // A gain stops at the Intake stock limit; stock already above it stays.
+      const cap = caps[id].get(item) ?? Infinity
+      const after = n > 0 ? Math.min(before[id] + n, Math.max(before[id], cap)) : before[id] + n
+      if (after < 0) shortfall -= after
+      if (after !== before[id]) draft.planets[id].stock[item] = Math.max(0, after)
+    }
+    for (const id of shipped ? open : []) {
+      const have = draft.planets[id].stock[item] ?? 0
+      const taken = Math.min(have, shortfall)
+      if (taken <= 0) continue
+      draft.planets[id].stock[item] = have - taken
+      shortfall -= taken
+    }
+    for (const id of open) {
+      const change = (draft.planets[id].stock[item] ?? 0) - before[id]
+      if (change !== 0) delta[id][item] = change
+    }
+  }
+  return delta
 }
 
 export function applyOffline(
@@ -218,36 +291,20 @@ export function applyOffline(
     if (stop !== undefined && stop.ticks < (report.ranOut?.ticks ?? eff)) report.ranOut = { planet: id, ...stop }
   }
 
-  for (const id of PLANET_IDS) {
-    const planet = draft.planets[id]
-    const first = planet.flow[0]
-    const last = planet.flow[planet.flow.length - 1]
-    if (planet.unlocked && first !== undefined && last !== undefined && planet.flow.length >= 2 && last.tick > first.tick) {
-      const windowTicks = last.tick - first.tick
-      const ticks = stops[id]?.ticks ?? eff
-      const keys = new Set([...Object.keys(first.stock), ...Object.keys(last.stock)])
-      const caps = intakeCaps(draft, defs, id)
-      for (const item of keys) {
-        const delta = (last.stock[item] ?? 0) - (first.stock[item] ?? 0)
-        const gain = Math.floor((delta * ticks) / windowTicks)
-        const before = planet.stock[item] ?? 0
-        // A gain stops at the Intake stock limit; stock already above it stays.
-        const cap = caps.get(item) ?? Infinity
-        const after = Math.max(0, gain > 0 ? Math.min(before + gain, Math.max(before, cap)) : before + gain)
-        if (after !== before) {
-          planet.stock[item] = after
-          report.stockDelta[id][item] = after - before
-        }
-      }
-      for (const good of id === 'ember' ? defs.itemOrder : []) {
-        const n = Math.max(0, Math.floor((((last.offered[good] ?? 0) - (first.offered[good] ?? 0)) * ticks) / windowTicks))
-        if (n === 0) continue
-        draft.tribute.given[good] = (draft.tribute.given[good] ?? 0) + n
-        report.offered[good] = (report.offered[good] ?? 0) + n
-        const goodTier = defs.items[good]?.tributeTier ?? 1
-        const perGood = defs.tuning.tiers?.[goodTier - 1]?.shieldPerGood ?? defs.tuning.shield?.sealShieldPoints ?? 0
-        tributeUnits += n * perGood * SHIELD_UNITS_PER_POINT
-      }
+  report.stockDelta = applyStock(state, draft, defs, (id) => stops[id]?.ticks ?? eff)
+  const altar = draft.planets.ember.flow
+  const first = altar[0]
+  const last = altar[altar.length - 1]
+  if (first !== undefined && last !== undefined && last.tick > first.tick) {
+    const ticks = stops.ember?.ticks ?? eff
+    for (const good of defs.itemOrder) {
+      const n = Math.max(0, Math.floor((((last.offered[good] ?? 0) - (first.offered[good] ?? 0)) * ticks) / (last.tick - first.tick)))
+      if (n === 0) continue
+      draft.tribute.given[good] = (draft.tribute.given[good] ?? 0) + n
+      report.offered[good] = (report.offered[good] ?? 0) + n
+      const goodTier = defs.items[good]?.tributeTier ?? 1
+      const perGood = defs.tuning.tiers?.[goodTier - 1]?.shieldPerGood ?? defs.tuning.shield?.sealShieldPoints ?? 0
+      tributeUnits += n * perGood * SHIELD_UNITS_PER_POINT
     }
   }
 

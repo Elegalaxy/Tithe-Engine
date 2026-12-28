@@ -5,7 +5,7 @@ import { createGame } from '../sim/game.ts'
 import type { FlowSample } from '../sim/types.ts'
 import { accountView, netPerMinute, netText, stockRows } from './stockView.ts'
 
-const sample = (tick: number, coal: number): FlowSample => ({ tick, stock: { coal }, offered: {} })
+const sample = (tick: number, coal: number): FlowSample => ({ tick, stock: { coal }, offered: {}, made: {}, used: {} })
 
 describe('netPerMinute', () => {
   it('is null without a window', () => {

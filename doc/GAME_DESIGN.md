@@ -39,14 +39,16 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 - Fixed-tick deterministic simulation with pause and speed controls. **[PROVISIONAL: 10 ticks/s at 1×]**
 - **Online, both planets are ticked fully.** Per-line rates are used only for offline catch-up. **[CONFIRMED 2026-12-05, replaces "background planets use rates"]**
 - Idle cap 8 hours. **[CONFIRMED]** Unlimited idle is **[LATER]**.
-- Offline catch-up, per planet: use a rolling 10-minute window of measured net stock flow (includes the ship, since a short round trip is about 5 minutes; the loop through Rime takes up to about 9). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
+- Offline catch-up, per planet: use a rolling 10-minute window of measured supply and use (what automation put into stock minus what it took out; ship moves are neither). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
 - Offline production is limited by materials: it stops once the first ingredient would run out. **[CONFIRMED 2026-12-28]** How it is measured **[PROVISIONAL]**:
   - A planet's ingredients are the inputs of the recipes its rigged harnesses run and the items its dispensers pull.
-  - An ingredient runs out after stock x window / drain, where drain is its net fall over the window. A fall of 2 items or fewer is buffer noise and is ignored.
-  - An ingredient on a ship manifest is counted as one stock across all worlds (the hold counts towards what is held now), so a delivery between worlds is not a fall.
+  - Each world counts what was made (Intake accepts, pen drops, coal relief) and what was used (dispensers, trough refills, the feed tube, launch fuel). Player spending (building, bait, top-ups) and the Assessors' cut are one-offs and are not counted. Both counters are in every flow sample (save v5).
+  - An ingredient runs out after stock x window / drain, where drain is what was used minus what was made over the window. A drain of 2 items or fewer is buffer noise and is ignored.
+  - An ingredient on a ship manifest is counted as one stock across all worlds (the hold counts towards what is held now), so neither a delivery nor cargo in flight is a drain.
   - A world that runs out stops its stock gains and, on Ember, its offers from that moment. So does every world it supplies with an ingredient by ship.
-  - Stocks are used up to that moment and stay at 0 or above. The shield still drains for the whole absence. The Welcome back dialog names the item that ran out.
-  - Known limits: the window holds stock levels only, so an ingredient that was at 0 both at its start and at its end cannot be told from one that passes straight through; and cargo in flight when the window ends reads as a fall, which can stop a healthy loop early.
+  - Stock gains are each world's made minus used, scaled to its offline time. For a shipped item, surplus worlds cover deficit worlds. Stocks are used up to that moment and stay at 0 or above. The shield still drains for the whole absence. The Welcome back dialog names the item that ran out.
+  - Saves from v4 and earlier hold stock levels only, so their counters are rebuilt from the changes between samples: the first catch-up after upgrading sees the same net flow as before.
+  - Known limits: only materials are modelled. Creature hunger, ship capacity and launch fuel are not, so a shipped item is pooled even when the ship could not carry it, and a factory that would stall still earns offline. A line switched off during the window still counts as supply until the window has passed. One missing ingredient stops the whole world, including lines that do not use it.
 - Shield offline: drains at 15% of the online rate plus the measured auto-offer rate. At 15%, 8 hours drains about 72 points, so a broken factory wakes just above the cut line. This must become a harness assertion. **[CONFIRMED]**
 
 ## 5. Creatures

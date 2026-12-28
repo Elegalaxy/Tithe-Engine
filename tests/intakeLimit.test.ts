@@ -12,10 +12,25 @@ import { createGame } from '../src/sim/game.ts'
 import { intakeItems } from '../src/sim/intake.ts'
 import { applyLayout } from '../src/sim/layout.ts'
 import { runTicks } from '../src/sim/tick.ts'
-import type { Building, Command, GameState, PlanetId } from '../src/sim/types.ts'
+import type { Building, Command, FlowSample, GameState, PlanetId } from '../src/sim/types.ts'
 import { buildingWhy } from '../src/ui/blockReason.ts'
 
 type Intake = Extract<Building, { kind: 'intake' }>
+/** Fills each sample's made and used from its stock change since the first sample (a rise is made, a fall used). */
+function counted(samples: Omit<FlowSample, 'made' | 'used'>[]): FlowSample[] {
+  return samples.map((s) => {
+    const made: Record<string, number> = {}
+    const used: Record<string, number> = {}
+    const base = samples[0]?.stock ?? {}
+    for (const item of new Set([...Object.keys(base), ...Object.keys(s.stock)])) {
+      const d = (s.stock[item] ?? 0) - (base[item] ?? 0)
+      if (d > 0) made[item] = d
+      if (d < 0) used[item] = -d
+    }
+    return { ...s, made, used }
+  })
+}
+
 
 const intakeAt = (s: GameState, planet: PlanetId, x: number, y: number): Intake =>
   s.planets[planet].buildings.find((b) => b.x === x && b.y === y) as Intake
@@ -185,10 +200,10 @@ describe('offline catch-up and the stock limit', () => {
     expect(out.rejected).toEqual([])
     const s = out.state
     s.planets.mire.stock = { cloth, ore: 500 }
-    s.planets.mire.flow = [
+    s.planets.mire.flow = counted([
       { tick: 0, stock: { cloth: 200, ore: 0 }, offered: {} },
       { tick: 6000, stock: { cloth: 200 + delta, ore: 100 }, offered: {} },
-    ]
+    ])
     return s
   }
   const after = (s: GameState): Record<string, number> => applyOffline(s, DEFS, 6000).state.planets.mire.stock
@@ -228,10 +243,10 @@ describe('offline catch-up and the stock limit', () => {
       { stock: { mire: { ingot: 100, ore: 100 } }, creatures: [moth] },
     )
     expect(out.rejected).toEqual([])
-    out.state.planets.mire.flow = [
+    out.state.planets.mire.flow = counted([
       { tick: 0, stock: { cloth: 0 }, offered: {} },
       { tick: 6000, stock: { cloth: 100 }, offered: {} },
-    ]
+    ])
     expect(applyOffline(out.state, DEFS, 6000).state.planets.mire.stock.cloth).toBe(30)
   })
 })

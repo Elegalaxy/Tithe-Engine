@@ -17,7 +17,7 @@ import type { GameState } from '../sim/types.ts'
 export const SAVE_KEY = 'tithe-engine.save.v1'
 /** The raw text of a save that failed to load is kept here so it is not lost. */
 export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
 
@@ -243,7 +243,7 @@ type PlanetInfo = { harnesses: Map<number, BuildingInfo>; buildingIds: number[];
 function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
   const path = `state.planets.${key}`
   const p = exact(v, path, [
-    'id', 'unlocked', 'size', 'tiles', 'deposits', 'buildings', 'stock', 'slots', 'slotBuys', 'trough', 'eggs', 'flow',
+    'id', 'unlocked', 'size', 'tiles', 'deposits', 'buildings', 'stock', 'slots', 'slotBuys', 'trough', 'eggs', 'made', 'used', 'flow',
   ])
   if (p.id !== key) bad(`${path}.id`, `expected "${key}"`)
   bool(p.unlocked, `${path}.unlocked`)
@@ -284,6 +284,8 @@ function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
   })
 
   counts(p.stock, `${path}.stock`)
+  counts(p.made, `${path}.made`)
+  counts(p.used, `${path}.used`)
   int(p.slots, `${path}.slots`, 0, 1000)
   int(p.slotBuys, `${path}.slotBuys`, 0, 1000)
   int(p.trough, `${path}.trough`, 0, 1_000_000)
@@ -298,10 +300,12 @@ function planet(v: unknown, key: string, tick: number, ctx: Ctx): PlanetInfo {
   })
   arr(p.flow, `${path}.flow`, MAX_SMALL_LIST).forEach((f, i) => {
     const fp = `${path}.flow[${i}]`
-    const o = exact(f, fp, ['tick', 'stock', 'offered'])
+    const o = exact(f, fp, ['tick', 'stock', 'offered', 'made', 'used'])
     int(o.tick, `${fp}.tick`)
     counts(o.stock, `${fp}.stock`)
     counts(o.offered, `${fp}.offered`)
+    counts(o.made, `${fp}.made`)
+    counts(o.used, `${fp}.used`)
   })
   return info
 }
@@ -592,7 +596,52 @@ function v3Rime(trapId: number, slots: number): Obj {
   }
 }
 
-export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2, 3: migrateV3 }
+/**
+ * v4 -> v5 (made and used counters). Old flow samples only hold stock, so their counters are rebuilt from it: a rise
+ * between two samples counts as made, a fall as used, and each planet continues from its last sample. The first
+ * offline catch-up after upgrading therefore sees the same net flow as v4 did. Only a well-formed v4 state is
+ * converted; anything else is left at v4 for the validator to reject.
+ */
+function migrateV4(env: Obj): Obj {
+  const state = env.state
+  if (isObj(state) && state.version === 4 && isObj(state.planets) && Object.values(state.planets).every(isV4Planet)) {
+    for (const p of Object.values(state.planets) as V4Planet[]) {
+      let made: Record<string, number> = {}
+      let used: Record<string, number> = {}
+      let prev: Record<string, number> | null = null
+      for (const f of p.flow) {
+        made = { ...made }
+        used = { ...used }
+        if (prev !== null) {
+          for (const item of new Set([...Object.keys(prev), ...Object.keys(f.stock)])) {
+            const d = (f.stock[item] ?? 0) - (prev[item] ?? 0)
+            if (d > 0) made[item] = (made[item] ?? 0) + d
+            else if (d < 0) used[item] = (used[item] ?? 0) - d
+          }
+        }
+        prev = f.stock
+        f.made = made
+        f.used = used
+      }
+      p.made = { ...made }
+      p.used = { ...used }
+    }
+    state.version = 5
+  }
+  return { ...env, version: 5 }
+}
+
+type V4Planet = Obj & { flow: (Obj & { stock: Record<string, number> })[] }
+
+/** A planet with a readable flow and none of the v5 fields. */
+function isV4Planet(p: unknown): p is V4Planet {
+  if (!isObj(p) || 'made' in p || 'used' in p || !Array.isArray(p.flow)) return false
+  return p.flow.every(
+    (f) => isObj(f) && !('made' in f) && !('used' in f) && isObj(f.stock) && Object.values(f.stock).every((n) => Number.isSafeInteger(n)),
+  )
+}
+
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 }
 
 /** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
 export function serialize(state: GameState, savedAtMs = 0): string {

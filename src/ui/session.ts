@@ -62,10 +62,10 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
       const bad = species(e.species, `${pid} egg`)
       if (bad !== null) return bad
     }
-    const stock = counts(p.stock, `${pid} stock`)
+    const stock = counts(p.stock, `${pid} stock`) ?? counts(p.made, `${pid} made`) ?? counts(p.used, `${pid} used`)
     if (stock !== null) return stock
     for (const f of p.flow) {
-      const bad = counts(f.stock, `${pid} flow`)
+      const bad = counts(f.stock, `${pid} flow`) ?? counts(f.made, `${pid} flow`) ?? counts(f.used, `${pid} flow`)
       if (bad !== null) return bad
     }
     for (const b of p.buildings) {

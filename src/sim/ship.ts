@@ -16,6 +16,7 @@
 //     ship waits (status `noFuel`). Leaving Mire or Rime is free. First departure sets milestone `firstLaunch`.
 // Status is derived (`shipStatus`), not stored, so the ShipState shape and stateHash stay unchanged.
 
+import { noteUsed } from './tally.ts'
 import { PLANET_IDS } from './types.ts'
 import type { Defs, GameState, ItemId, PlanetId, ShipLocation, ShipState } from './types.ts'
 
@@ -140,6 +141,7 @@ function depart(state: GameState, defs: Defs, from: PlanetId): void {
   if (fuel > 0) {
     const planet = state.planets[from]
     planet.stock[cfg.fuelItem] = (planet.stock[cfg.fuelItem] ?? 0) - fuel
+    noteUsed(planet, cfg.fuelItem, fuel)
   }
   const to = nextStop(from, ship.route)
   ship.at = FLIGHT_TO[to]

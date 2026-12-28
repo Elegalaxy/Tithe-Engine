@@ -35,6 +35,7 @@ import { FEED_UNITS_PER_ITEM } from './constants.ts'
 import { WORK_PER_CYCLE_TICK, cycleTicks, hungerState, workPct } from './creatures.ts'
 import { buildingAt, depositAt, neighbor } from './grid.ts'
 import { nextInt } from './rng.ts'
+import { noteUsed } from './tally.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import { trapShort } from './traps.ts'
 import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState, RecipeDef, RecipeId, SpeciesDef, SpeciesId } from './types.ts'
@@ -134,6 +135,7 @@ function feedTube(defs: Defs, planet: PlanetState, b: Harness, creature: Creatur
   if (diet === undefined || (planet.stock[diet] ?? 0) <= 0) return
   if (creature.feed > 0 && trapShort(planet, defs, diet)) return
   planet.stock[diet] = (planet.stock[diet] ?? 0) - 1
+  noteUsed(planet, diet)
   creature.feed += FEED_UNITS_PER_ITEM
 }
 

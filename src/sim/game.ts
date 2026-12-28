@@ -39,6 +39,8 @@ function newPlanet(def: PlanetDef, firstId: number): { planet: PlanetState; next
     slotBuys: 0,
     trough: 0,
     eggs: [],
+    made: {},
+    used: {},
     flow: [],
   }
   return { planet, nextId }
@@ -59,7 +61,7 @@ export function createGame(defs: Defs, seed: string): GameState {
     nextId = made.nextId
   }
   return {
-    version: 4,
+    version: 5,
     seed,
     rng: createRng(seed),
     tick: 0,

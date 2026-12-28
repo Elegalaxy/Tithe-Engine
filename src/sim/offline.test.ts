@@ -6,11 +6,26 @@ import { createGame } from './game.ts'
 import { stateHash } from './hash.ts'
 import { applyOffline, catchUp, effectiveTicks } from './offline.ts'
 import { runTicks } from './tick.ts'
-import type { BuildingKind, Defs, GameState } from './types.ts'
+import type { BuildingKind, Defs, FlowSample, GameState } from './types.ts'
 
 const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 const HOUR = 36000
+/** Fills each sample's made and used from its stock change since the first sample (a rise is made, a fall used). */
+function counted(samples: Omit<FlowSample, 'made' | 'used'>[]): FlowSample[] {
+  return samples.map((s) => {
+    const made: Record<string, number> = {}
+    const used: Record<string, number> = {}
+    const base = samples[0]?.stock ?? {}
+    for (const item of new Set([...Object.keys(base), ...Object.keys(s.stock)])) {
+      const d = (s.stock[item] ?? 0) - (base[item] ?? 0)
+      if (d > 0) made[item] = d
+      if (d < 0) used[item] = -d
+    }
+    return { ...s, made, used }
+  })
+}
+
 
 const DEFS: Defs = {
   buildings: Object.fromEntries(KINDS.map((kind) => [kind, { kind, name: kind, cost: FREE }])) as Defs['buildings'],
@@ -70,10 +85,10 @@ function base(): GameState {
 /** Two samples 6000 ticks apart: coal +60, ore -30 on Ember. */
 function withFlow(s: GameState): GameState {
   s.planets.ember.stock = { coal: 1000, ore: 1000 }
-  s.planets.ember.flow = [
+  s.planets.ember.flow = counted([
     { tick: 0, stock: { coal: 100, ore: 500 }, offered: {} },
     { tick: 6000, stock: { coal: 160, ore: 470 }, offered: { seal: 3 } },
-  ]
+  ])
   return s
 }
 
@@ -159,7 +174,7 @@ describe('applyOffline', () => {
   it('fewer than 2 samples means zero rate', () => {
     const s = base()
     s.planets.ember.stock = { coal: 7 }
-    s.planets.ember.flow = [{ tick: 0, stock: { coal: 0 }, offered: {} }]
+    s.planets.ember.flow = counted([{ tick: 0, stock: { coal: 0 }, offered: {} }])
     const { state } = applyOffline(s, DEFS, 4 * HOUR)
     expect(state.planets.ember.stock.coal).toBe(7)
   })
@@ -168,10 +183,10 @@ describe('applyOffline', () => {
     const s = withFlow(base())
     s.shield.units = 50 * U
     s.tribute.tier = 1
-    s.planets.ember.flow = [
+    s.planets.ember.flow = counted([
       { tick: 0, stock: {}, offered: {} },
       { tick: 6000, stock: {}, offered: { seal: 10 } },
-    ]
+    ])
     const { state, report } = applyOffline(s, DEFS, HOUR) // 36000 / 6000 x 10 = 60 seals
     expect(report.offered).toEqual({ seal: 60 })
     expect(state.tribute.given.seal).toBe(60)
@@ -196,10 +211,10 @@ describe('applyOffline', () => {
     s.tribute = { tier: 2, given: { seal: 25 } }
     s.flags.tier1Complete = true
     s.shield.units = 10 * U
-    s.planets.ember.flow = [
+    s.planets.ember.flow = counted([
       { tick: 0, stock: {}, offered: { seal: 25 } },
       { tick: 6000, stock: {}, offered: { seal: 26, censer: 5 } },
-    ]
+    ])
     const { state, report } = applyOffline(s, two, HOUR) // x 6: 6 seals, 30 censers
     expect(report.offered).toEqual({ seal: 6, censer: 30 })
     expect(state.tribute.given).toEqual({ seal: 31, censer: 30 })
@@ -220,10 +235,10 @@ describe('applyOffline', () => {
     const b = base()
     b.shield.units = 30 * U
     b.shield.lockdown = true
-    b.planets.ember.flow = [
+    b.planets.ember.flow = counted([
       { tick: 0, stock: {}, offered: {} },
       { tick: 6000, stock: {}, offered: { seal: 6 } },
-    ]
+    ])
     const r = applyOffline(b, DEFS, HOUR)
     expect(r.report.lockdownEnded).toBe(true)
     expect(r.state.shield.lockdown).toBe(false)
@@ -273,10 +288,10 @@ describe('limited by materials', () => {
   /** Sets one planet's stock to the window's end and its two samples; Ember offers `seals` in the window. */
   const flowWindow = (s: GameState, planet: 'ember' | 'mire', first: Stock, last: Stock, seals = 0): void => {
     s.planets[planet].stock = { ...last }
-    s.planets[planet].flow = [
+    s.planets[planet].flow = counted([
       { tick: 0, stock: first, offered: {} },
       { tick: 6000, stock: last, offered: planet === 'ember' && seals > 0 ? { seal: seals } : {} },
-    ]
+    ])
   }
 
   it('gives nothing when a dispenser-fed tribute has no material left', () => {
@@ -341,5 +356,53 @@ describe('limited by materials', () => {
     expect(report.ranOut).toEqual({ planet: 'ember', item: 'coal', ticks: 6000 })
     expect(state.planets.mire.stock.coal).toBe(0)
     expect(report.offered).toEqual({ seal: 5 })
+  })
+  type Counts = Record<string, number>
+  /** A planet's stock now and a window with these made and used counts. */
+  const counterWindow = (s: GameState, planet: 'ember' | 'mire', stock: Counts, made: Counts, used: Counts, seals = 0): void => {
+    s.planets[planet].stock = { ...stock }
+    s.planets[planet].flow = [
+      { tick: 0, stock: {}, offered: {}, made: {}, used: {} },
+      { tick: 6000, stock: {}, offered: planet === 'ember' && seals > 0 ? { seal: seals } : {}, made, used },
+    ]
+  }
+
+  it('does not read cargo in flight as a drain', () => {
+    const s = base()
+    stamper(s)
+    s.ship.manifest.mire = { ore: 45 }
+    s.ship.cargo = { ore: 45 }
+    s.ship.at = 'toEmber'
+    // Mire made 45 ore, all of it now in the hold; Ember used what was delivered before.
+    counterWindow(s, 'mire', { ore: 0 }, { ore: 45 }, {})
+    counterWindow(s, 'ember', { ore: 0 }, {}, { ore: 45 }, 5)
+    const { report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toBeNull()
+    expect(report.offered).toEqual({ seal: 150 })
+    expect(report.stockDelta).toEqual({ ember: {}, mire: {}, rime: {} })
+  })
+
+  it('sees an ingredient that was only ever in the hold run down, though stock stays at 0', () => {
+    const s = base()
+    stamper(s)
+    s.ship.manifest.mire = { ore: 45 }
+    s.ship.cargo = { ore: 30 }
+    counterWindow(s, 'mire', { ore: 0 }, {}, {})
+    counterWindow(s, 'ember', { ore: 0 }, {}, { ore: 90 }, 9)
+    const { report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toEqual({ planet: 'ember', item: 'ore', ticks: 2000 })
+    expect(report.offered).toEqual({ seal: 3 })
+  })
+
+  it('pays a shipped item from the supplier, and its shortfall from the other planets', () => {
+    const s = base()
+    stamper(s)
+    s.ship.manifest.mire = { ore: 45 }
+    counterWindow(s, 'mire', { ore: 1000 }, { ore: 10 }, {})
+    counterWindow(s, 'ember', { ore: 0 }, {}, { ore: 20 })
+    const { state } = applyOffline(s, MAT, HOUR)
+    // Supply 60, use 120 over 1 h: Mire's 60 cover half, and its stock covers the rest.
+    expect(state.planets.mire.stock.ore).toBe(940)
+    expect(state.planets.ember.stock.ore).toBe(0)
   })
 })

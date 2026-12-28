@@ -175,8 +175,8 @@ describe('offline catch-up across the tier 2 completion', () => {
     s.tribute.given.censer = 20
     s.tick = 6000
     s.planets.ember.flow = [
-      { tick: 0, stock: {}, offered: { seal: 25, censer: 10 } },
-      { tick: 6000, stock: {}, offered: { seal: 25, censer: 20 } },
+      { tick: 0, stock: {}, offered: { seal: 25, censer: 10 }, made: {}, used: {} },
+      { tick: 6000, stock: {}, offered: { seal: 25, censer: 20 }, made: {}, used: {} },
     ]
     const { state, report } = applyOffline(s, DEFS, 36_000)
     expect(report.tiersCompleted).toEqual([2])

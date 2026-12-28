@@ -11,6 +11,7 @@ First playable (`doc/plans/2026-12-05-first-playable.md`, live at https://elegal
 - Easing: Mire starts with 2 free traps and 6 spores; Cast coal 30.
 - P3-8: `tests/offlineTier3.test.ts` (8 h offline drains 72 points at tier 3), docs. No numbers changed. The coordinator ran the browser pass separately.
 - Offline catch-up is limited by materials (approved 2026-12-28): `planetStops` in `src/sim/offline.ts`, `offline.drainSlack` 2, a line in Welcome back. No save change.
+- Save v5 (approved 2026-12-28): per-planet `made` / `used` counters (`src/sim/tally.ts`), copied into flow samples; offline supply, use and stock gains come from them, not from stock levels. `migrateV4` rebuilds the counters of old samples from their stock.
 
 ## Pacing (20 seeds, median minutes; all tier 3 numbers are bot-measured only, not hand-played)
 - Tier 1: floor 22.1, casual 27.1, slow 152 (18/20 within 240 min).
@@ -19,9 +20,9 @@ First playable (`doc/plans/2026-12-05-first-playable.md`, live at https://elegal
 
 ## Active Decisions / Constraints
 - Six tier 2 and seven tier 3 / easing decisions approved 2026-12-28 (plan files). Numbers are [PROVISIONAL].
-- **Offline production stops when the first ingredient would run out** [CONFIRMED 2026-12-28], measured as in GAME_DESIGN 4 [PROVISIONAL]. Known limits: an ingredient at 0 at both ends of the window is not seen as missing (2 of 24 bot snapshots still over-credit by enough to finish tier 3); cargo in flight at the window's end, or a large one-off spend of an ingredient, can cut a healthy line short. A fix for the first two needs flow samples that record the hold and intake counts (save v5).
+- **Offline production stops when the first ingredient would run out** [CONFIRMED 2026-12-28], measured as in GAME_DESIGN 4 [PROVISIONAL]. Known limits (measured on 24 bot snapshots, not closed by save v5): a ship with no launch fuel is still pooled (the main over-credit, up to 600 censers against 26 running); a line switched off inside the window still counts as supply; one missing ingredient stops the whole planet (the main under-credit); hunger is not modelled. Next options: stop pooling when fuel would run out; stop per line rather than per planet (both need a user decision). A new automatic stock change in the sim must call `noteMade` / `noteUsed` (a test in `tests/saveV5.test.ts` checks this).
 - Rime forwards up to 15 cloth per visit, so a Mire cloth quota of 15 or less leaves Rime none. A tier 2 player's saved quota of 20 leaves 5 per loop (a harness costs 6). Defaults unchanged.
-- Rejected command returns original state; event in `result.event`. Save format strict: new `GameState` field needs a version bump + migration (v4 now).
+- Rejected command returns original state; event in `result.event`. Save format strict: new `GameState` field needs a version bump + migration (v5 now).
 - Style: procedural only. Assessors' UI = cold ledger; world = organic.
 - Any dev URL parameter (`?layout`, `?shield`, `?planet`, `?tier`) disables load and autosave.
 

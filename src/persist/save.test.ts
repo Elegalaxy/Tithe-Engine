@@ -261,7 +261,7 @@ describe('versions', () => {
 
   it('rejects a save from a future version with a clear reason', () => {
     const env = good()
-    env.version = 5
+    env.version = 6
     const r = parseSave(JSON.stringify(env))
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/newer version/)
@@ -286,8 +286,8 @@ describe('versions', () => {
   })
 
   it('has a migration hook that runs for older versions', () => {
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3'])
-    expect(SAVE_VERSION).toBe(4)
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4'])
+    expect(SAVE_VERSION).toBe(5)
     // Version 0 is below the supported floor, so it is refused rather than migrated.
     const env = good()
     env.version = 0
@@ -537,21 +537,35 @@ describe('trap building in a save (TB1)', () => {
 
 type V1Trap = { bait: string | null; progress: number; armed: boolean }
 
-/** Take the v4 additions out of a current state (`nextId` is left alone). */
+/** Take the v4 and v5 additions out of a current state (`nextId` is left alone). */
 function toV3(s: Record<string, any>): void {
   s.version = 3
   delete s.planets.rime
   delete s.ship.route
   delete s.ship.manifest.rime
+  dropCounters(s)
   for (const p of Object.values(s.planets) as any[]) for (const b of p.buildings) if (b.kind === 'intake') delete b.limit
 }
 
-/** A state without what a migration adds (Rime and the id its trap took), for comparing with the original. */
+/** Take the v5 counters out of a state: a migration rebuilds them from stock, so they differ from a live run's. */
+function dropCounters(s: Record<string, any>): void {
+  for (const p of Object.values(s.planets) as any[]) {
+    delete p.made
+    delete p.used
+    for (const f of p.flow) {
+      delete f.made
+      delete f.used
+    }
+  }
+}
+
+/** A state without what a migration adds (Rime, the id its trap took and the counters), for comparing with the original. */
 function withoutRime(state: GameState): unknown {
   const s = structuredClone(state) as unknown as Record<string, any>
   delete s.planets.rime
   delete s.ship.manifest.rime
   delete s.nextId
+  dropCounters(s)
   return s
 }
 
@@ -588,7 +602,7 @@ describe('migration v1 to v2', () => {
     ]))
     if (!r.ok) throw new Error(r.reason)
     expect(r.savedAtMs).toBe(99)
-    expect(r.state.version).toBe(4)
+    expect(r.state.version).toBe(5)
     expect(r.state.tribute).toEqual({ tier: 1, given: {} })
     expect(r.state.flags.receiptSeen).toBe(0)
     expect('traps' in r.state.planets.ember).toBe(false)
@@ -659,10 +673,10 @@ function v2Save(seals: number, endSeen = false): { text: string; state: GameStat
   state.flags = { landedOnMire: seals > 0, tier1Complete: seals >= 25, receiptSeen: endSeen ? 1 : 0 }
   state.planets.mire.unlocked = seals > 0
   state.planets.ember.flow = [
-    { tick: 600, stock: {}, offered: {} },
-    { tick: 1200, stock: {}, offered: seals > 0 ? { seal: seals } : {} },
+    { tick: 600, stock: {}, offered: {}, made: {}, used: {} },
+    { tick: 1200, stock: {}, offered: seals > 0 ? { seal: seals } : {}, made: {}, used: {} },
   ]
-  state.planets.mire.flow = [{ tick: 1200, stock: {}, offered: {} }]
+  state.planets.mire.flow = [{ tick: 1200, stock: {}, offered: {}, made: {}, used: {} }]
   const old = structuredClone(state) as unknown as Record<string, any>
   toV2(old)
   return { text: JSON.stringify({ version: 2, savedAt: 7, state: old }), state }
@@ -681,7 +695,7 @@ describe('migration v2 to v3', () => {
       const r = parseSave(text)
       if (!r.ok) throw new Error(r.reason)
       expect(r.savedAtMs).toBe(7)
-      expect(r.state.version).toBe(4)
+      expect(r.state.version).toBe(5)
       expect(r.state.tribute).toEqual(state.tribute)
       expect(r.state.flags).toEqual(state.flags)
       expect(r.state.planets.ember.flow.map((f) => f.offered)).toEqual(state.planets.ember.flow.map((f) => f.offered))
@@ -697,7 +711,7 @@ describe('migration v2 to v3', () => {
       s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
     }))
     if (!r.ok) throw new Error(r.reason)
-    expect(r.state.version).toBe(4)
+    expect(r.state.version).toBe(5)
     expect(r.state.tribute).toEqual({ tier: 2, given: { seal: 28 } })
     expect(r.state.flags).toEqual({ landedOnMire: true, tier1Complete: true, receiptSeen: 1 })
   })

@@ -292,7 +292,14 @@ export type Trap = Extract<Building, { kind: 'trap' }>
 export type Egg = { id: number; species: SpeciesId; traits: Traits; hatchTick: number }
 
 /** `offered` is the cumulative tribute per good (Ember only; `{}` on Mire). */
-export type FlowSample = { tick: number; stock: Record<ItemId, number>; offered: Record<ItemId, number> }
+/** `made` and `used` are the planet's cumulative counters at the sample (see tally.ts). */
+export type FlowSample = {
+  tick: number
+  stock: Record<ItemId, number>
+  offered: Record<ItemId, number>
+  made: Record<ItemId, number>
+  used: Record<ItemId, number>
+}
 
 export type PlanetState = {
   id: PlanetId
@@ -308,6 +315,9 @@ export type PlanetState = {
   slotBuys: number
   trough: number
   eggs: Egg[]
+  /** Cumulative items put into and taken from stock by automation (tally.ts). */
+  made: Record<ItemId, number>
+  used: Record<ItemId, number>
   flow: FlowSample[]
 }
 
@@ -345,7 +355,7 @@ export type SimEvent =
   | { type: 'milestone'; tick: number; id: string }
 
 export type GameState = {
-  version: 4
+  version: 5
   seed: string
   rng: RngState
   tick: number

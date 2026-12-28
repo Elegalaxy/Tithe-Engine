@@ -37,11 +37,11 @@ function shape(p: PlanetState): unknown {
 
 describe('real v3 saves', () => {
   for (const [name, tier, slots] of FIXTURES) {
-    it(`${name} migrates to v4, round-trips and keeps playing`, () => {
+    it(`${name} migrates to the current version, round-trips and keeps playing`, () => {
       const old = JSON.parse(read(name)).state
       const s = load(read(name))
       expect(old.version).toBe(3)
-      expect(s.version).toBe(4)
+      expect(s.version).toBe(5)
       expect(s.tribute).toEqual(old.tribute)
       expect(s.tribute.tier).toBe(tier)
       expect(s.ship.route).toBe('short')
@@ -75,7 +75,7 @@ describe('real v3 saves', () => {
     s.version = 1
     for (const p of Object.values(s.planets) as Record<string, unknown>[]) p.traps = []
     const v1 = load(JSON.stringify({ ...env, version: 1 }))
-    expect(v1.version).toBe(4)
+    expect(v1.version).toBe(5)
     expect(v1.planets.rime.buildings).toHaveLength(1)
   })
 

@@ -14,6 +14,7 @@
 
 import { buildingAt, neighbor } from './grid.ts'
 import { addTribute } from './shield.ts'
+import { noteMade, noteUsed } from './tally.ts'
 import { baitReserved } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
 import type { Building, Defs, Dir, GameState, Item, PlanetState } from './types.ts'
@@ -43,6 +44,7 @@ export function acceptIntake(
     return false
   }
   planet.stock[item.type] = (planet.stock[item.type] ?? 0) + 1
+  noteMade(planet, item.type)
   b.status = 'ok'
   state.events.push({ type: 'intake', tick: state.tick, planet: planet.id, item: item.type })
   if (item.made === true) {
@@ -105,6 +107,7 @@ export function stepDispenser(
   state.nextId += 1
   moved.add(item.id)
   planet.stock[b.item] = (planet.stock[b.item] ?? 0) - 1
+  noteUsed(planet, b.item)
   b.cooldown = defs.tuning.logistics.dispenserIntervalTicks
   b.status = 'ok'
   state.events.push({ type: 'dispensed', tick: state.tick, planet: planet.id, item: item.type })
