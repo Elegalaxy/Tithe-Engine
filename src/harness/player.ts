@@ -12,7 +12,8 @@
 //   4. ship       repair when the whole Mire kit can be loaded, set the manifest, drop the kit after landing
 //   5. feeding    top up any dormant rigged creature (a safety net; dispensers normally keep them fed)
 // Target. 'tier1' (default) stops at tribute tier 1. 'tier2' plays on: cure resin on Mire, ship it home,
-// cast censers and offer them until tier 2 is complete. Nothing before tier 1 differs between the targets.
+// cast censers and offer them until tier 2 is complete, stopping Weave while cloth is sufficient so the
+// spores go to Cure. Nothing before tier 1 differs between the targets.
 // A phase has a time budget. If it is exceeded the run stops and reports the phase it is stuck in
 // and what it is waiting for, so a broken policy (or a broken design) fails loudly, not silently.
 //
@@ -120,6 +121,8 @@ export const CASUAL = {
   /** Render beetle: start when fuel stock is below `fuelLow`, stop at `fuelHigh` (player choice). */
   fuelLow: FUEL_LOW,
   fuelHigh: FUEL_HIGH,
+  /** Tier 2: switch Weave off while cloth is sufficient (player choice). */
+  stopsWeave: true,
   /** Game minute before which the player buys no slot or trap (player choice; 0 = no wait). */
   buyAfterMin: 0,
 }
@@ -162,6 +165,8 @@ export const SLOW: Behaviour = {
   /** Lets the fuel stock run down before cooking more, so the ship sometimes waits for fuel (player choice: ships rarely). */
   fuelLow: 4,
   fuelHigh: 6,
+  /** Leaves Weave running: a player away this much would forget to restart it, which measures worse (player choice). */
+  stopsWeave: false,
 }
 
 /**
@@ -180,6 +185,10 @@ export const SLOW_AFTER_LANDING: Partial<Behaviour> = {
 const MIRE_QUOTA_T2: Record<ItemId, number> = { cloth: 20, resin: 20 }
 /** Tier 2: Mire needs this much for two more harnesses and two grub baits; if short it is shipped once. */
 const KIT2: Record<ItemId, number> = { ingot: 8, coal: 6 }
+/** Tier 2: Weave is switched off once there is this much cloth beyond what the remaining censers need (player choice). */
+const CLOTH_SPARE = 4
+/** Tier 2: a stopped Weave is switched on again when cloth is this far below that stop level (player choice). */
+const CLOTH_RESUME_GAP = 4
 
 const E: Dir = 1
 const S: Dir = 2
@@ -838,6 +847,27 @@ function trackKit2(run: Run): void {
   for (const item of Object.keys(run.kit2)) run.kit2[item] = Math.max(0, run.kit2[item] - (ship.cargo[item] ?? 0))
 }
 
+/**
+ * Both moths draw on one spore stock, so once the cloth on hand covers the seals the remaining
+ * censers need, the player empties the Weave dispenser's item (and sets it again if cloth runs short).
+ * The floor and casual players do this; the slow player does not (`stopsWeave`).
+ */
+function tendWeave(run: Run): void {
+  if (run.casual !== null && !run.casual.cfg.stopsWeave) return
+  const s = run.state
+  const main = STATIONS.moth1.support[0] // its input dispenser
+  const disp = dispenserAt(s.planets.mire, main.x, main.y)
+  const tier = run.defs.tuning.tiers.find((t) => t.good === 'censer')
+  if (disp === undefined || main.item === undefined || tier === undefined) return
+  const censersLeft = Math.max(0, tier.needed - (s.tribute.given.censer ?? 0))
+  const sealsLeft = Math.max(0, censersLeft - stockOf(s, 'ember', 'seal'))
+  const stopAt = sealsLeft * (run.defs.recipes.stamp.inputs.cloth ?? 0) + CLOTH_SPARE
+  const cloth = stockOf(s, 'ember', 'cloth') + stockOf(s, 'mire', 'cloth') + (s.ship.cargo.cloth ?? 0)
+  const on = disp.item !== null
+  const want = cloth < (on ? stopAt : stopAt - CLOTH_RESUME_GAP)
+  if (noticed(run, 'weave', want !== on)) issue(run, { type: 'configure', planet: 'mire', x: main.x, y: main.y, item: want ? main.item : null })
+}
+
 // ---------------------------------------------------------------- duty 5: feeding
 
 function tendFeeding(run: Run): void {
@@ -976,6 +1006,7 @@ export function act(run: Run, phase: PhaseId): void {
   if (run.tier2Phase !== null) {
     tendAltar(run)
     tendTier2Ship(run)
+    tendWeave(run)
   }
   tendFeeding(run)
   if (run.casual !== null) {

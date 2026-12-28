@@ -118,6 +118,8 @@ describe('target tier2', { timeout: 30000 }, () => {
       expect(two.rejected, policy).toEqual([])
       expect(two.completed, policy).toBe(true)
       expect(two.censers, policy).toBeGreaterThanOrEqual(30)
+      // Weave is stopped once cloth is sufficient, so it does not pile up against the spores Cure needs.
+      expect(two.stock.mire.cloth ?? 0, policy).toBeLessThan(55)
       for (const id of MILESTONE_IDS) expect(two.timeline[id], `${policy} ${id}`).toBe(one.timeline[id])
       const order = ['tier1', ...TIER2_MILESTONE_IDS] as const
       for (let i = 1; i < order.length; i += 1) expect(two.timeline[order[i]]!).toBeGreaterThan(two.timeline[order[i - 1]]!)
