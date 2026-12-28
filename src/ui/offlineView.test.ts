@@ -10,6 +10,7 @@ function report(over: Partial<OfflineReport> = {}): OfflineReport {
     appliedTicks: 36_000,
     capped: false,
     effectiveTicks: 36_000,
+    ranOut: null,
     stockDelta: { ember: {}, mire: {}, rime: {} },
     offered: {},
     shieldBefore: 80 * SHIELD_UNITS_PER_POINT,
@@ -61,6 +62,12 @@ describe('welcomeView', () => {
     )
     expect(v).toMatchObject({ offered: [{ id: 'seal', label: 'Seals', qty: 3 }], shieldBefore: 80, shieldAfter: 52, drained: 36, gained: 8 })
     expect(hasLedgerPart(v)).toBe(true)
+  })
+
+  it('names the ingredient that ran out in a game-voice note', () => {
+    const [item] = DEFS.itemOrder
+    const v = welcomeView(report({ ranOut: { planet: 'ember', item: item as string, ticks: 100 } }), DEFS)
+    expect(v.notes).toEqual([{ id: 'ranOut', voice: 'game', text: `${DEFS.items[item as string]?.name} ran out, so some work stopped early.` }])
   })
 
   it('has no ledger part when nothing about the account changed', () => {

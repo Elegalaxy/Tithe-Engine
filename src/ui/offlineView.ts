@@ -71,6 +71,10 @@ export function welcomeView(report: OfflineReport, defs: Defs): WelcomeView {
   for (const tier of report.tiersCompleted) {
     notes.push({ id: `tier${tier}`, voice: 'ledger', text: `The ${ordinal(tier)} tithe was completed in your absence. A receipt follows.` })
   }
+  if (report.ranOut !== null) {
+    const item = defs.items[report.ranOut.item]?.name ?? report.ranOut.item
+    notes.push({ id: 'ranOut', voice: 'game', text: `${item} ran out, so some work stopped early.` })
+  }
   if (report.metersSetHungry) notes.push({ id: 'hungry', voice: 'game', text: 'The creatures went hungry while you were away. Top up their troughs.' })
   const offered: WelcomeOffered[] = defs.itemOrder
     .filter((id) => (report.offered[id] ?? 0) > 0)

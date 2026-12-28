@@ -91,7 +91,7 @@ export default function WelcomeBack({ store, uiStore, snap, ui }: { store: GameS
       )}
       {gameNotes.map((n) => (
         <p key={n.id} className="welcome-note">
-          <Icon name="hungry" size={16} /> {n.text}
+          <Icon name={n.id === 'ranOut' ? 'warning' : 'hungry'} size={16} /> {n.text}
         </p>
       ))}
       {hasLedgerPart(v) && (

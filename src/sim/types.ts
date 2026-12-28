@@ -200,6 +200,8 @@ export type Tuning = {
     hungryMeterPct: number
     flowWindowTicks: number
     flowSamples: number
+    /** A fall of at most this many items of an ingredient over the window is buffer noise, not a drain. */
+    drainSlack: number
     hiddenCatchUpSeconds: number
   }
   /** Plan Step 23 (headless scripted player and journey tiers). */

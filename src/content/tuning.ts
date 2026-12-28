@@ -125,6 +125,7 @@ export const TUNING: Tuning = {
     hungryMeterPct: 30,
     flowWindowTicks: 10 * MINUTE,
     flowSamples: 11,
+    drainSlack: 2,
     hiddenCatchUpSeconds: 60,
   },
   // Plan Step 23: scripted-player journey defaults (GAME_DESIGN 12 pacing check).

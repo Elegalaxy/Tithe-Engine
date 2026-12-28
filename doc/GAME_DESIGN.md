@@ -40,6 +40,13 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 - **Online, both planets are ticked fully.** Per-line rates are used only for offline catch-up. **[CONFIRMED 2026-12-05, replaces "background planets use rates"]**
 - Idle cap 8 hours. **[CONFIRMED]** Unlimited idle is **[LATER]**.
 - Offline catch-up, per planet: use a rolling 10-minute window of measured net stock flow (includes the ship, since a short round trip is about 5 minutes; the loop through Rime takes up to about 9). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
+- Offline production is limited by materials: it stops once the first ingredient would run out. **[CONFIRMED 2026-12-28]** How it is measured **[PROVISIONAL]**:
+  - A planet's ingredients are the inputs of the recipes its rigged harnesses run and the items its dispensers pull.
+  - An ingredient runs out after stock x window / drain, where drain is its net fall over the window. A fall of 2 items or fewer is buffer noise and is ignored.
+  - An ingredient on a ship manifest is counted as one stock across all worlds (the hold counts towards what is held now), so a delivery between worlds is not a fall.
+  - A world that runs out stops its stock gains and, on Ember, its offers from that moment. So does every world it supplies with an ingredient by ship.
+  - Stocks are used up to that moment and stay at 0 or above. The shield still drains for the whole absence. The Welcome back dialog names the item that ran out.
+  - Known limits: the window holds stock levels only, so an ingredient that was at 0 both at its start and at its end cannot be told from one that passes straight through; and cargo in flight when the window ends reads as a fall, which can stop a healthy loop early.
 - Shield offline: drains at 15% of the online rate plus the measured auto-offer rate. At 15%, 8 hours drains about 72 points, so a broken factory wakes just above the cut line. This must become a harness assertion. **[CONFIRMED]**
 
 ## 5. Creatures
@@ -306,7 +313,6 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
 - Shield pressure before tier 1 (section 12): bots never drop below ~90, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
 - Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]**: the bots have played it (section 12), no human has. Tier 3 is built (**[CONFIRMED 2026-12-28]** rules, **[PROVISIONAL]** numbers): the bots have played it (section 12), no human has. Tiers 4+: sketches only.
-- **Offline catch-up can credit goods the line could not have made.** Offered goods and stock gains are extrapolated from the 10-minute window without checking inputs. Measured 2026-12-28 on the loop (bot-built factories, 8 h): offline credited 60 to 270 reliquaries with no censer in stock and completed tier 3, where the same save left running offered 3 to 29. The mechanism is the same at every tier. **[OPEN]**: user decision on whether to bound offline offers by input stock.
 - Planet scanning rules (planet 3 is decided: Rime, `doc/plans/2026-12-28-rime-tier-3.md`).
 - When creatures and bloodlines may travel by ship.
 - Whether diet mutation returns once a planet has two feed items.

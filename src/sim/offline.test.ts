@@ -54,6 +54,7 @@ const DEFS: Defs = {
       hungryMeterPct: 30,
       flowWindowTicks: 6000,
       flowSamples: 11,
+      drainSlack: 2,
       hiddenCatchUpSeconds: 60,
     },
   } as unknown as Defs['tuning'],
@@ -247,5 +248,98 @@ describe('applyOffline', () => {
       expect(r.state).toBe(s)
       expect(r.report.appliedTicks).toBe(0)
     }
+  })
+})
+
+describe('limited by materials', () => {
+  const MAT: Defs = {
+    ...DEFS,
+    species: { beetle: { id: 'beetle', name: 'Beetle', planet: 'ember', role: 'processor', diet: 'coal', bait: 'coal', feedBaseTenths: 1, recipes: ['stamp'], defaultRecipe: 'stamp', penDrops: [] } },
+    recipes: { stamp: { id: 'stamp', name: 'Stamp', inputs: { ore: 1 }, output: 'seal', baseTicks: 60 } },
+  }
+
+  const dispenser = (s: GameState, planet: 'ember' | 'mire', item: string): void => {
+    s.planets[planet].buildings.push({ id: s.nextId++, kind: 'dispenser', x: s.nextId, y: 0, dir: 1, status: 'ok', item, cooldown: 0 })
+  }
+
+  /** A rigged harness that stamps ore into seals. */
+  const stamper = (s: GameState): void => {
+    const id = s.nextId++
+    s.planets.ember.buildings.push({ id, kind: 'harness', x: 3, y: 3, dir: 1, status: 'ok', tier: 1, creatureId: id + 1, recipe: 'stamp', input: {}, output: [], progress: 0, rr: 0, side2: false })
+    s.creatures.push({ id: s.nextId++, species: 'beetle', planet: 'ember', speed: 1, yield: 0, appetite: 1, feed: 1000, rig: id, dropProgress: 0, dropIndex: 0 })
+  }
+
+  type Stock = Record<string, number>
+  /** Sets one planet's stock to the window's end and its two samples; Ember offers `seals` in the window. */
+  const flowWindow = (s: GameState, planet: 'ember' | 'mire', first: Stock, last: Stock, seals = 0): void => {
+    s.planets[planet].stock = { ...last }
+    s.planets[planet].flow = [
+      { tick: 0, stock: first, offered: {} },
+      { tick: 6000, stock: last, offered: planet === 'ember' && seals > 0 ? { seal: seals } : {} },
+    ]
+  }
+
+  it('gives nothing when a dispenser-fed tribute has no material left', () => {
+    const s = base()
+    dispenser(s, 'ember', 'seal')
+    flowWindow(s, 'ember', { seal: 10, coal: 0 }, { seal: 0, coal: 60 }, 10)
+    const { state, report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.offered).toEqual({})
+    expect(report.stockDelta.ember).toEqual({})
+    expect(report.ranOut).toEqual({ planet: 'ember', item: 'seal', ticks: 0 })
+    expect(state.tribute.given.seal ?? 0).toBe(0)
+    expect(report.shieldDrained).toBe(72 * U)
+  })
+
+  it('stops gains and offers when the first ingredient runs out, using it up', () => {
+    const s = base()
+    stamper(s)
+    // Ore falls 100 per window with 300 held: 3 windows, 18000 ticks.
+    flowWindow(s, 'ember', { ore: 400, coal: 0 }, { ore: 300, coal: 60 }, 5)
+    const { state, report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toEqual({ planet: 'ember', item: 'ore', ticks: 18_000 })
+    expect(state.planets.ember.stock).toEqual({ ore: 0, coal: 240 })
+    expect(report.offered).toEqual({ seal: 15 })
+  })
+
+  it('leaves a self-sustaining line alone, buffer jitter included', () => {
+    const s = base()
+    stamper(s)
+    dispenser(s, 'ember', 'coal')
+    flowWindow(s, 'ember', { ore: 2, coal: 1 }, { ore: 0, coal: 0 }, 5)
+    const { report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toBeNull()
+    expect(report.offered).toEqual({ seal: 150 })
+  })
+
+  it('ignores a one-off spend of something the planet does not consume', () => {
+    const s = base()
+    stamper(s)
+    flowWindow(s, 'ember', { coal: 500, ore: 0 }, { coal: 0, ore: 0 }, 5)
+    const { report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toBeNull()
+    expect(report.offered).toEqual({ seal: 150 })
+  })
+
+  it('does not count a delivery between planets as a drain', () => {
+    const s = base()
+    stamper(s)
+    s.ship.manifest.mire = { ore: 45 }
+    flowWindow(s, 'ember', { ore: 0 }, { ore: 45 }, 5)
+    flowWindow(s, 'mire', { ore: 45 }, { ore: 0 })
+    expect(applyOffline(s, MAT, 8 * HOUR).report.ranOut).toBeNull()
+  })
+
+  it('stops the planet that is supplied by one that ran out', () => {
+    const s = base()
+    stamper(s)
+    dispenser(s, 'mire', 'coal')
+    s.ship.manifest.mire = { ore: 45 }
+    flowWindow(s, 'mire', { coal: 200, ore: 5 }, { coal: 100, ore: 5 })
+    flowWindow(s, 'ember', { ore: 5 }, { ore: 5 }, 5)
+    const { state, report } = applyOffline(s, MAT, 8 * HOUR)
+    expect(report.ranOut).toEqual({ planet: 'ember', item: 'coal', ticks: 6000 })
+    expect(state.planets.mire.stock.coal).toBe(0)
+    expect(report.offered).toEqual({ seal: 5 })
   })
 })

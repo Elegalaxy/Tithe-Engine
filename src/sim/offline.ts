@@ -9,9 +9,13 @@
 //
 // applyOffline(state, defs, elapsedTicks) -> { state, report } (pure, no RNG, no Date; the caller passes the ticks):
 //   real = min(elapsed, capTicks). effective = min(real, fullRateTicks) + floor(rest x overflowPct / 100).
-//   Each planet: stock[item] += floor(windowDelta x effective / windowTicks), never below 0, and a gain never
-//   lifts it above the Intake stock limit for the item (intake.ts intakeCaps); each good offered uses the
-//   same formula on its cumulative counter and adds that good's own `shieldPerGood` points; tiers are re-checked.
+//   Materials (`planetStops`): each planet's effective ticks end when its first ingredient (rigged recipe inputs and
+//   dispenser items) would run out, stock x windowTicks / drain. A fall of `drainSlack` items or fewer is noise. An
+//   ingredient on a ship manifest is pooled over all planets and the hold. A planet that stops also stops those it
+//   ships an ingredient to.
+//   Each planet: stock[item] += floor(windowDelta x planetTicks / windowTicks), never below 0, and a gain never
+//   lifts it above the Intake stock limit for the item (intake.ts intakeCaps); each good offered (Ember's ticks) uses
+//   the same formula on its cumulative counter and adds that good's own `shieldPerGood` points; tiers are re-checked.
 //   Shield: drain = floor(real x shieldDrainPerTick x permille / 1000) for the drain tier (shield.ts `drainTier`) at the start (D7: the
 //   per-mille falls by tier so 8 h always drains about 72 points); no drain before landing or when shield is off.
 //   Net shield is clamped to 0..100. The Assessors' cut does not run offline (D6); lockdown is checked at the end.
@@ -20,7 +24,8 @@
 //   because the old window no longer describes the present.
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
-import { intakeCaps } from './intake.ts'
+import { activeRecipe } from './harness.ts'
+import { intakeCaps, riggedOn } from './intake.ts'
 import { checkTiers, drainTier, shieldDrainPerTick } from './shield.ts'
 import { PLANET_IDS } from './types.ts'
 import type { Defs, FlowSample, GameState, ItemId, PlanetId, SimEvent } from './types.ts'
@@ -32,6 +37,8 @@ export type OfflineReport = {
   capped: boolean
   /** Ticks counted at the flow rate after the 100% / 50% rule. */
   effectiveTicks: number
+  /** The first ingredient to run out before `effectiveTicks`, and the planet it stopped; null when none did. */
+  ranOut: { planet: PlanetId; item: ItemId; ticks: number } | null
   /** Net stock change actually applied, per planet and item (zero entries omitted). */
   stockDelta: Record<PlanetId, Record<ItemId, number>>
   /** Goods offered at the altar during the absence, per item (zero entries omitted). */
@@ -95,6 +102,79 @@ export function offlineShieldDrain(state: GameState, defs: Defs, real: number): 
   return Math.floor((real * shieldDrainPerTick(state, defs) * permille) / 1000)
 }
 
+/** Items a planet consumes: inputs of the recipes its rigged harnesses run, and what its dispensers pull. */
+function ingredientsOf(state: GameState, defs: Defs, id: PlanetId): Set<ItemId> {
+  const found = new Set<ItemId>()
+  const planet = state.planets[id]
+  if (!planet.unlocked) return found
+  for (const b of planet.buildings) {
+    if (b.kind === 'dispenser' && b.item !== null) found.add(b.item)
+    if (b.kind !== 'harness') continue
+    const creature = riggedOn(state, b)
+    const species = creature === undefined ? undefined : defs.species[creature.species]
+    const recipe = species === undefined ? null : activeRecipe(defs, species, b)
+    for (const item of Object.keys(recipe?.inputs ?? {})) found.add(item)
+  }
+  return found
+}
+
+type Stop = { ticks: number; item: ItemId }
+
+/**
+ * Per planet, the effective ticks until its first ingredient runs out (planets that never do are absent).
+ * An ingredient on a ship manifest counts as one stock over all planets (and, for what is held now, the hold), so a
+ * delivery between planets is no drain. Samples do not record the hold, so cargo in flight at a sample reads as one.
+ */
+function planetStops(state: GameState, defs: Defs, eff: number): Partial<Record<PlanetId, Stop>> {
+  const slack = defs.tuning.offline.drainSlack
+  const open = PLANET_IDS.filter((id) => state.planets[id].unlocked)
+  const ingredients = { ember: ingredientsOf(state, defs, 'ember'), mire: ingredientsOf(state, defs, 'mire'), rime: ingredientsOf(state, defs, 'rime') }
+  const shipped = (item: ItemId): boolean => open.some((id) => (state.ship.manifest[id][item] ?? 0) > 0)
+  const stops: Partial<Record<PlanetId, Stop>> = {}
+  const stopAt = (id: PlanetId, stop: Stop): boolean => {
+    if (stop.ticks >= (stops[id]?.ticks ?? eff)) return false
+    stops[id] = stop
+    return true
+  }
+  for (const id of open) {
+    const flow = state.planets[id].flow
+    const first = flow[0]
+    const last = flow[flow.length - 1]
+    if (first === undefined || last === undefined || last.tick <= first.tick) continue
+    for (const item of defs.itemOrder) {
+      if (!ingredients[id].has(item)) continue
+      const pooled = shipped(item)
+      const group = pooled ? open : [id]
+      let start = 0
+      let end = 0
+      let held = pooled ? (state.ship.cargo[item] ?? 0) : 0
+      for (const p of group) {
+        const samples = state.planets[p].flow
+        start += samples.find((s) => s.tick === first.tick)?.stock[item] ?? 0
+        end += samples[samples.length - 1]?.stock[item] ?? 0
+        held += state.planets[p].stock[item] ?? 0
+      }
+      const drain = start - end
+      if (drain > slack) stopAt(id, { item, ticks: Math.floor((held * (last.tick - first.tick)) / drain) })
+    }
+  }
+  // A stopped planet stops the planets it ships an ingredient to.
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const from of open) {
+      const stop = stops[from]
+      if (stop === undefined) continue
+      for (const to of open) {
+        if (to === from) continue
+        const supplies = [...ingredients[to]].some((item) => (state.ship.manifest[from][item] ?? 0) > 0)
+        if (supplies && stopAt(to, stop)) changed = true
+      }
+    }
+  }
+  return stops
+}
+
 export function applyOffline(
   state: GameState,
   defs: Defs,
@@ -111,6 +191,7 @@ export function applyOffline(
     appliedTicks: real,
     capped: elapsed > o.capTicks,
     effectiveTicks: eff,
+    ranOut: null,
     stockDelta: { ember: {}, mire: {}, rime: {} },
     offered: {},
     shieldBefore: draft.shield.units,
@@ -131,6 +212,11 @@ export function applyOffline(
 
   const drain = offlineShieldDrain(draft, defs, real)
   let tributeUnits = 0
+  const stops = planetStops(state, defs, eff)
+  for (const id of PLANET_IDS) {
+    const stop = stops[id]
+    if (stop !== undefined && stop.ticks < (report.ranOut?.ticks ?? eff)) report.ranOut = { planet: id, ...stop }
+  }
 
   for (const id of PLANET_IDS) {
     const planet = draft.planets[id]
@@ -138,11 +224,12 @@ export function applyOffline(
     const last = planet.flow[planet.flow.length - 1]
     if (planet.unlocked && first !== undefined && last !== undefined && planet.flow.length >= 2 && last.tick > first.tick) {
       const windowTicks = last.tick - first.tick
+      const ticks = stops[id]?.ticks ?? eff
       const keys = new Set([...Object.keys(first.stock), ...Object.keys(last.stock)])
       const caps = intakeCaps(draft, defs, id)
       for (const item of keys) {
         const delta = (last.stock[item] ?? 0) - (first.stock[item] ?? 0)
-        const gain = Math.floor((delta * eff) / windowTicks)
+        const gain = Math.floor((delta * ticks) / windowTicks)
         const before = planet.stock[item] ?? 0
         // A gain stops at the Intake stock limit; stock already above it stays.
         const cap = caps.get(item) ?? Infinity
@@ -153,7 +240,7 @@ export function applyOffline(
         }
       }
       for (const good of id === 'ember' ? defs.itemOrder : []) {
-        const n = Math.max(0, Math.floor((((last.offered[good] ?? 0) - (first.offered[good] ?? 0)) * eff) / windowTicks))
+        const n = Math.max(0, Math.floor((((last.offered[good] ?? 0) - (first.offered[good] ?? 0)) * ticks) / windowTicks))
         if (n === 0) continue
         draft.tribute.given[good] = (draft.tribute.given[good] ?? 0) + n
         report.offered[good] = (report.offered[good] ?? 0) + n
