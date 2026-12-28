@@ -244,6 +244,12 @@ Tier-2 goods are hidden from stock rows, top-bar chips, dispenser and filter sel
 
 **Tabs.** A third planet tab once charted; below 768px the tab row becomes three columns. Dev: `?planet=rime`.
 
+**Route control (Ship panel).** A Route section appears once Rime is charted, between the ship panel and the manifests: a two-option radio group (short route, loop), each with key-value rows Stops, Fuel per round and Flight time per round. Disabled until the ship is repaired, with the reason shown. A fixed hint says everything unloads at every stop and Rime sends on only what its manifest lists. One manifest editor per known planet, headed "Load at X for Y" with Y taken from the chosen route.
+
+**Harness tier 3 (Inspector and canvas).** The tier row shows "Harness tier" with the output multiplier, a "Feed tube" row ("Draws <diet> from stock") and the second-output switch. The upgrade button reads "Upgrade to tier 3" with its cost as the sub-line, appears only once tribute tier 3 is complete, and shows why it is disabled. On the board a tier 3 rig adds a feed tube to the tier 2 rig.
+
+**Reliquary chapter (tutorial).** Chapter 7, shown once tier 2 is complete: route, land on Rime, rig a snail, wrap a shroud, ship it home, enshrine, offer. The offer step uses the ledger voice. The Mire manifest warns when the loop would reach Rime with no creatures and no snail bait. Milestone labels: Landed on Rime, First shroud, First reliquary, Third tithe received.
+
 ## 7. Risks and open points
 
 1. Mire accent is yellow-green (`#b5e655`) so it is not confused with `--good` (`#7fd98f`).

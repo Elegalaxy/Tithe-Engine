@@ -39,7 +39,7 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 - Fixed-tick deterministic simulation with pause and speed controls. **[PROVISIONAL: 10 ticks/s at 1×]**
 - **Online, both planets are ticked fully.** Per-line rates are used only for offline catch-up. **[CONFIRMED 2026-12-05, replaces "background planets use rates"]**
 - Idle cap 8 hours. **[CONFIRMED]** Unlimited idle is **[LATER]**.
-- Offline catch-up, per planet: use a rolling 10-minute window of measured net stock flow (includes the ship, since a round trip is about 5 minutes). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
+- Offline catch-up, per planet: use a rolling 10-minute window of measured net stock flow (includes the ship, since a short round trip is about 5 minutes; the loop through Rime takes up to about 9). The first 2 hours run at 100%, the rest up to the cap at 50%. Stocks floor at 0. If away more than 2 hours, every feed meter is set to 30% (hungry) on return. **[CONFIRMED approach; numbers PROVISIONAL (T)]**
 - Shield offline: drains at 15% of the online rate plus the measured auto-offer rate. At 15%, 8 hours drains about 72 points, so a broken factory wakes just above the cut line. This must become a harness assertion. **[CONFIRMED]**
 
 ## 5. Creatures
@@ -72,11 +72,11 @@ Harnesses are an upgrade track that turns a creature half-machine. **[CONFIRMED]
 | --- | --- | --- | --- | --- |
 | 1 | ×1.0 | 2 batches | output from the front only | Ember: 6 ore + 4 coal. Mire: 4 ingot (shipped) |
 | 2 | ×1.5 | 4 batches | second output on one side (round-robin) | 8 ingot + 4 cloth + 5 essence |
-| 3 (planned, not built) | ×2.0 | 6 batches | feed tube: draws its diet from stock | 4 censers + 10 essence |
+| 3 | ×2.0 | 6 batches | feed tube: draws its diet from stock | 4 censers + 10 essence |
 
 Tier 2 is pulled into the first playable as the tier-1 tribute reward. **[CONFIRMED 2026-12-05]** All numbers **[PROVISIONAL]**.
 
-Tier 3 (planned, not built) is the reward for completing tribute tier 3 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**). The feed tube takes one diet item from planet stock whenever the creature has room for a whole item, which also wakes a dormant creature. The second output works from tier 2 up. Planet scanning is not part of this reward.
+Tier 3 is the reward for completing tribute tier 3 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**). The feed tube takes one diet item from planet stock whenever the creature has room for a whole item, which also wakes a dormant creature. The second output works from tier 2 up. Planet scanning is not part of this reward.
 
 ### 5.4 Population, pens and essence
 
@@ -93,7 +93,7 @@ Tier 3 (planned, not built) is the reward for completing tribute tier 3 **[CONFI
 - **Traps are grid buildings** (**[CONFIRMED 2026-12-18]**, replaces D4). A Trap is placed on open ground (never on a deposit), has a bait setting and a bait store of 6 items (two catches; **[PROVISIONAL]**). It takes its bait from belts and dispensers on any side, or from the "Load bait" button in its Inspector, which moves bait from planet stock into the store (partial loads allowed, no automatic pull from stock). While armed or holding 3 bait it catches every 60 s and re-arms from the store, as long as a pen slot is free; a finished catch with the pen full waits on the trap. A catch needs no path or open neighbours. The free traps (2 per planet) start already placed at Ember (2,0), (3,0) and Mire (2,0), (3,0); the player may move them. Removing a trap refunds its price only when it was bought (the count above the free allowance) and all its bait, including an armed load; a catch in progress is lost. **[PROVISIONAL]**
 - Bait reserve: a dispenser does not draw a non-diet bait item (ore) from stock while a trap waits for it and stock is at most the bait cost, so a hungry smelter cannot keep a beetle trap from ever arming. Diet items (coal) are never held back. **[PROVISIONAL]** (Step 24a, batch size Step 24d)
 - An active throw for rare creatures is **[LATER]**.
-- Rime (planned, not built) starts with 1 free trap at (2,0); a further one costs 5 cloth **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**).
+- Rime starts with 1 free trap at (2,0); a further one costs 5 cloth **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**).
 
 ## 7. Breeding
 
@@ -131,8 +131,8 @@ Stock limit on Intakes: an Intake may carry an optional limit of 1 to 9999. Whil
 | Furnace beetle | Ember | processor | Smelt 2 ore → 1 ingot; Render 6 coal → 1 fuel; Stamp 3 ingot + 1 cloth → 1 seal | coal | ore |
 | Spore grub | Mire | harvester | on a spore bed: 1 spore | spores | coal (shipped from Ember) |
 | Spinner moth | Mire | processor | Weave 3 spores → 1 cloth | spores | spores |
-| Salt snail (planned) | Rime | harvester | on a salt deposit: 1 salt | salt | spores |
-| Pall spider (planned) | Rime | processor | Wrap 4 salt + 2 cloth → 1 shroud | salt | salt |
+| Salt snail | Rime | harvester | on a salt deposit: 1 salt | salt | spores |
+| Pall spider | Rime | processor | Wrap 4 salt + 2 cloth → 1 shroud | salt | salt |
 
 Base cycles: mole and grub 6 s, smelt 8 s, render 10 s, stamp 6 s, weave 8 s. **[PROVISIONAL (T)]** Tier 2 recipes, locked until tier 1 is complete **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
 
@@ -145,7 +145,7 @@ Species list and recipes **[CONFIRMED 2026-12-05]**; Render and Stamp input coun
 
 Cast coal is 30 (was 24) **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**).
 
-Tier 3 production (planned, not built) **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**). Rime is a cold salt world, the third planet. Both recipes stay locked until tier 2 is complete.
+Tier 3 production **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**). Rime is a cold salt world, the third planet. Both recipes stay locked until tier 2 is complete.
 
 | Recipe | Worker | Planet | In -> out | Base cycle |
 | --- | --- | --- | --- | --- |
@@ -169,14 +169,14 @@ Coal feeds every Ember creature and spores every Mire creature. Mire is fixed; s
 - Repair before first launch: 40 ingots + 20 coal. Capacity 40 items, 120 s each way. Fuel 4 per round trip, burned when leaving Ember; the ship only refuels on Ember. **[PROVISIONAL (T)]**
 - Leaves as soon as the hold meets every quota of the manifest for that planet, when it is full, or after 60 s at the dock, whichever comes first. An empty manifest (no quotas) never counts as met: the ship waits the 60 s and leaves empty. A quota the stock cannot fill waits for the timer. Manifest: per-direction item quotas, default "all cloth" Mire to Ember, plus the bait coal the other way. Loading and unloading go through planet stock. **[PROVISIONAL]**
 - Completing tier 2 raises capacity to 60; a manifest quota may then be up to 60. **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**)
-- Planned, not built: once Rime is charted (tier 2 complete), the Ship panel offers an opt-in loop, Ember → Mire → Rime → Ember, as the alternative to the Ember and Mire route. It is still one ship and one repeating route, with one manifest per world. Everything unloads at every stop and that world's manifest reloads what goes on. The loop costs 6 fuel (the short route keeps 4), burned when leaving Ember. **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
+- Once Rime is charted (tier 2 complete), the Ship panel offers an opt-in loop, Ember → Mire → Rime → Ember, as the alternative to the Ember and Mire route. It is still one ship and one repeating route, with one manifest per world. Everything unloads at every stop and that world's manifest reloads what goes on. The loop costs 6 fuel (the short route keeps 4), burned when leaving Ember. **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
 - Fleets and multiple routes are **[LATER]**.
 
 ## 11. Tribute and shield
 
 - The shield protects Ember. Meter 0 to 100, starts at 100. Tribute fills it; it drains slowly. **[CONFIRMED]**
 - **No drain until the first landing on Mire** (grace period). Then 1 per minute online; the drain rises with tier (1 / 1.5 / 2). **[CONFIRMED 2026-12-05; numbers PROVISIONAL]**
-- The rise to 2 per minute starts at the first landing on Rime, not when tier 2 completes (planned, not built). **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
+- The rise to 2 per minute starts at the first landing on Rime, not when tier 2 completes. **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
 - Tribute is offered automatically when a good reaches the altar. Each good adds to the shield and to tier progress; extras while the shield is full still count. Lower-tier goods stay accepted at their own value. **[PROVISIONAL]**
 
 | Shield | Effect |
@@ -191,7 +191,7 @@ No game over. Steps **[CONFIRMED]**; cut rule **[CONFIRMED 2026-12-07]** (was: o
 | --- | --- | --- | --- | --- |
 | 1 | Seal (ingot + cloth) | 25 | +2 (T) | Harness tier 2, +2 pen slots per planet. **The first playable ends here** with a summary; upkeep continues. |
 | 2 | Censer (1 seal + 1 resin + 30 coal) | 30 | +3 | Ship capacity 60, grid 12 × 12 |
-| 3 (planned, not built) | Reliquary (1 censer + 1 shroud) | 30 | +4 | Harness tier 3 |
+| 3 | Reliquary (1 censer + 1 shroud) | 30 | +4 | Harness tier 3 |
 | 4+ **[LATER]** | Megaproject segments (one good per planet) | — | — | Lore A ending |
 
 Tier 2 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
@@ -199,7 +199,7 @@ Tier 2 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**):
 - Only censers count toward tier 2. Seals are still accepted and keep +2 shield, and seals given before tier 2 do not count: every save starts tier 2 at 0 / 30.
 - With no tier 3 yet, the drain after tier 2 stays at 1.5 per minute.
 
-Tier 3 (planned, not built) **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**): only reliquaries count, 30 are needed, each gives +4 shield, and completing it unlocks harness tier 3. Planet scanning stays **[LATER]**.
+Tier 3 **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**): only reliquaries count, 30 are needed, each gives +4 shield, and completing it unlocks harness tier 3. Planet scanning stays **[LATER]**.
 
 ## 12. Pacing target (active play, 1×)
 
@@ -228,7 +228,18 @@ Tier 3 (planned, not built) **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]*
 - Cast coal is 30 (12, then 24, then 30 **[CONFIRMED 2026-12-28]**). At 24, once the bot stopped Weave, the gap was 15.8 min floor and 16.6 casual. The floor median is now 1 min over its 12-20 target.
 - Slow tier 1 median is 152 min (was 182), reached in 18/20 within 240 min; lockdown is entered in 2/20 runs (was 6/20).
 - The slow bot reaches tier 2 in 3/20 runs within 240 min and 20/20 within 600 (median 117 min after tier 1).
-- The bot stops Weave while cloth is sufficient, so Cure gets the spores; unused cloth no longer piles up. Resin now does on Mire (median 136 floor, 159 casual, against 30 needed). A player has to stop Weave by hand until the Intake stock limit (section 8.3) is built. **[OPEN]** until hand-play.
+- The bot stops Weave while cloth is sufficient, so Cure gets the spores; unused cloth no longer piles up. Resin now does on Mire (median 136 floor, 159 casual, against 30 needed). A player can stop Weave by hand or put a stock limit on the cloth Intake (section 8.3). **[OPEN]** until hand-play.
+
+**Tier 3 (measured 2026-12-28, `--until tier3 --seeds 20 --minutes 300`, median with p10-p90).** Bot-measured only, not hand-played. **[PROVISIONAL]**
+
+| Milestone | Bot floor | Casual |
+| --- | --- | --- |
+| Tier 2 complete -> tier 3 complete (target: floor 22-35, casual 28-45 min) | 35 min (32-39) | 39 min (35-50) |
+| Tier 3 complete, from the start | 78 min (71-87) | 91 min (82-107) |
+
+- Both bots reach tier 3 in 20/20 with the shield above 80 and no rejected commands. The floor median is 0.4 min over its target, within noise, so no number was changed.
+- The slow bot reaches tier 3 in 10/20 within 600 min; the other 10 finish within 13 h (no soft-lock).
+- Surplus at the end of a run: ingots on Ember, resin on Mire and salt on Rime. **[OPEN]** until hand-play.
 
 ## 13. Lore
 
@@ -281,12 +292,12 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 - **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
 - **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% (a tier 2 harness also gives back its upgrade items and essence) and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
 - **D4** Replaced 2026-12-18: traps are grid buildings (section 6). Until then they lived in the pen panel as slots. The pen panel keeps creatures, eggs, breeding, the trough and essence, and shows the traps as a read-only summary with a "Show" button.
-- **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. Rime's default manifest (planned, not built): resin 15, cloth 15, shroud 15 **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**); goods left off it stay on Rime. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
+- **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. Rime's default manifest: resin 15, cloth 15, shroud 15 **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**); goods left off it stay on Rime. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
-- **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving. **[CONFIRMED 2026-12-18]** (15% / 10% / 7.5%). While there is no tier 3, the drain and this share stay at the tier-2 values (1.5/min, 10%) after tier 2 **[CONFIRMED 2026-12-28]**. With tier 3 (planned), the 2/min drain and the 7.5% share apply from the first landing on Rime **[CONFIRMED 2026-12-28]**.
+- **D7** Offline shield drain is scaled by tier so 8 hours always drains about 72 points (15% at tier 1, 10% at tier 2, 7.5% at tier 3). Without this, tier-2 drain (1.5/min) would take a full shield to 0 in 8 hours. Recommended by the planning pass; revisit if it feels too forgiving. **[CONFIRMED 2026-12-18]** (15% / 10% / 7.5%). While there is no tier 3, the drain and this share stay at the tier-2 values (1.5/min, 10%) after tier 2 **[CONFIRMED 2026-12-28]**. With tier 3, the 2/min drain and the 7.5% share apply from the first landing on Rime **[CONFIRMED 2026-12-28]**.
 - **D8** The Mire tab is visible but locked until the first landing.
 - **D9** A tab hidden for more than 60 s is treated as offline catch-up on return (content number).
-- **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Rime (planned, not built): salt at (1,1), (1,2), (1,5), (1,6), (1,9), (1,10) **[CONFIRMED 2026-12-28]** (positions **[PROVISIONAL]**). Only harnesses can go on deposits.
+- **D10** Deposits. Ember: coal seams at (1,1), (1,2), (1,3); ore veins at (1,5), (1,6). Mire: spore beds at (1,1), (1,2), (1,5), (1,6). Rime: salt at (1,1), (1,2), (1,5), (1,6), (1,9), (1,10) **[CONFIRMED 2026-12-28]** (positions **[PROVISIONAL]**). Only harnesses can go on deposits.
 - **D11** Pen drops ignore hunger, so a dormant penned harvester still drops. This is the recovery path from "no coal and every mole dormant". It does not help when the only mole is rigged (rigged creatures do not drop), so there is a second net: **coal relief** **[PROVISIONAL]** (Step 24a, batch size Step 24d). On a planet that has a creature, whose stock holds none of its diet item (the trough is ignored: it hoards relief coal and kept the stock at 0) and where no rigged harvester that is still fed works a deposit of that item, `pen.reliefAmount` (8) diet items are added to stock every pen-drop interval (20 s) while that holds, enough for one harness (4) plus trap bait (3), because the rigged mole's own feed dispenser ate a single item at once (Step 24d, found by the casual bot). It stops by itself once a coal (spore) harvester works or stock is above 0. The game says where these items come from: a toast on each relief, and a "Pen drops / min" row in the Pen panel. Never a game over, nothing is taken from the player.
 - **D12** Parents are not locked during incubation; the egg's traits are rolled when breeding starts.
 
@@ -294,7 +305,8 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - Every `(T)` number needs harness tuning, especially cycle times, feed rates, seal shield value, fuel per trip and the offline 2 h / 50% rule.
 - Shield pressure before tier 1 (section 12): bots never drop below ~90, so the cut and lockdown only appear for slow or idle humans. Decide after hand-play whether to raise early drain.
-- Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]**: the bots have played it (section 12), no human has. Tier 3 is decided **[CONFIRMED 2026-12-28]** and planned, not built; its numbers are untested. Tiers 4+: sketches only.
+- Tribute tier 2 is decided **[CONFIRMED 2026-12-28]**; its numbers are **[PROVISIONAL]**: the bots have played it (section 12), no human has. Tier 3 is built (**[CONFIRMED 2026-12-28]** rules, **[PROVISIONAL]** numbers): the bots have played it (section 12), no human has. Tiers 4+: sketches only.
+- **Offline catch-up can credit goods the line could not have made.** Offered goods and stock gains are extrapolated from the 10-minute window without checking inputs. Measured 2026-12-28 on the loop (bot-built factories, 8 h): offline credited 60 to 270 reliquaries with no censer in stock and completed tier 3, where the same save left running offered 3 to 29. The mechanism is the same at every tier. **[OPEN]**: user decision on whether to bound offline offers by input stock.
 - Planet scanning rules (planet 3 is decided: Rime, `doc/plans/2026-12-28-rime-tier-3.md`).
 - When creatures and bloodlines may travel by ship.
 - Whether diet mutation returns once a planet has two feed items.
