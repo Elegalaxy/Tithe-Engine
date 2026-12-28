@@ -43,7 +43,9 @@ export function tierProgress(state: GameState, defs: Defs): { good: ItemId; offe
   const tiers = defs.tuning.tiers
   const tier = tiers[Math.min(Math.max(state.tribute.tier, 1), tiers.length) - 1]
   const good = tier?.good ?? 'seal'
-  return { good, offered: state.tribute.given[good] ?? 0, needed: tier?.needed ?? 0 }
+  const needed = tier?.needed ?? 0
+  // Goods keep being taken after the last tier; the quota display stays at full.
+  return { good, offered: Math.min(state.tribute.given[good] ?? 0, needed), needed }
 }
 
 /** Seals still needed for tier 1 (0 once complete). */

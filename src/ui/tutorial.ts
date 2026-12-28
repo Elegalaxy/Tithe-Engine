@@ -64,7 +64,11 @@ const resinOnEmber = (s: GameState): boolean =>
   offered(s) ||
   (s.planets.ember.stock.censer ?? 0) > 0 ||
   (s.planets.ember.stock.resin ?? 0) > 0 ||
-  castHarnesses(s).some((b) => (b.input.resin ?? 0) > 0 || b.progress > 0)
+  castHarnesses(s).some((b) => (b.input.resin ?? 0) > 0 || b.progress > 0) ||
+  // Resin on the move: dispensed out of stock but not yet taken by the beetle.
+  s.planets.ember.buildings.some(
+    (b) => (b.kind === 'belt' && b.slots.some((i) => i?.type === 'resin')) || ('buf' in b && b.buf?.type === 'resin'),
+  )
 
 const allBuildings = (s: GameState) => Object.values(s.planets).flatMap((p) => p.buildings)
 

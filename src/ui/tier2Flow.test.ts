@@ -9,7 +9,7 @@ import { parseSave, serialize } from '../persist/save.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { createGame } from '../sim/game.ts'
 import { applyOffline } from '../sim/offline.ts'
-import { checkTiers } from '../sim/shield.ts'
+import { checkTiers, tierProgress } from '../sim/shield.ts'
 import { shipCapacity } from '../sim/ship.ts'
 import { runTicks } from '../sim/tick.ts'
 import type { Command, Creature, Dir, GameState, PlanetId } from '../sim/types.ts'
@@ -183,5 +183,14 @@ describe('offline catch-up across the tier 2 completion', () => {
     expect(state.planets.mire.size.height).toBe(12)
     expect(endView(state, DEFS).title).toBe('Second tithe received')
     expect(parseSave(serialize(state)).ok).toBe(true)
+  })
+})
+
+describe('small display rules', () => {
+  it('holds the tribute count at its quota after the last tier', () => {
+    const state = createGame(DEFS, 'cap')
+    state.tribute.tier = 3
+    state.tribute.given.censer = 45
+    expect(tierProgress(state, DEFS)).toMatchObject({ offered: 30, needed: 30 })
   })
 })
