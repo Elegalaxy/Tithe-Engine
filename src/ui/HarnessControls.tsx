@@ -2,6 +2,7 @@
 // species with a choice, buffer pips (inputs and output), Top up and Unrig. An empty harness lists
 // the penned creatures that can work it, each with a Rig button.
 
+import { useState } from 'react'
 import type { Building, Defs, PlanetId, RecipeDef } from '../sim/types.ts'
 import { rigAction, setRecipeAction, setSide2Action, topUpAction, unrigAction, upgradeHarnessAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
@@ -11,7 +12,7 @@ import CreatureCard from './CreatureCard.tsx'
 import { dirName } from './format.ts'
 import { upgradeView } from './harnessUpgradeView.ts'
 import Icon from './Icon.tsx'
-import { hungerView, bufferPips, pennedOf, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
+import { hungerView, bufferPips, lostBatch, pennedOf, recipeChoices, rigCandidates, speciesIcon, speciesName, topUpItems, topUpReason } from './penView.ts'
 import type { Snapshot } from './store.ts'
 import { side2Dir } from '../sim/harness.ts'
 
@@ -112,6 +113,8 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
   const { defs } = ctx.store
   const creature = b.creatureId === null ? undefined : snap.state.creatures.find((c) => c.id === b.creatureId)
   const at = { x: b.x, y: b.y }
+  // A change that would throw away a running batch waits for a second press. `to` is absent for Unrig.
+  const [pending, setPending] = useState<{ id: number; to?: string | null } | null>(null)
   if (creature === undefined) {
     const candidates = rigCandidates(snap.state, defs, planet, b)
     const pennedCount = pennedOf(snap.state, planet).length
@@ -156,6 +159,43 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
   const cap = defs.tuning.harness.harvesterOutputCap
   const feedWhy = topUpReason(snap.state, defs, creature)
   const diet = species?.diet ?? ''
+  const lost = lostBatch(defs, creature, b)
+  const asked = pending?.id === b.id ? pending : null
+  const changeRecipe = (to: string | null): void => {
+    if (to === b.recipe) setPending(null)
+    else if (lost !== null) setPending({ id: b.id, to })
+    else {
+      setPending(null)
+      setRecipeAction(ctx, at, to)
+    }
+  }
+  const unrig = (): void => {
+    if (lost !== null) setPending({ id: b.id })
+    else unrigAction(ctx, creature.id)
+  }
+  const confirm = (): void => {
+    setPending(null)
+    if (asked?.to === undefined) unrigAction(ctx, creature.id)
+    else setRecipeAction(ctx, at, asked.to)
+  }
+  const warning = asked !== null && (
+    <div className="batch-warn" role="alert">
+      <p className="pal-reason">
+        <Icon name="warning" size={14} />{' '}
+        {lost === null
+          ? 'No batch is running now, so nothing is lost.'
+          : `${asked.to === undefined ? 'Unrigging' : 'Changing the recipe'} now loses the batch in progress: ${lost}.`}
+      </p>
+      <div className="creature-btns">
+        <button type="button" className="btn btn-danger" onClick={confirm}>
+          {asked.to === undefined ? 'Unrig anyway' : 'Change anyway'}
+        </button>
+        <button type="button" className="btn" onClick={() => setPending(null)}>
+          Keep working
+        </button>
+      </div>
+    </div>
+  )
   return (
     <div className="harness-controls">
       <CreatureCard defs={defs} creature={creature}>
@@ -168,7 +208,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
             reason={feedWhy}
             onAct={() => topUpAction(ctx, creature.id)}
           />
-          <ActionButton ctx={ctx} icon="unrig" label="Unrig" sub="Back to the pen" reason={null} onAct={() => unrigAction(ctx, creature.id)} />
+          <ActionButton ctx={ctx} icon="unrig" label="Unrig" sub="Back to the pen" reason={null} onAct={unrig} />
         </div>
         <p className="pal-reason">
           {feedWhy !== null && (
@@ -178,10 +218,15 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
           )}
         </p>
       </CreatureCard>
+      {asked?.to === undefined && warning}
       {recipes.length > 1 && (
         <label className="field">
           <span className="field-label">Recipe</span>
-          <select className="select" value={b.recipe ?? ''} onChange={(e) => setRecipeAction(ctx, at, e.target.value === '' ? null : e.target.value)}>
+          <select
+            className="select"
+            value={(asked?.to !== undefined ? asked.to : b.recipe) ?? ''}
+            onChange={(e) => changeRecipe(e.target.value === '' ? null : e.target.value)}
+          >
             <option value="">No recipe</option>
             {recipes.map((id) => (
               <option key={id} value={id}>
@@ -191,6 +236,7 @@ export default function HarnessControls({ ctx, snap, b, planet }: { ctx: Ctx; sn
           </select>
         </label>
       )}
+      {asked?.to !== undefined && warning}
       {recipes.length === 1 && (
         <dl className="kv">
           <div className="kv-row">

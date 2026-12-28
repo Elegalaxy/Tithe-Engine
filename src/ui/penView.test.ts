@@ -17,6 +17,7 @@ import {
   rigReason,
   secondsText,
   slotsView,
+  lostBatch,
   speciesIcon,
   topUpItems,
   topUpReason,
@@ -243,6 +244,19 @@ describe('retire and recipes', () => {
     const s = createGame(DEFS, 'recipes')
     expect(recipeChoices(s, DEFS, creature(1, { species: 'beetle' }))).toEqual(['smelt', 'render', 'stamp'])
     expect(recipeChoices(s, DEFS, creature(1))).toEqual([])
+  })
+})
+
+describe('lostBatch', () => {
+  const beetle = creature(1, { species: 'beetle' })
+  const harness = (recipe: string | null, progress: number) =>
+    ({ kind: 'harness', id: 1, x: 0, y: 0, dir: 1, status: 'ok', tier: 1, creatureId: 1, recipe, input: {}, output: [], progress, rr: 0, side2: false }) as const
+  it('names what a running cycle has taken', () => {
+    expect(lostBatch(DEFS, beetle, harness('cast', 5) as never)).toBe('1 seal, 1 resin and 30 coal')
+  })
+  it('is null between cycles and without a recipe', () => {
+    expect(lostBatch(DEFS, beetle, harness('cast', 0) as never)).toBeNull()
+    expect(lostBatch(DEFS, beetle, harness(null, 5) as never)).toBeNull()
   })
 })
 

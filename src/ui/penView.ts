@@ -7,7 +7,7 @@ import { FEED_UNITS_PER_ITEM, TICKS_PER_SECOND } from '../sim/constants.ts'
 import { essenceOf, hungerState } from '../sim/creatures.ts'
 import type { HungerState } from '../sim/creatures.ts'
 import { depositAt } from '../sim/grid.ts'
-import { unlockedRecipes } from '../sim/harness.ts'
+import { activeRecipe, unlockedRecipes } from '../sim/harness.ts'
 import { freeSlots, populationOf, troughItem } from '../sim/pen.ts'
 import { baitItems, baitSpecies, trapStatus } from '../sim/traps.ts'
 import type { TrapStatus } from '../sim/traps.ts'
@@ -59,6 +59,19 @@ export function topUpReason(state: GameState, defs: Defs, c: Creature): string |
   if (diet === undefined) return 'Unknown species'
   if ((state.planets[c.planet].stock[diet] ?? 0) <= 0) return `No ${itemName(defs, diet)} in stock`
   return null
+}
+
+/**
+ * The batch a processor has already taken for its running cycle, as "30 coal, 1 seal and 1 resin". Changing the
+ * recipe or unrigging throws it away. Null when nothing would be lost.
+ */
+export function lostBatch(defs: Defs, creature: Creature, b: Extract<Building, { kind: 'harness' }>): string | null {
+  const species = defs.species[creature.species]
+  if (species === undefined || b.progress <= 0) return null
+  const parts = Object.entries(activeRecipe(defs, species, b)?.inputs ?? {}).map(([item, qty]) => `${qty} ${itemName(defs, item)}`)
+  if (parts.length === 0) return null
+  const last = parts.pop()
+  return parts.length === 0 ? (last ?? null) : `${parts.join(', ')} and ${last}`
 }
 
 export function itemName(defs: Defs, id: ItemId): string {
