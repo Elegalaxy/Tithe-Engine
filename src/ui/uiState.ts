@@ -46,6 +46,8 @@ export type UiState = {
   inspectorRequest: { id: number } | null
   sideTab: SideTab
   toast: Toast | null
+  /** The harness whose Remove waits for a second press (it would lose a running batch). */
+  removeArmed: number | null
   /** Help overlay open (Step 22). */
   helpOpen: boolean
   /** First-run hints switched off (loaded from `prefs`, never saved with the game). */
@@ -63,6 +65,8 @@ export type UiState = {
 
 export const TOAST_MS = 3200
 export const LEDGER_TOAST_MS = 6000
+/** How long an armed Remove waits for its second press. */
+export const REMOVE_CONFIRM_MS = 4000
 
 export type UiStore = {
   get(): UiState
@@ -73,6 +77,8 @@ export type UiStore = {
   setPlanet(planet: PlanetId): void
   showToast(text: string, tone?: Toast['tone'], voice?: Toast['voice']): void
   dismissToast(): void
+  /** Arm the Remove confirm for a building; it disarms itself after REMOVE_CONFIRM_MS. */
+  armRemove(id: number): void
 }
 
 export type UiDeps = { setTimer: (fn: () => void, ms: number) => unknown }
@@ -89,6 +95,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     inspectorRequest: null,
     sideTab: 'build',
     toast: null,
+    removeArmed: null,
     helpOpen: false,
     hintsOff: false,
     tipsSeen: [],
@@ -98,6 +105,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     save: INITIAL_SAVE_STATUS,
   }
   let toastId = 0
+  let armCount = 0
   const listeners = new Set<() => void>()
   const setTimer = deps?.setTimer ?? ((fn, ms) => setTimeout(fn, ms))
   const commit = (next: UiState): void => {
@@ -137,10 +145,18 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     dismissToast() {
       if (state.toast !== null) commit({ ...state, toast: null })
     },
+    armRemove(id) {
+      armCount += 1
+      const n = armCount
+      commit({ ...state, removeArmed: id })
+      setTimer(() => {
+        if (armCount === n && state.removeArmed !== null) commit({ ...state, removeArmed: null })
+      }, REMOVE_CONFIRM_MS)
+    },
   }
   return store
 }
 
 export function useUi(store: UiStore): UiState {
-  return useSyncExternalStore(store.subscribe, store.get)
+  return useSyncExternalStore(store.subscribe, store.get, store.get)
 }

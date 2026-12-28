@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { Trap } from '../sim/types.ts'
-import { confirmAction, hintAction, loadBaitAction, placeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
+import { confirmAction, hintAction, loadBaitAction, placeAt, removeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -157,5 +157,22 @@ describe('ore tutorial shortcuts', () => {
     ctx.ui.set({ selectedId: coalHarness.id })
     hintAction(ctx, 'openOreRig', 'ember')
     expect(ctx.ui.get()).toMatchObject({ sideTab: 'pen', selectedId: oreHarness.id, inspectorRequest: null, tool: null })
+  })
+})
+
+describe('removing a harness mid-batch', () => {
+  it('asks for a second Remove, then removes', () => {
+    const { ctx } = make()
+    const s = ctx.store.getState()
+    const id = s.nextId++
+    s.planets.ember.buildings.push({ id, kind: 'harness', x: 2, y: 2, dir: 1, status: 'ok', tier: 1, creatureId: 900, recipe: 'smelt', input: {}, output: [], progress: 5, rr: 0, side2: false })
+    s.planets.ember.tiles[2 * s.planets.ember.size.width + 2] = id
+    s.creatures.push({ id: 900, species: 'beetle', planet: 'ember', speed: 3, yield: 2, appetite: 5, feed: 100, rig: id, dropProgress: 0, dropIndex: 0 })
+    const there = (): boolean => ctx.store.getState().planets.ember.buildings.some((b) => b.id === id)
+    expect(removeAt(ctx, { x: 2, y: 2 })).toBe(false)
+    expect(there()).toBe(true)
+    expect(ctx.ui.get().toast?.text).toContain('loses the batch in progress')
+    expect(removeAt(ctx, { x: 2, y: 2 })).toBe(true)
+    expect(there()).toBe(false)
   })
 })

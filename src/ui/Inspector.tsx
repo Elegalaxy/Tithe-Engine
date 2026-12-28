@@ -11,6 +11,7 @@ import { DEFAULT_INTAKE_LIMIT, MAX_INTAKE_LIMIT } from '../sim/constants.ts'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
 import { removeAt, report, rotateBuilding, setLimitAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
+import { useUi } from './uiState.ts'
 import { buildingWhy } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
 import { itemOrder } from './knownItems.ts'
@@ -208,6 +209,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
     }
   }, [buildingId, focusRequest, spot])
 
+  const { removeArmed } = useUi(ctx.ui)
   if (b === undefined) return null
 
   const close = (source: 'button' | 'escape'): void => {
@@ -305,7 +307,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
           )}
           <button type="button" className="btn tool-btn btn-danger" onClick={() => removeAt(ctx, { x: b.x, y: b.y })}>
             <span className="btn-main">
-              <Icon name="remove" /> Remove <kbd>X</kbd>
+              <Icon name="remove" /> {removeArmed === b.id ? 'Confirm remove?' : 'Remove'} <kbd>X</kbd>
             </span>
             <span className="btn-sub">{refundLine}</span>
           </button>

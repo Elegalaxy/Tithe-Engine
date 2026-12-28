@@ -11,6 +11,7 @@ import { planBeltDrag, stepTile } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
 import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
+import { lostBatch } from './penView.ts'
 import { savePrefs } from './prefs.ts'
 import type { GameStore } from './store.ts'
 import { emptyOreHarness, oreMoleTrap } from './tutorial.ts'
@@ -63,7 +64,10 @@ export function placeAt(ctx: Ctx, at: Point): boolean {
   return ok
 }
 
-/** Remove the building at `at`; clears the selection if it was selected. */
+/**
+ * Remove the building at `at`; clears the selection if it was selected. A harness in the middle of a batch needs a
+ * second Remove (button, X or right click) within a few seconds, because the batch is lost.
+ */
 export function removeAt(ctx: Ctx, at: Point): boolean {
   const { ui, store } = ctx
   const planet = planetOf(ctx)
@@ -73,7 +77,18 @@ export function removeAt(ctx: Ctx, at: Point): boolean {
     ui.showToast(reasonText('nothing there', store.defs))
     return false
   }
-  const kind = p.buildings.find((b) => b.id === id)?.kind
+  const building = p.buildings.find((b) => b.id === id)
+  const kind = building?.kind
+  if (building?.kind === 'harness' && ui.get().removeArmed !== id) {
+    const creature = store.getState().creatures.find((c) => c.id === building.creatureId)
+    const lost = creature === undefined ? null : lostBatch(store.defs, creature, building)
+    if (lost !== null) {
+      ui.armRemove(id)
+      ui.showToast(`Removing now loses the batch in progress: ${lost}. Remove again to confirm.`)
+      return false
+    }
+  }
+  if (ui.get().removeArmed !== null) ui.set({ removeArmed: null })
   const ok = report(ctx, store.dispatch({ type: 'remove', planet, x: at.x, y: at.y }))
   if (ok) {
     if (ui.get().selectedId === id) ui.set({ selectedId: null })
