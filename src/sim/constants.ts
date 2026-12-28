@@ -11,3 +11,6 @@ export const SHIELD_UNITS_PER_POINT = 1200
 export const PERCENT = 100
 /** GAME_DESIGN 11: the shield meter runs 0 to 100 points. */
 export const SHIELD_MAX_POINTS = 100
+/** Intake stock limit: the largest allowed value and the one offered when it is switched on. */
+export const MAX_INTAKE_LIMIT = 9999
+export const DEFAULT_INTAKE_LIMIT = 40

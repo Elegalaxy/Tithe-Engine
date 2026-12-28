@@ -315,6 +315,11 @@ export function setSide2Action(ctx: Ctx, at: Point, side2: boolean): boolean {
   return report(ctx, ctx.store.dispatch({ type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, side2 }))
 }
 
+/** Set or clear (null) an Intake's stock limit. Undoable. */
+export function setLimitAction(ctx: Ctx, at: Point, limit: number | null): boolean {
+  return report(ctx, ctx.store.dispatch({ type: 'configure', planet: planetOf(ctx), x: at.x, y: at.y, limit }))
+}
+
 export function topUpAction(ctx: Ctx, creatureId: number): boolean {
   return creatureCommand(ctx, { type: 'topUp', creatureId }, `${creatureName(ctx, creatureId)} #${creatureId} fed`)
 }

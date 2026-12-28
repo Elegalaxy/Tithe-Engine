@@ -374,6 +374,7 @@ export type Command =
       item?: ItemId | null
       bait?: ItemId | null
       side2?: boolean
+      limit?: number | null
     }
   | { type: 'rig'; creatureId: number; x: number; y: number }
   | { type: 'unrig'; creatureId: number }

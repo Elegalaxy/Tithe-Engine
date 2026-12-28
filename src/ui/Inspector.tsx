@@ -6,12 +6,14 @@
 
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { DEFAULT_INTAKE_LIMIT, MAX_INTAKE_LIMIT } from '../sim/constants.ts'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
-import { removeAt, report, rotateBuilding } from './actions.ts'
+import { removeAt, report, rotateBuilding, setLimitAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
-import { buildingWhy } from './blockReason.ts'
+import { buildingWhy, intakeItems } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
 import { itemOrder } from './knownItems.ts'
+import { parseQuota, stepQuota } from './shipView.ts'
 import type { IconName } from './art/shapes.ts'
 import { costText } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
@@ -110,6 +112,67 @@ function ItemSelect({
         ))}
       </select>
     </label>
+  )
+}
+
+/** Intake stock limit: a switch, a stepper, and stock / limit for each item that can reach it. */
+function IntakeControls({ ctx, snap, b, planet }: { ctx: Ctx; snap: Snapshot; b: Extract<Building, { kind: 'intake' }>; planet: PlanetId }) {
+  const { defs } = ctx.store
+  const limit = b.limit
+  const set = (next: number | null): void => {
+    setLimitAction(ctx, { x: b.x, y: b.y }, next)
+  }
+  const clamp = (n: number): number => Math.max(1, n)
+  const items = limit === null ? [] : intakeItems(snap.state, defs, planet, b)
+  return (
+    <div className="intake-controls">
+      <label className="check-row">
+        <input type="checkbox" checked={limit !== null} onChange={(e) => set(e.target.checked ? DEFAULT_INTAKE_LIMIT : null)} />
+        Stop at a stock limit
+      </label>
+      {limit !== null && (
+        <>
+          <span className="stepper" role="group" aria-label="Stock limit">
+            <button type="button" className="stepper-btn" aria-label="Decrease stock limit" disabled={limit <= 1} onClick={() => set(clamp(stepQuota(limit, -1, MAX_INTAKE_LIMIT)))}>
+              <Icon name="minus" size={16} />
+            </button>
+            <input
+              key={limit}
+              className="stepper-input num"
+              type="text"
+              inputMode="numeric"
+              aria-label={`Stock limit, 1 to ${MAX_INTAKE_LIMIT}`}
+              defaultValue={limit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
+              onBlur={(e) => {
+                const q = parseQuota(e.currentTarget.value, MAX_INTAKE_LIMIT)
+                if (q === null || q < 1) e.currentTarget.value = String(limit)
+                else if (q !== limit) set(q)
+              }}
+            />
+            <button type="button" className="stepper-btn" aria-label="Increase stock limit" disabled={limit >= MAX_INTAKE_LIMIT} onClick={() => set(stepQuota(limit, 1, MAX_INTAKE_LIMIT))}>
+              <Icon name="plus" size={16} />
+            </button>
+          </span>
+          {items.length === 0 ? (
+            <p className="empty-note">The limit applies to each item's own stock. Nothing feeds this Intake yet.</p>
+          ) : (
+            <dl className="kv" aria-label="Stock against the limit">
+              {items.map((id) => (
+                <Row key={id} k={defs.items[id]?.name ?? id}>
+                  <Icon name={itemIconName(id)} size={14} />{' '}
+                  <span className="num">
+                    {snap.state.planets[planet].stock[id] ?? 0} / {limit}
+                  </span>
+                </Row>
+              ))}
+            </dl>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -229,6 +292,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
         {b.kind === 'dispenser' && (
           <ItemSelect label="Dispenses" value={b.item} noneLabel="Nothing" items={itemOrder(snap.state, defs)} defs={defs} onChange={(item) => configure({ item })} />
         )}
+        {b.kind === 'intake' && <IntakeControls ctx={ctx} snap={snap} b={b} planet={planet} />}
         {b.kind === 'harness' && <HarnessControls ctx={ctx} snap={snap} b={b} planet={planet} />}
         <div className="tool-row">
           {!isTrap && (

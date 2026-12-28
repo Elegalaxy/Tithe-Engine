@@ -61,4 +61,21 @@ describe('Inspector', () => {
     expect(out).toContain('Smelt needs 2 ore.')
     expect(out).not.toContain('Smelt needs 4 ore')
   })
+
+  it('offers a stock limit on an Intake and shows the stepper once it is on', () => {
+    const store = createStore(DEFS, createGame(DEFS, 'inspector-intake'))
+    const ctx = { store, ui: createUiStore() }
+    store.dispatch({ type: 'place', planet: 'ember', kind: 'intake', x: 5, y: 5, dir: 1 })
+    const html = () => {
+      const b = store.getState().planets.ember.buildings.find((o) => o.kind === 'intake')!
+      return renderToStaticMarkup(
+        <Inspector ctx={ctx} snap={store.getSnapshot()} selectedId={b.id} focusRequest={null} planet="ember" onClose={() => undefined} />,
+      )
+    }
+    expect(html()).toContain('Stop at a stock limit')
+    expect(html()).not.toContain('class="stepper"')
+    store.dispatch({ type: 'configure', planet: 'ember', x: 5, y: 5, limit: 40 })
+    expect(html()).toContain('class="stepper"')
+    expect(html()).toContain('value="40"')
+  })
 })

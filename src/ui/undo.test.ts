@@ -164,3 +164,33 @@ describe('undo with a trap building', () => {
     expect(baitOf()).toBe('coal')
   })
 })
+
+describe('undo of an Intake stock limit', () => {
+  it('restores the previous limit, including none', () => {
+    const store = make()
+    const limitOf = () => {
+      const b = store.getState().planets.ember.buildings.find((o) => o.x === 5 && o.y === 5)
+      return b?.kind === 'intake' ? b.limit : undefined
+    }
+    const set = (limit: number | null) => store.dispatch({ type: 'configure', planet: 'ember', x: 5, y: 5, limit })
+    expect(store.dispatch({ type: 'place', planet: 'ember', kind: 'intake', x: 5, y: 5, dir: 1 }).ok).toBe(true)
+    expect(set(40).ok).toBe(true)
+    expect(set(25).ok).toBe(true)
+    expect(store.undo().ok).toBe(true)
+    expect(limitOf()).toBe(40)
+    expect(store.undo().ok).toBe(true)
+    expect(limitOf()).toBeNull()
+    expect(store.redo().ok).toBe(true)
+    expect(limitOf()).toBe(40)
+  })
+
+  it('puts the limit back when a removed Intake is restored', () => {
+    const store = make()
+    store.dispatch({ type: 'place', planet: 'ember', kind: 'intake', x: 5, y: 5, dir: 1 })
+    store.dispatch({ type: 'configure', planet: 'ember', x: 5, y: 5, limit: 12 })
+    expect(store.dispatch({ type: 'remove', planet: 'ember', x: 5, y: 5 }).ok).toBe(true)
+    expect(store.undo().ok).toBe(true)
+    const b = store.getState().planets.ember.buildings.find((o) => o.x === 5 && o.y === 5)
+    expect(b?.kind === 'intake' ? b.limit : undefined).toBe(12)
+  })
+})

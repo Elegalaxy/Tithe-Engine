@@ -1,5 +1,6 @@
 // Depot tiles (plan Step 4, GAME_DESIGN 8.3): intake, dispenser and altar.
 //   Intake: accepts any item from its back, left or right into the planet's stock; emits `intake`.
+//     With a `limit`, it refuses an item (`blocked`) while the planet's stock of that item is at or above it.
 //     The first harness-made item (`made`) sets the `firstLine` milestone; the first made ingot, fuel and
 //     cloth set `firstIngot`, `firstFuel` and `firstCloth`, and the first made resin `firstResin` (passive, read by the tutorial and end summary).
 //   Dispenser: counts its cooldown down; at 0, if an item is set, stock > 0 and the front tile
@@ -36,6 +37,10 @@ export function acceptIntake(
   fromDir: Dir,
 ): boolean {
   if (fromDir === b.dir) return false
+  if (b.limit !== null && (planet.stock[item.type] ?? 0) >= b.limit) {
+    b.status = 'blocked'
+    return false
+  }
   planet.stock[item.type] = (planet.stock[item.type] ?? 0) + 1
   b.status = 'ok'
   state.events.push({ type: 'intake', tick: state.tick, planet: planet.id, item: item.type })

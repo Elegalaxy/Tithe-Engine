@@ -62,6 +62,8 @@ function currentConfig(b: Building): Omit<ConfigCmd, 'type' | 'planet' | 'x' | '
       return { item: b.item }
     case 'trap':
       return { bait: b.bait }
+    case 'intake':
+      return { limit: b.limit }
     case 'harness':
       return { recipe: b.recipe, side2: b.side2 }
     default:
@@ -72,7 +74,7 @@ function currentConfig(b: Building): Omit<ConfigCmd, 'type' | 'planet' | 'x' | '
 function previousConfig(b: Building, cmd: ConfigCmd): Omit<ConfigCmd, 'type' | 'planet' | 'x' | 'y'> {
   const cur = currentConfig(b) as Record<string, unknown>
   const prev: Record<string, unknown> = {}
-  for (const key of ['filterItem', 'item', 'bait', 'recipe', 'side2'] as const) {
+  for (const key of ['filterItem', 'item', 'bait', 'recipe', 'side2', 'limit'] as const) {
     if (cmd[key] !== undefined && key in cur) prev[key] = cur[key]
   }
   return prev

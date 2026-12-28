@@ -6,7 +6,7 @@
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
-import { FEED_UNITS_PER_ITEM } from './constants.ts'
+import { FEED_UNITS_PER_ITEM, MAX_INTAKE_LIMIT } from './constants.ts'
 import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
 import { unlockedRecipes } from './harness.ts'
@@ -202,6 +202,10 @@ function configReason(state: GameState, b: Building, cmd: ConfigCommand, defs: D
       return 'not a bait here'
     }
   }
+  if (cmd.limit !== undefined) {
+    if (b.kind !== 'intake') return 'wrong kind'
+    if (cmd.limit !== null && (!Number.isInteger(cmd.limit) || cmd.limit < 1 || cmd.limit > MAX_INTAKE_LIMIT)) return 'invalid config'
+  }
   if (cmd.side2 !== undefined) {
     if (b.kind !== 'harness') return 'wrong kind'
     if (typeof cmd.side2 !== 'boolean') return 'invalid config'
@@ -226,6 +230,7 @@ function configure(state: GameState, defs: Defs, cmd: ConfigCommand): ApplyOutco
     b.filterItem = cmd.filterItem
   }
   if (b.kind === 'dispenser' && cmd.item !== undefined) b.item = cmd.item
+  if (b.kind === 'intake' && cmd.limit !== undefined) b.limit = cmd.limit
   if (b.kind === 'trap' && cmd.bait !== undefined && cmd.bait !== b.bait) {
     for (const item of heldItems(b, defs)) addStock(planet, item, 1)
     b.buffer = 0
