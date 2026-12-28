@@ -33,7 +33,7 @@ describe('ShipPanel', () => {
       const ctx = { store, ui: createUiStore() } as Ctx
       return renderToStaticMarkup(<ShipPanel ctx={ctx} snap={store.getSnapshot()} />)
     }
-    expect(render(3)).not.toContain('Ship route')
+    expect(render(2)).not.toContain('Ship route')
     const out = render(TIER3_UNLOCK)
     expect(out).toContain('Ship route')
     expect(out).toContain('Everything unloads at every stop. Rime sends on only what its manifest lists.')

@@ -107,8 +107,10 @@ describe('tier 2 played through commands', () => {
     expect(shipCapacity(s, DEFS)).toBe(60)
     run(s, { type: 'setManifest', from: 'mire', item: 'cloth', qty: 60 })
     expect(endView(s, DEFS).title).toBe('Second tithe received')
-    expect(linesReceived(s)).toHaveLength(5)
-    expect(tutorialView(s).current).toBeNull()
+    // All five tier 2 lines, then the third account opens and its tutorial chapter starts.
+    expect(linesReceived(s).map((l) => l.tier)).toEqual([2, 2, 2, 2, 2, 3])
+    const tutorial = tutorialView(s)
+    expect(tutorial.current === null ? null : tutorial.steps[tutorial.current]?.id).toBe('route')
     const saved = parseSave(serialize(s))
     expect(saved.ok && unknownIds(saved.state, DEFS)).toBeNull()
   })
@@ -189,8 +191,8 @@ describe('offline catch-up across the tier 2 completion', () => {
 describe('small display rules', () => {
   it('holds the tribute count at its quota after the last tier', () => {
     const state = createGame(DEFS, 'cap')
-    state.tribute.tier = 3
-    state.tribute.given.censer = 45
+    state.tribute.tier = 4
+    state.tribute.given.reliquary = 45
     expect(tierProgress(state, DEFS)).toMatchObject({ offered: 30, needed: 30 })
   })
 })

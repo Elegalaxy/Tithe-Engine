@@ -266,9 +266,9 @@ describe('reliquary chapter', () => {
     return v.current === null ? null : v.steps[v.current]?.id
   }
 
-  it('is hidden at tribute tiers 1 to 3', () => {
+  it('is hidden at tribute tiers 1 and 2', () => {
     const s = open()
-    for (const tier of [1, 2, 3]) {
+    for (const tier of [1, 2]) {
       s.tribute.tier = tier
       const v = tutorialView(s)
       expect(v.steps.some((r) => r.id === 'route')).toBe(false)

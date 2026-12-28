@@ -23,8 +23,8 @@ function at(tier: number): GameState {
 
 describe('tier 3 recipe unlocks', () => {
   it('locks Wrap and Enshrine before the tier and opens them after', () => {
-    expect(unlockedRecipes(at(3), DEFS, 'spider')).toEqual([])
-    expect(unlockedRecipes(at(3), DEFS, 'beetle')).not.toContain('enshrine')
+    expect(unlockedRecipes(at(2), DEFS, 'spider')).toEqual([])
+    expect(unlockedRecipes(at(2), DEFS, 'beetle')).not.toContain('enshrine')
     expect(unlockedRecipes(at(TIER3_UNLOCK), DEFS, 'spider')).toEqual(['wrap'])
     expect(unlockedRecipes(at(TIER3_UNLOCK), DEFS, 'beetle')).toContain('enshrine')
   })

@@ -15,6 +15,16 @@ describe('linesReceived', () => {
     expect(at(1, 0)).toEqual([])
   })
 
+  it('adds the third account lines at 0, 1, 15 and 30 reliquaries', () => {
+    const third = (reliquary: number): number => {
+      const s = createGame(DEFS, 'lines')
+      s.tribute.tier = 3
+      s.tribute.given = { reliquary }
+      return linesReceived(s).filter((l) => l.tier === 3).length
+    }
+    expect([0, 1, 14, 15, 29, 30].map(third)).toEqual([1, 2, 2, 3, 3, 4])
+  })
+
   it('adds a line at 0, 1, 10, 20 and 30 censers', () => {
     expect(at(2, 0)).toEqual(['opened'])
     expect(at(2, 1)).toEqual(['opened', 'smell'])
@@ -22,6 +32,6 @@ describe('linesReceived', () => {
     expect(at(2, 10)).toHaveLength(3)
     expect(at(2, 20)).toHaveLength(4)
     expect(at(2, 29)).toHaveLength(4)
-    expect(at(3, 30)).toEqual(ASSESSOR_LINES.map((l) => l.id))
+    expect(at(3, 30)).toEqual(ASSESSOR_LINES.filter((l) => l.tier === 2).map((l) => l.id).concat('third'))
   })
 })

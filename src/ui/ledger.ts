@@ -29,9 +29,9 @@ export function ledgerStage(state: GameState, defs: Defs): LedgerStage {
   return 'standing'
 }
 
-/** A tribute good's plural, lower case ("seals"). */
+/** A tribute good's plural, lower case ("seals", "reliquaries"). */
 export function goodsName(defs: Defs, good: ItemId): string {
-  return `${(defs.items[good]?.name ?? good).toLowerCase()}s`
+  return `${(defs.items[good]?.name ?? good).toLowerCase()}s`.replace(/ys$/, 'ies')
 }
 
 /** The same with a capital, for the start of a label ("Seals remitted"). */

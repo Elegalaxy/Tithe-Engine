@@ -24,7 +24,8 @@
 //   Status: empty (no creature), noRecipe, dormant (feed 0), blocked (output full), ok, idle (nothing to do).
 //   Upgrades are bought with `upgradeHarness`, one tier at a time (tuning.harness.upgrades; `tierCompleted`).
 //   Tier 3 has a feed tube: at the start of each step, a rigged creature with room for a whole item takes one
-//     diet item from planet stock (this also wakes a dormant one).
+//     diet item from planet stock (this also wakes a dormant one). While the creature is still fed it leaves
+//     the stock a waiting trap needs as bait (traps.ts trapShort); a dormant one takes it anyway.
 //   Tier 2 and up (only after flags.tier1Complete) has a second output nozzle on the
 //   harness's RIGHT side (`side2Dir`, clockwise of the front) when `side2` is on: output alternates front/side
 //   by `rr` (0 = front next, 1 = side next), falling back to the other when one refuses.
@@ -35,6 +36,7 @@ import { WORK_PER_CYCLE_TICK, cycleTicks, hungerState, workPct } from './creatur
 import { buildingAt, depositAt, neighbor } from './grid.ts'
 import { nextInt } from './rng.ts'
 import { opposite, tryInsert } from './transfer.ts'
+import { trapShort } from './traps.ts'
 import type { Building, Creature, Defs, Dir, GameState, Item, PlanetState, RecipeDef, RecipeId, SpeciesDef, SpeciesId } from './types.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
@@ -130,6 +132,7 @@ function feedTube(defs: Defs, planet: PlanetState, b: Harness, creature: Creatur
   if (b.tier < 3 || creature.feed > defs.tuning.hunger.feedMaxUnits - FEED_UNITS_PER_ITEM) return
   const diet = defs.species[creature.species]?.diet
   if (diet === undefined || (planet.stock[diet] ?? 0) <= 0) return
+  if (creature.feed > 0 && trapShort(planet, defs, diet)) return
   planet.stock[diet] = (planet.stock[diet] ?? 0) - 1
   creature.feed += FEED_UNITS_PER_ITEM
 }

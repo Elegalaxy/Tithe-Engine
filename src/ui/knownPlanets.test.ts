@@ -7,13 +7,15 @@ import { createGame } from '../sim/game.ts'
 import { knownPlanets } from './knownPlanets.ts'
 
 describe('knownPlanets', () => {
-  it('leaves Rime out at tribute tiers 1 to 3 and past the tier table', () => {
+  it('lists Rime from tribute tier 3 on, not before', () => {
     const s = createGame(DEFS, 'dark')
-    for (const tier of [1, 2, 3, 4]) {
+    for (const tier of [1, 2]) {
       s.tribute.tier = tier
       expect(knownPlanets(s, DEFS)).toEqual(['ember', 'mire'])
     }
-    s.tribute.tier = TIER3_UNLOCK
-    expect(knownPlanets(s, DEFS)).toEqual(['ember', 'mire', 'rime'])
+    for (const tier of [TIER3_UNLOCK, 4]) {
+      s.tribute.tier = tier
+      expect(knownPlanets(s, DEFS)).toEqual(['ember', 'mire', 'rime'])
+    }
   })
 })

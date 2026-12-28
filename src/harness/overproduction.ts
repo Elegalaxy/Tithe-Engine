@@ -5,14 +5,14 @@
 //
 // "Needed for tier N" is derived from content, in ONE place (`tierNeeds`): the goods tiers 1..N ask for
 // (tiers[i].needed) expanded through the recipes, plus the ship repair cost, the harness build costs of
-// the stations the player builds, and the fuel of the fewest trips those tiers take (MIN_TIER1_TRIPS, MIN_TIER2_TRIPS).
-// A run with target tier2 (its timeline has a `tier2` entry) is measured against tiers 1 and 2; else tier 1.
+// the stations the player builds, and the fuel of the fewest trips those tiers take (MIN_TIER1_TRIPS and on).
+// A run is measured against every tier up to its target (read from its timeline entries).
 // Creature feeding is left out (it depends on the run), so the figure is a floor, not an exact need;
 // OVERSTOCK_FACTOR gives it the slack: an item is flagged when its end stock exceeds
 // OVERSTOCK_FACTOR x needed.
 // Pure: no console, no process, no clock.
 
-import { EMBER_CENSER, EMBER_SEALS, MIRE_CURE, MIRE_LINE, STATIONS } from './player.ts'
+import { EMBER_CENSER, EMBER_SEALS, EMBER_SHRINE, MIRE_CURE, MIRE_LINE, RIME_LINE, STATIONS } from './player.ts'
 import type { PlayerResult } from './player.ts'
 import { PLANET_IDS } from '../sim/types.ts'
 import type { Defs, ItemId, PlanetId } from '../sim/types.ts'
@@ -23,9 +23,14 @@ export const OVERSTOCK_FACTOR = 2
 export const MIN_TIER1_TRIPS = 2
 /** Further round trips tier 2 takes at least (the resin trips). */
 export const MIN_TIER2_TRIPS = 2
+/** Further loops tier 3 takes at least (the hold forwards 15 shrouds a loop). */
+export const MIN_TIER3_TRIPS = 2
 
 /** The highest tier a run aimed at. */
-export const targetTier = (r: PlayerResult | undefined): number => (r !== undefined && 'tier2' in r.timeline ? 2 : 1)
+export const targetTier = (r: PlayerResult | undefined): number => {
+  if (r === undefined) return 1
+  return 'tier3' in r.timeline ? 3 : 'tier2' in r.timeline ? 2 : 1
+}
 
 /** Total of each item tiers 1..`upTo` consume over the whole game (gross, with recipe inputs expanded), from content only. */
 export function tierNeeds(defs: Defs, upTo: number): Record<ItemId, number> {
@@ -37,7 +42,14 @@ export function tierNeeds(defs: Defs, upTo: number): Record<ItemId, number> {
   for (const tier of tiers) add(tier.good, tier.needed)
   for (const [item, qty] of Object.entries(defs.tuning.ship.repairCost)) add(item, qty)
   add(defs.tuning.ship.fuelItem, (MIN_TIER1_TRIPS + (upTo > 1 ? MIN_TIER2_TRIPS : 0)) * defs.tuning.ship.fuelPerTrip)
-  const built = new Set(upTo > 1 ? [...EMBER_CENSER, ...MIRE_LINE, ...MIRE_CURE] : [...EMBER_SEALS, ...MIRE_LINE])
+  if (upTo > 2) add(defs.tuning.ship.fuelItem, MIN_TIER3_TRIPS * defs.tuning.ship.longRouteFuel)
+  const built = new Set(
+    upTo > 2
+      ? [...EMBER_SHRINE, ...MIRE_LINE, ...MIRE_CURE, ...RIME_LINE]
+      : upTo > 1
+        ? [...EMBER_CENSER, ...MIRE_LINE, ...MIRE_CURE]
+        : [...EMBER_SEALS, ...MIRE_LINE],
+  )
   for (const planet of PLANET_IDS) {
     const count = [...built].filter((id) => STATIONS[id]?.planet === planet).length
     for (const [item, qty] of Object.entries(defs.tuning.harness.buildCost[planet])) add(item, qty * count)

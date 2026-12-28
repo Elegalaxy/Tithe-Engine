@@ -83,7 +83,7 @@ describe('parsePlayerArgs --until', () => {
     expect(two.ok && two.options.until).toBe('tier2')
   })
   it('rejects an unknown target', () => {
-    const r = parsed('--until', 'tier3')
+    const r = parsed('--until', 'tier4')
     expect(!r.ok && r.error).toContain('--until must be one of tier1, tier2')
   })
 })

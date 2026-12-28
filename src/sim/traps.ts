@@ -8,6 +8,7 @@
 // Bait reserve: a dispenser does not take a non-diet bait item (ore) out of stock while a trap set to it waits
 // empty and stock is at or below `baitCost`, so a hungry smelter cannot keep stock under the cost forever.
 // A dispenser facing a trap is never held back; diet items (coal) never are either.
+// The tier 3 feed tube (harness.ts) keeps the same reserve (`trapShort`) while its creature is still fed.
 // Status is derived (`trapStatus`) and also written to `b.status` each tick.
 
 import { rollWild } from './creatures.ts'
@@ -106,6 +107,14 @@ export function stepTraps(state: GameState, defs: Defs, planet: PlanetState): vo
   }
 }
 
+/** A trap set to `item` waits empty and the planet's stock of it is at or below the bait cost. */
+export function trapShort(planet: PlanetState, defs: Defs, item: ItemId): boolean {
+  const waiting = planet.buildings.some(
+    (b) => b.kind === 'trap' && b.bait === item && !b.armed && b.buffer < defs.tuning.trap.baitCost,
+  )
+  return waiting && (planet.stock[item] ?? 0) <= defs.tuning.trap.baitCost
+}
+
 /** True when the dispenser `d` must leave `item` in stock for a waiting trap (see the header). */
 export function baitReserved(planet: PlanetState, defs: Defs, item: ItemId, d: { x: number; y: number; dir: Dir }): boolean {
   const n = neighbor(d.x, d.y, d.dir)
@@ -114,10 +123,6 @@ export function baitReserved(planet: PlanetState, defs: Defs, item: ItemId, d: {
     const front = planet.buildings.find((o) => o.id === frontId)
     if (front !== undefined && front.kind === 'trap') return false
   }
-  const waiting = planet.buildings.some(
-    (b) => b.kind === 'trap' && b.bait === item && !b.armed && b.buffer < defs.tuning.trap.baitCost,
-  )
-  if (!waiting) return false
-  if (Object.values(defs.species).some((sp) => sp.diet === item)) return false
-  return (planet.stock[item] ?? 0) <= defs.tuning.trap.baitCost
+  if (!trapShort(planet, defs, item)) return false
+  return !Object.values(defs.species).some((sp) => sp.diet === item)
 }

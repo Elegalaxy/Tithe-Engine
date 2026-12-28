@@ -270,17 +270,22 @@ export function applyDevPlanet(state: GameState, search: string): GameState {
 }
 
 /**
- * Dev loader: `?tier=2|3` starts as if the earlier tiers were paid: their quotas are given, Mire is
- * reached and unlocked, and the sim's `checkTiers` applies the rewards. UI layer only; never saved.
+ * Dev loader: `?tier=2|3|4` starts as if the earlier tiers were paid: their quotas are given, Mire is
+ * reached and unlocked (4 also unlocks Rime), and the sim's `checkTiers` applies the rewards. UI layer
+ * only; never saved.
  */
 export function applyDevTier(state: GameState, defs: Defs, search: string): GameState {
   const raw = new URLSearchParams(search).get('tier')
-  if (raw !== '2' && raw !== '3') return state
+  if (raw !== '2' && raw !== '3' && raw !== '4') return state
   const next = structuredClone(state)
   for (const tier of defs.tuning.tiers.slice(0, Number(raw) - 1)) next.tribute.given[tier.good] = tier.needed
   next.flags.landedOnMire = true
   next.milestones.landedOnMire = next.tick
   next.planets.mire.unlocked = true
+  if (raw === '4') {
+    next.milestones.landedOnRime = next.tick
+    next.planets.rime.unlocked = true
+  }
   checkTiers(next, defs)
   next.events = []
   return next

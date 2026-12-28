@@ -150,13 +150,18 @@ describe('applyDevTier', () => {
     expect(two.tribute.tier).toBe(2)
     expect(two.flags).toMatchObject({ landedOnMire: true, tier1Complete: true })
     expect(two.planets.mire.unlocked).toBe(true)
-    expect(applyDevTier(before, DEFS, '?tier=3').tribute.tier).toBe(3)
+    const three = applyDevTier(before, DEFS, '?tier=3')
+    expect(three.tribute.tier).toBe(3)
+    expect(three.planets.rime.unlocked).toBe(false)
+    const four = applyDevTier(before, DEFS, '?tier=4')
+    expect(four.tribute.tier).toBe(4)
+    expect(four.planets.rime.unlocked).toBe(true)
     expect(before).toEqual(fresh())
   })
 
   it('ignores a missing or unknown value', () => {
     const before = fresh()
-    for (const q of ['', '?tier=1', '?tier=4', '?tier=x']) expect(applyDevTier(before, DEFS, q)).toBe(before)
+    for (const q of ['', '?tier=1', '?tier=5', '?tier=x']) expect(applyDevTier(before, DEFS, q)).toBe(before)
   })
 })
 

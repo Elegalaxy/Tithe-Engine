@@ -1,4 +1,4 @@
-// The Assessors' correspondence (plan T2-5): five lines that hint at the creature-farm past without
+// The Assessors' correspondence (plan T2-5, P3-7): lines, per tier, that hint at the creature-farm past without
 // stating it. A line is received once its tribute tier is being paid and `atGiven` of that tier's good
 // have been given, or once that tier is behind. Derived from state alone, so there is no save field.
 
@@ -13,6 +13,10 @@ export const ASSESSOR_LINES: readonly AssessorLine[] = [
   { id: 'stables', tier: 2, atGiven: 10, text: 'Earlier holdings were also diligent. Their stables were larger.' },
   { id: 'names', tier: 2, atGiven: 20, text: 'It is noted that the holding names its creatures. This was once discouraged.' },
   { id: 'farm', tier: 2, atGiven: TUNING.tiers[1]?.needed ?? 30, text: 'The account is satisfied. Ember has always been a productive farm.' },
+  { id: 'third', tier: 3, atGiven: 0, text: 'The third account is opened. Reliquaries are required. What is placed in them is already accounted for.' },
+  { id: 'notEmpty', tier: 3, atGiven: 1, text: 'The first reliquary was not empty. This is as expected.' },
+  { id: 'rimeHolding', tier: 3, atGiven: 15, text: 'Rime was a holding once. Its creatures were transferred.' },
+  { id: 'kept', tier: 3, atGiven: TUNING.tiers[2]?.needed ?? 30, text: 'The account is satisfied. The holding is reminded that it, too, is kept.' },
 ]
 
 /** Lines received so far, oldest first. */

@@ -35,7 +35,6 @@ export const TUNING: Tuning = {
       mire: { ingot: 4 },
       rime: { cloth: 6 },
     },
-    // Tier 3 is out of reach until the tribute has a third tier (P3-7).
     upgrades: [
       { cost: { ingot: 8, cloth: 4 }, essence: 5, completedTier: 1 },
       { cost: { censer: 4 }, essence: 10, completedTier: 3 },
@@ -95,9 +94,9 @@ export const TUNING: Tuning = {
   shield: {
     enabled: true,
     startPoints: 100,
-    // 1200 units = 1 point; 2 units/tick = 1 point per minute.
-    // Lookups clamp to the last entry, so tier 3 stays at 1.5/min; 4 (2/min) returns with tier 3.
-    drainUnitsPerTick: [2, 3],
+    // 1200 units = 1 point; 2 units/tick = 1 point per minute. Tier 3 (2/min) starts on the first
+    // landing on Rime (shield.ts drainTier).
+    drainUnitsPerTick: [2, 3, 4],
     sealShieldPoints: 2,
     warnAtPoints: [50, 25],
     cutBelowPoints: 25,
@@ -107,19 +106,21 @@ export const TUNING: Tuning = {
     lockdownEndsAtPoints: 10,
   },
   // GAME_DESIGN 11 tier table: tier 1 = 25 seals, +2 shield each, +2 pen slots per planet;
-  // tier 2 = 30 censers, +3 shield each, then the hold takes 60 and both planets grow to 12 x 12.
+  // tier 2 = 30 censers, +3 shield each, then the hold takes 60 and both planets grow to 12 x 12;
+  // tier 3 = 30 reliquaries, +4 shield each, then harness tier 3 is permitted.
   tiers: [
     { good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2, harnessTier: 2 },
     { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0, shipCapacity: 60, expandGrid: true },
+    { good: 'reliquary', needed: 30, shieldPerGood: 4, bonusSlotsPerPlanet: 0, harnessTier: 3 },
   ],
-  // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% of online drain
-  // (7.5% returns with tier 3; lookups clamp to the last entry);
+  // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% / 7.5% of online drain
+  // by tier;
   // meters set to 30% after more than 2 h; rolling 10-minute flow window of 11 samples; hidden tab > 60 s.
   offline: {
     capTicks: 8 * HOUR,
     fullRateTicks: 2 * HOUR,
     overflowPct: 50,
-    shieldDrainPermille: [150, 100],
+    shieldDrainPermille: [150, 100, 75],
     hungryAfterTicks: 2 * HOUR,
     hungryMeterPct: 30,
     flowWindowTicks: 10 * MINUTE,

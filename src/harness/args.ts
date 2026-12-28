@@ -3,7 +3,7 @@
 // `--player` mode also takes `--policy floor|casual|slow` (default floor): floor is the perfect bot,
 // casual adds human-like imperfections, slow is a much lazier casual player used to exercise the
 // shield cut and lockdown (see player.ts). `slow` defaults to a longer minutes cap (SLOW_MINUTES_DEFAULT).
-// `--until tier1|tier2` (default tier1) picks the tribute tier at which a run is finished.
+// `--until tier1|tier2|tier3` (default tier1) picks the tribute tier at which a run is finished.
 
 export const USAGE = [
   'usage: npm run sim -- --layout <name> --seed <text> --minutes <1-600>',
@@ -59,7 +59,7 @@ export const SLOW_MINUTES_DEFAULT = 240
 export const POLICIES = ['floor', 'casual', 'slow'] as const
 export type Policy = (typeof POLICIES)[number]
 
-export const TARGETS = ['tier1', 'tier2'] as const
+export const TARGETS = ['tier1', 'tier2', 'tier3'] as const
 export type Target = (typeof TARGETS)[number]
 
 export type PlayerCliOptions = {

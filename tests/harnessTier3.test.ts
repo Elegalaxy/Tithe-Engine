@@ -1,10 +1,9 @@
 // Harness tier 3 (rime-tier-3 plan, P3-5): the upgrade gate and cost, x2.0 output and 6 input batches, the
 // feed tube, the second output, refund and undo, the save round trip and the receipt reward. It spans sim,
-// content, save and UI, so it lives in tests/. Dark: tribute tiers 1 to 3 cannot buy it.
+// content, save and UI, so it lives in tests/. Tribute tiers 1 to 3 cannot buy it.
 
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../src/content/index.ts'
-import { TIER3_UNLOCK } from '../src/content/release.ts'
 import { parseSave, serialize } from '../src/persist/save.ts'
 import { applyCommand } from '../src/sim/commands.ts'
 import { FEED_UNITS_PER_ITEM } from '../src/sim/constants.ts'
@@ -16,6 +15,9 @@ import type { Building, Command, GameState, HarnessTier } from '../src/sim/types
 import { applyGroup, inverseOf } from '../src/ui/undo.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
+
+/** The tribute tier once tier 3 has been paid. */
+const TIER3_DONE = 4
 
 const at = { planet: 'ember' as const, x: 1, y: 2 }
 const upgrade: Command = { type: 'upgradeHarness', ...at }
@@ -35,7 +37,7 @@ const reason = (s: GameState, cmd: Command): string | null => {
 const harness = (s: GameState): Harness => s.planets.ember.buildings.find((b) => b.x === at.x && b.y === at.y) as Harness
 
 /** An empty harness on a coal seam, with everything both upgrades cost, at the given tribute tier. */
-function game(tribute: number = TIER3_UNLOCK): GameState {
+function game(tribute: number = TIER3_DONE): GameState {
   const s = createGame(DEFS, 'tier3')
   s.flags.tier1Complete = tribute > 1
   s.tribute.tier = tribute
@@ -90,6 +92,19 @@ describe('harness tier 3 gate', () => {
 })
 
 describe('harness tier 3 effects', () => {
+  it('feed tube leaves a waiting trap its bait while the creature is fed, and takes it once dormant', () => {
+    const bait = DEFS.tuning.trap.baitCost
+    for (const [feed, left] of [[FEED_UNITS_PER_ITEM, bait], [0, bait - 1]] as const) {
+      const s = rigged(3, feed)
+      harness(s).output = []
+      const trap = s.planets.ember.buildings.find((b) => b.kind === 'trap')!
+      Object.assign(trap, { bait: 'coal', buffer: 0, armed: false })
+      s.planets.ember.stock.coal = bait
+      step(s)
+      expect(s.planets.ember.stock.coal).toBe(left)
+    }
+  })
+
   it('works at x2.0 and holds 6 batches', () => {
     expect(workPct({ feed: max }, 3, false, DEFS) * 100).toBe(workPct({ feed: max }, 1, false, DEFS) * 200)
     expect(DEFS.tuning.harness.inputBatches).toEqual([2, 4, 6])
