@@ -23,7 +23,7 @@ describe('paletteCost', () => {
     const mireTrap = s.planets.mire.buildings.find((b) => b.kind === 'trap')
     expect(mireTrap).toBeDefined()
     const removed = applyCommand(s, DEFS, { type: 'remove', planet: 'mire', x: mireTrap?.x ?? 0, y: mireTrap?.y ?? 0 })
-    expect(paletteCost(removed.state, DEFS, 'mire', 'trap')).toEqual({ cost: {}, freeNote: '(1 of 1 left)' })
+    expect(paletteCost(removed.state, DEFS, 'mire', 'trap')).toEqual({ cost: {}, freeNote: '(1 of 2 left)' })
   })
 
   it('leaves other kinds at their content price', () => {

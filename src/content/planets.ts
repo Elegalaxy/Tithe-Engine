@@ -44,9 +44,12 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
       { x: 1, y: 6, item: 'spores' },
     ],
     slots: 6,
-    freeTraps: 1,
-    trapTiles: [{ x: 2, y: 0 }],
-    startStock: {},
+    freeTraps: 2,
+    trapTiles: [
+      { x: 2, y: 0 },
+      { x: 3, y: 0 },
+    ],
+    startStock: { spores: 6 },
     startsUnlocked: false,
     expansion: {
       width: 12,

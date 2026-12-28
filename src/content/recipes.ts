@@ -9,7 +9,7 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
   stamp: { id: 'stamp', name: 'Stamp', inputs: { ingot: 3, cloth: 1 }, output: 'seal', baseTicks: 60 },
   weave: { id: 'weave', name: 'Weave', inputs: { spores: 3 }, output: 'cloth', baseTicks: 80 },
   cure: { id: 'cure', name: 'Cure', inputs: { spores: 4 }, output: 'resin', baseTicks: 80, unlockTier: 2 },
-  cast: { id: 'cast', name: 'Cast', inputs: { seal: 1, resin: 1, coal: 24 }, output: 'censer', baseTicks: 100, unlockTier: 2 },
+  cast: { id: 'cast', name: 'Cast', inputs: { seal: 1, resin: 1, coal: 30 }, output: 'censer', baseTicks: 100, unlockTier: 2 },
 }
 
 /** GAME_DESIGN 9: mole and grub harvest cycle, 6 s. */
