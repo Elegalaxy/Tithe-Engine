@@ -14,6 +14,7 @@
 
 import { EMBER_CENSER, EMBER_SEALS, MIRE_CURE, MIRE_LINE, STATIONS } from './player.ts'
 import type { PlayerResult } from './player.ts'
+import { PLANET_IDS } from '../sim/types.ts'
 import type { Defs, ItemId, PlanetId } from '../sim/types.ts'
 
 /** An item is flagged as overproduced when end stock exceeds this many times what tier 1 needs. */
@@ -26,8 +27,6 @@ export const MIN_TIER2_TRIPS = 2
 /** The highest tier a run aimed at. */
 export const targetTier = (r: PlayerResult | undefined): number => (r !== undefined && 'tier2' in r.timeline ? 2 : 1)
 
-const PLANETS = ['ember', 'mire'] as const
-
 /** Total of each item tiers 1..`upTo` consume over the whole game (gross, with recipe inputs expanded), from content only. */
 export function tierNeeds(defs: Defs, upTo: number): Record<ItemId, number> {
   const need: Record<ItemId, number> = {}
@@ -39,7 +38,7 @@ export function tierNeeds(defs: Defs, upTo: number): Record<ItemId, number> {
   for (const [item, qty] of Object.entries(defs.tuning.ship.repairCost)) add(item, qty)
   add(defs.tuning.ship.fuelItem, (MIN_TIER1_TRIPS + (upTo > 1 ? MIN_TIER2_TRIPS : 0)) * defs.tuning.ship.fuelPerTrip)
   const built = new Set(upTo > 1 ? [...EMBER_CENSER, ...MIRE_LINE, ...MIRE_CURE] : [...EMBER_SEALS, ...MIRE_LINE])
-  for (const planet of PLANETS) {
+  for (const planet of PLANET_IDS) {
     const count = [...built].filter((id) => STATIONS[id]?.planet === planet).length
     for (const [item, qty] of Object.entries(defs.tuning.harness.buildCost[planet])) add(item, qty * count)
   }
@@ -76,7 +75,7 @@ export type OverproductionReport = { reachedTier1: boolean; threshold: number; r
 export function overproductionReport(r: PlayerResult, defs: Defs): OverproductionReport {
   const needs = tierNeeds(defs, targetTier(r))
   const rows: OverRow[] = []
-  for (const planet of PLANETS) {
+  for (const planet of PLANET_IDS) {
     for (const item of defs.itemOrder) {
       if (defs.items[item]?.tributeTier !== undefined) continue
       const end = r.stock[planet][item] ?? 0
@@ -122,7 +121,7 @@ export type OverBatch = { threshold: number; seeds: number; rows: OverBatchRow[]
 export function overproductionBatch(results: PlayerResult[], defs: Defs, pct: (sorted: number[], p: number) => number): OverBatch {
   const needs = tierNeeds(defs, targetTier(results[0]))
   const rows: OverBatchRow[] = []
-  for (const planet of PLANETS) {
+  for (const planet of PLANET_IDS) {
     for (const item of defs.itemOrder) {
       if (defs.items[item]?.tributeTier !== undefined) continue
       const ends = results.map((r) => r.stock[planet][item] ?? 0).sort((a, b) => a - b)

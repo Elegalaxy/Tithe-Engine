@@ -1,6 +1,6 @@
 // The tick loop (plan Step 4). `runTicks` clones the state once and steps the clone.
 // Each tick, in this order (plan section 5): (1) events are cleared; (2) for each planet
-// [ember, mire]: every creature of the planet drains feed (even blocked or idle), then buildings update in `updateOrder` order then trough refill and penned feeding, traps (traps.ts), eggs (Step 11), pen drops, coal relief (pen.ts), then buildings; (3) ship (ship.ts), then shield and flow hooks (empty until their steps);
+// [ember, mire, rime]: every creature of the planet drains feed (even blocked or idle), then buildings update in `updateOrder` order then trough refill and penned feeding, traps (traps.ts), eggs (Step 11), pen drops, coal relief (pen.ts), then buildings; (3) ship (ship.ts), then shield and flow hooks (empty until their steps);
 // (4) `state.tick` advances. Rules:
 //   - Belt: every tuning.logistics.beltStepTicks ticks on the global tick, slot 1 pushes to the
 //     front neighbour with tryInsert, then slot 0 moves to slot 1 if empty. An item moves at most
@@ -22,9 +22,8 @@ import { stepShield } from './shield.ts'
 import { stepShip } from './ship.ts'
 import { stepTraps } from './traps.ts'
 import { opposite, tryInsert } from './transfer.ts'
-import type { Building, Defs, GameState, PlanetId, PlanetState, SimEvent } from './types.ts'
-
-const PLANET_IDS: PlanetId[] = ['ember', 'mire']
+import { PLANET_IDS } from './types.ts'
+import type { Building, Defs, GameState, PlanetState, SimEvent } from './types.ts'
 
 type BeltBuilding = Extract<Building, { kind: 'belt' }>
 

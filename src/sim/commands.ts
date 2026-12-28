@@ -85,6 +85,7 @@ function newBuilding(kind: PlaceCommand['kind'], id: number, x: number, y: numbe
     case 'filter':
       return { ...base, kind, filterItem: null, buf: null }
     case 'intake':
+      return { ...base, kind, limit: null }
     case 'altar':
       return { ...base, kind }
     case 'dispenser':

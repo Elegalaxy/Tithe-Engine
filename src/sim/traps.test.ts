@@ -9,13 +9,13 @@ import { acceptTrap, baitReserved, trapStatus } from './traps.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Command, Defs, GameState, Trap } from './types.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap']
 
 const DEFS: Defs = {
   buildings: {
     ...(Object.fromEntries(KINDS.map((kind) => [kind, { kind, name: kind, cost: FREE }])) as Defs['buildings']),
-    trap: { kind: 'trap', name: 'Trap', cost: { ember: { ingot: 5 }, mire: { ingot: 5 } } },
+    trap: { kind: 'trap', name: 'Trap', cost: { ember: { ingot: 5 }, mire: { ingot: 5 }, rime: { cloth: 5 } } },
   },
   items: {
     coal: { id: 'coal', name: 'Coal' },
@@ -50,6 +50,7 @@ const DEFS: Defs = {
       deposits: [{ x: 1, y: 2, item: 'coal' }],
       slots: 4, freeTraps: 2, startStock: {}, startsUnlocked: true,
     },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
     mire: {
       id: 'mire', name: 'Mire', width: 12, height: 8,
       deposits: [{ x: 1, y: 1, item: 'spores' }],
@@ -65,7 +66,7 @@ const DEFS: Defs = {
     harness: { outputPct: [100, 150], inputBatches: [2, 4], harvesterOutputCap: 2 },
     pen: { slotBuyAmount: 2, slotBuyCosts: [10, 20, 40], troughCap: 10, penDropTicks: 200, essenceAppetiteBase: 11 },
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
-    ship: { defaultManifest: { ember: {}, mire: {} } },
+    ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },
     trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 }, bufferCap: 6 },
     shield: { startPoints: 100, lockdownWorkPct: 50 },
   } as unknown as Defs['tuning'],
@@ -304,6 +305,7 @@ describe('trapTiles', () => {
       planets: {
         ember: { ...DEFS.planets.ember, trapTiles: [{ x: 2, y: 0 }, { x: 3, y: 0 }] },
         mire: { ...DEFS.planets.mire, freeTraps: 1, trapTiles: [{ x: 2, y: 0 }] },
+        rime: DEFS.planets.rime,
       },
     }
     const s = createGame(defs, 'tiles')
@@ -315,7 +317,7 @@ describe('trapTiles', () => {
     expect(s.planets.ember.tiles[2]).toBe(1)
     expect(s.planets.ember.tiles[3]).toBe(2)
     expect(s.planets.mire.tiles[2]).toBe(3)
-    expect(s.version).toBe(3)
+    expect(s.version).toBe(4)
   })
 })
 

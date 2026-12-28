@@ -11,7 +11,7 @@ import { runTicks } from '../sim/tick.ts'
 import type { Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
 
 export type RunOptions = { layout: string; seed: string; minutes: number }
-export type MinuteLine = { minute: number; ember: Record<ItemId, number>; mire: Record<ItemId, number> }
+export type MinuteLine = { minute: number; ember: Record<ItemId, number>; mire: Record<ItemId, number>; rime: Record<ItemId, number> }
 export type RunResult = { lines: MinuteLine[]; hash: string; state: GameState }
 
 export const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
@@ -38,7 +38,7 @@ export function runMinutes(defs: Defs, opts: RunOptions): RunResult {
   const lines: MinuteLine[] = []
   for (let m = 1; m <= opts.minutes; m += 1) {
     state = runTicks(state, defs, TICKS_PER_MINUTE)
-    lines.push({ minute: m, ember: stockOf(state, 'ember'), mire: stockOf(state, 'mire') })
+    lines.push({ minute: m, ember: stockOf(state, 'ember'), mire: stockOf(state, 'mire'), rime: stockOf(state, 'rime') })
   }
   return { lines, hash: stateHash(state), state }
 }
@@ -50,7 +50,7 @@ function formatStock(stock: Record<ItemId, number>, order: ItemId[]): string {
 
 export function formatMinute(line: MinuteLine, order: ItemId[]): string {
   const mm = String(line.minute).padStart(2, '0')
-  return `[sim] t=${mm}:00 ember${formatStock(line.ember, order)} mire${formatStock(line.mire, order)}`
+  return `[sim] t=${mm}:00 ember${formatStock(line.ember, order)} mire${formatStock(line.mire, order)} rime${formatStock(line.rime, order)}`
 }
 
 /** Output lines of a run: one per minute plus the final hash. */

@@ -11,13 +11,13 @@
 // below `nextId`, eggs hatching in the future, armed trap buildings holding bait, flow samples, rng streams.
 // The validated object itself is returned, so key order (and with it `stateHash`) survives a round trip.
 
-import { RNG_STREAM_NAMES } from '../sim/types.ts'
+import { PLANET_IDS, RNG_STREAM_NAMES } from '../sim/types.ts'
 import type { GameState } from '../sim/types.ts'
 
 export const SAVE_KEY = 'tithe-engine.save.v1'
 /** The raw text of a save that failed to load is kept here so it is not lost. */
 export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
 
@@ -33,10 +33,11 @@ const MAX_DEPTH = 24
 const MAX_TRAIT = 10
 const MAX_NUM = Number.MAX_SAFE_INTEGER
 
-const PLANETS = ['ember', 'mire'] as const
 const KINDS = ['belt', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness', 'trap']
 const STATUSES = ['ok', 'idle', 'blocked', 'dormant', 'noRecipe', 'empty']
-const SHIP_AT = ['ember', 'mire', 'toMire', 'toEmber']
+const SHIP_AT = [...PLANET_IDS, 'toMire', 'toEmber', 'toRime']
+const ROUTES = ['short', 'long']
+const MAX_INTAKE_LIMIT = 9999
 const HOSTILE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 type Obj = Record<string, unknown>
@@ -175,7 +176,7 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
     splitter: ['buf', 'rr'],
     merger: ['buf', 'rr'],
     filter: ['filterItem', 'buf'],
-    intake: [],
+    intake: ['limit'],
     altar: [],
     dispenser: ['item', 'cooldown'],
     trap: ['bait', 'buffer', 'progress', 'armed'],
@@ -208,12 +209,15 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
       maybeId(o.filterItem, `${path}.filterItem`)
       maybeItem(o.buf, `${path}.buf`, ctx)
       break
+    case 'intake':
+      if (o.limit !== null) int(o.limit, `${path}.limit`, 1, MAX_INTAKE_LIMIT)
+      break
     case 'dispenser':
       maybeId(o.item, `${path}.item`)
       int(o.cooldown, `${path}.cooldown`)
       break
     case 'harness':
-      int(o.tier, `${path}.tier`, 1, 2)
+      int(o.tier, `${path}.tier`, 1, 3)
       if (o.creatureId !== null) creatureId = int(o.creatureId, `${path}.creatureId`, 1, ctx.nextId - 1)
       maybeId(o.recipe, `${path}.recipe`)
       counts(o.input, `${path}.input`)
@@ -311,7 +315,7 @@ function creature(v: unknown, path: string, ctx: Ctx): { id: number; planet: str
   const o = exact(v, path, ['id', 'species', 'planet', 'speed', 'yield', 'appetite', 'feed', 'rig', 'dropProgress', 'dropIndex'])
   const id = int(o.id, `${path}.id`, 1, ctx.nextId - 1)
   idStr(o.species, `${path}.species`)
-  const planetId = oneOf(o.planet, `${path}.planet`, PLANETS)
+  const planetId = oneOf(o.planet, `${path}.planet`, PLANET_IDS)
   traits({ speed: o.speed, yield: o.yield, appetite: o.appetite }, path)
   int(o.feed, `${path}.feed`, 0, 100_000_000)
   const rig = o.rig === null ? null : int(o.rig, `${path}.rig`, 1, ctx.nextId - 1)
@@ -321,14 +325,15 @@ function creature(v: unknown, path: string, ctx: Ctx): { id: number; planet: str
 }
 
 function ship(v: unknown): void {
-  const o = exact(v, 'state.ship', ['repaired', 'at', 'timer', 'cargo', 'manifest', 'trips'])
+  const o = exact(v, 'state.ship', ['repaired', 'at', 'timer', 'cargo', 'manifest', 'trips', 'route'])
   bool(o.repaired, 'state.ship.repaired')
   oneOf(o.at, 'state.ship.at', SHIP_AT)
   int(o.timer, 'state.ship.timer')
   counts(o.cargo, 'state.ship.cargo')
-  const m = exact(o.manifest, 'state.ship.manifest', PLANETS)
-  for (const id of PLANETS) counts(m[id], `state.ship.manifest.${id}`)
+  const m = exact(o.manifest, 'state.ship.manifest', PLANET_IDS)
+  for (const id of PLANET_IDS) counts(m[id], `state.ship.manifest.${id}`)
   int(o.trips, 'state.ship.trips')
+  oneOf(o.route, 'state.ship.route', ROUTES)
 }
 
 const EVENT_TYPES = [
@@ -364,18 +369,18 @@ export function validateState(v: unknown): GameState {
   const ctx: Ctx = { nextId }
   int(s.essence, 'state.essence')
 
-  const planets = exact(s.planets, 'state.planets', PLANETS)
+  const planets = exact(s.planets, 'state.planets', PLANET_IDS)
   const planetInfo = {} as Record<string, PlanetInfo>
   const owned = new Set<number>()
   const claim = (id: number, path: string): void => {
     if (owned.has(id)) bad(path, `id ${id} is used twice`)
     owned.add(id)
   }
-  for (const id of PLANETS) {
+  for (const id of PLANET_IDS) {
     planetInfo[id] = planet(planets[id], id, tick, ctx)
     planetInfo[id].buildingIds.forEach((b) => claim(b, `state.planets.${id}.buildings`))
   }
-  for (const id of PLANETS) planetInfo[id].eggs.forEach((e) => claim(e.id, `state.planets.${id}.eggs`))
+  for (const id of PLANET_IDS) planetInfo[id].eggs.forEach((e) => claim(e.id, `state.planets.${id}.eggs`))
 
   const creatures = new Map<number, { planet: string; rig: number | null }>()
   arr(s.creatures, 'state.creatures', 10_000).forEach((c, i) => {
@@ -391,7 +396,7 @@ export function validateState(v: unknown): GameState {
     if (h === undefined) bad(`state.creatures (id ${id})`, `is rigged into missing harness ${c.rig}`)
     if (h.creatureId !== id) bad(`state.creatures (id ${id})`, `harness ${c.rig} does not hold it`)
   }
-  for (const pid of PLANETS) {
+  for (const pid of PLANET_IDS) {
     for (const h of planetInfo[pid].harnesses.values()) {
       if (h.creatureId === null) continue
       const c = creatures.get(h.creatureId)
@@ -527,7 +532,67 @@ function migrateV2(env: Obj): Obj {
   return { ...env, version: 3 }
 }
 
-export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2 }
+/**
+ * v3 -> v4 (three planets): adds Rime as `createGame` built it at this version (frozen literals, since persist
+ * cannot see content; the free trap takes the next id), its ship manifest, `ship.route` and `limit: null` on
+ * every intake. Rime gets 8 pen slots once tier 1 is complete (that bonus covers every planet), else 6.
+ * Only a well-formed v3 state is converted; anything else is left at v3 for the validator to reject.
+ */
+function migrateV3(env: Obj): Obj {
+  const state = env.state
+  if (isObj(state) && state.version === 3 && isWellFormedV3(state)) {
+    const { planets, tribute, ship, nextId } = state
+    for (const p of Object.values(planets)) {
+      if (!isObj(p) || !Array.isArray(p.buildings)) continue
+      for (const b of p.buildings) if (isObj(b) && b.kind === 'intake') b.limit = null
+    }
+    planets.rime = v3Rime(nextId, tribute.tier >= 2 ? 8 : 6)
+    state.nextId = nextId + 1
+    ship.manifest.rime = { resin: 15, cloth: 15, shroud: 15 }
+    ship.route = 'short'
+    state.version = 4
+  }
+  return { ...env, version: 4 }
+}
+
+type WellFormedV3 = Obj & { planets: Obj; tribute: { tier: number }; ship: Obj & { manifest: Obj }; nextId: number }
+
+/** The parts `migrateV3` writes to have v3 shapes and hold none of the v4 fields. */
+function isWellFormedV3(state: Obj): state is WellFormedV3 {
+  const { planets, tribute, ship, nextId } = state
+  if (!isObj(planets) || 'rime' in planets) return false
+  if (!isObj(tribute) || typeof tribute.tier !== 'number' || !Number.isSafeInteger(tribute.tier)) return false
+  if (!isObj(ship) || 'route' in ship || !isObj(ship.manifest) || 'rime' in ship.manifest) return false
+  if (typeof nextId !== 'number' || !Number.isSafeInteger(nextId) || nextId < 1) return false
+  return Object.values(planets).every(
+    (p) => !isObj(p) || !Array.isArray(p.buildings) || p.buildings.every((b) => !isObj(b) || !('limit' in b)),
+  )
+}
+
+function v3Rime(trapId: number, slots: number): Obj {
+  const width = 12
+  const height = 12
+  const tiles = new Array<number | null>(width * height).fill(null)
+  tiles[2] = trapId
+  return {
+    id: 'rime',
+    unlocked: false,
+    size: { width, height },
+    tiles,
+    deposits: [1, 2, 5, 6, 9, 10].map((y) => ({ x: 1, y, item: 'salt' })),
+    buildings: [
+      { id: trapId, kind: 'trap', x: 2, y: 0, dir: 1, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false },
+    ],
+    stock: {},
+    slots,
+    slotBuys: 0,
+    trough: 0,
+    eggs: [],
+    flow: [],
+  }
+}
+
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2, 3: migrateV3 }
 
 /** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
 export function serialize(state: GameState, savedAtMs = 0): string {

@@ -213,7 +213,7 @@ describe('tier 2 rewards: hold 60 and a 12 x 12 grid', () => {
   it('raises the hold and the quota limit from 40 to 60 only after tier 2', () => {
     const quota: Command = { type: 'setManifest', from: 'mire', item: 'cloth', qty: 60 }
     const load = (s: GameState): number => {
-      s.ship = { ...s.ship, repaired: true, at: 'mire', manifest: { ember: {}, mire: { cloth: 60 } } }
+      s.ship = { ...s.ship, repaired: true, at: 'mire', manifest: { ember: {}, mire: { cloth: 60 }, rime: {} } }
       s.planets.mire.stock.cloth = 100
       return runTicks(s, DEFS, 1).planets.mire.stock.cloth ?? 0
     }

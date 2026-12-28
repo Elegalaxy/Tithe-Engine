@@ -27,7 +27,7 @@ import {
   type StorageLike,
 } from './save.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap']
 const HOUR = 36000
 
@@ -56,6 +56,7 @@ const DEFS: Defs = {
       deposits: [{ x: 1, y: 2, item: 'coal' }],
       slots: 4, freeTraps: 2, startStock: { coal: 12, ore: 6 }, startsUnlocked: true,
     },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
     mire: {
       id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [],
       slots: 4, freeTraps: 1, startStock: {}, startsUnlocked: false,
@@ -72,7 +73,7 @@ const DEFS: Defs = {
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
     ship: {
       repairCost: { ingot: 4 }, capacity: 40, travelTicks: 1200, dockWaitTicks: 600, fuelPerTrip: 4, fuelItem: 'fuel',
-      defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 } },
+      defaultManifest: { ember: { coal: 10 }, mire: { cloth: 40 }, rime: {} },
     },
     breeding: { essenceCost: 8, incubationTicks: 900, mutationPct: 20, mutationStep: 1 },
     trap: { catchTicks: 600, baitCost: 3, extraTrapCost: { ingot: 5 }, bufferCap: 6 },
@@ -260,7 +261,7 @@ describe('versions', () => {
 
   it('rejects a save from a future version with a clear reason', () => {
     const env = good()
-    env.version = 4
+    env.version = 5
     const r = parseSave(JSON.stringify(env))
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/newer version/)
@@ -277,7 +278,7 @@ describe('versions', () => {
 
   it('rejects a state with the wrong inner version', () => {
     const env = good()
-    env.state.version = 4
+    env.state.version = 3
     expect(parseSave(JSON.stringify(env)).ok).toBe(false)
     const old = good()
     old.state.version = 1
@@ -285,8 +286,8 @@ describe('versions', () => {
   })
 
   it('has a migration hook that runs for older versions', () => {
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2'])
-    expect(SAVE_VERSION).toBe(3)
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3'])
+    expect(SAVE_VERSION).toBe(4)
     // Version 0 is below the supported floor, so it is refused rather than migrated.
     const env = good()
     env.version = 0
@@ -371,7 +372,7 @@ describe('rejections (none may throw)', () => {
     ['belt item without type', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'belt').slots[0] = { id: 1 })],
     ['belt item id from the future', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'belt').slots[0] = { id: 9999, type: 'coal' })],
     ['dispenser negative cooldown', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'dispenser').cooldown = -1)],
-    ['harness bad tier', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').tier = 3)],
+    ['harness bad tier', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').tier = 4)],
     ['harness input negative', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').input = { ore: -1 })],
     ['harness holds missing creature', (s) => (s.planets.ember.buildings.find((b: any) => b.kind === 'harness').creatureId = 500), /integer|missing/],
     ['harness holds creature that is not rigged', (s) => (s.creatures[0].rig = null), /not rigged|does not hold|missing/],
@@ -536,8 +537,27 @@ describe('trap building in a save (TB1)', () => {
 
 type V1Trap = { bait: string | null; progress: number; armed: boolean }
 
+/** Take the v4 additions out of a current state (`nextId` is left alone). */
+function toV3(s: Record<string, any>): void {
+  s.version = 3
+  delete s.planets.rime
+  delete s.ship.route
+  delete s.ship.manifest.rime
+  for (const p of Object.values(s.planets) as any[]) for (const b of p.buildings) if (b.kind === 'intake') delete b.limit
+}
+
+/** A state without what a migration adds (Rime and the id its trap took), for comparing with the original. */
+function withoutRime(state: GameState): unknown {
+  const s = structuredClone(state) as unknown as Record<string, any>
+  delete s.planets.rime
+  delete s.ship.manifest.rime
+  delete s.nextId
+  return s
+}
+
 /** Put a current state back into the v2 tribute shape: a seal count, `endSeen`, numeric flow samples. */
 function toV2(s: Record<string, any>): void {
+  toV3(s)
   const seals = s.tribute.given.seal ?? 0
   s.version = 2
   s.tribute = { tier: s.tribute.tier, offered: seals, offeredTotal: seals }
@@ -568,7 +588,7 @@ describe('migration v1 to v2', () => {
     ]))
     if (!r.ok) throw new Error(r.reason)
     expect(r.savedAtMs).toBe(99)
-    expect(r.state.version).toBe(3)
+    expect(r.state.version).toBe(4)
     expect(r.state.tribute).toEqual({ tier: 1, given: {} })
     expect(r.state.flags.receiptSeen).toBe(0)
     expect('traps' in r.state.planets.ember).toBe(false)
@@ -578,7 +598,7 @@ describe('migration v1 to v2', () => {
       { id: 3, kind: 'trap', x: 2, y: 0, dir: 1, status: 'idle', bait: null, buffer: 0, progress: 0, armed: false },
     ])
     expect(r.state.planets.ember.tiles.slice(0, 3)).toEqual([1, 2, 3])
-    expect(r.state.nextId).toBe(4)
+    expect(r.state.nextId).toBe(5) // Rime's trap takes id 4 (v4)
   })
 
   it('skips occupied and deposit tiles, and bumps nextId past existing ids', () => {
@@ -591,7 +611,7 @@ describe('migration v1 to v2', () => {
     }))
     if (!r.ok) throw new Error(r.reason)
     expect(trapsOn(r.state).map((b) => [b.id, b.x, b.y])).toEqual([[2, 2, 0], [3, 3, 0]])
-    expect(r.state.nextId).toBe(4)
+    expect(r.state.nextId).toBe(5)
   })
 
   it('drops a trap when the grid is full and refunds an armed trap bait (3) to stock', () => {
@@ -605,7 +625,7 @@ describe('migration v1 to v2', () => {
     if (!r.ok) throw new Error(r.reason)
     expect(trapsOn(r.state)).toHaveLength(0)
     expect(r.state.planets.ember.stock).toEqual({ coal: 15, ore: 6 })
-    expect(r.state.nextId).toBe(97)
+    expect(r.state.nextId).toBe(98)
   })
 
   it('migrate then serialise reloads to the same hash, and the run continues', () => {
@@ -661,12 +681,13 @@ describe('migration v2 to v3', () => {
       const r = parseSave(text)
       if (!r.ok) throw new Error(r.reason)
       expect(r.savedAtMs).toBe(7)
-      expect(r.state.version).toBe(3)
+      expect(r.state.version).toBe(4)
       expect(r.state.tribute).toEqual(state.tribute)
       expect(r.state.flags).toEqual(state.flags)
       expect(r.state.planets.ember.flow.map((f) => f.offered)).toEqual(state.planets.ember.flow.map((f) => f.offered))
       expect(r.state.planets.mire.flow.map((f) => f.offered)).toEqual([{}])
-      expect(stateHash(r.state)).toBe(stateHash(state))
+      expect(withoutRime(r.state)).toEqual(withoutRime(state))
+      expect(r.state.nextId).toBe(state.nextId + 1)
     })
   }
 
@@ -676,7 +697,7 @@ describe('migration v2 to v3', () => {
       s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
     }))
     if (!r.ok) throw new Error(r.reason)
-    expect(r.state.version).toBe(3)
+    expect(r.state.version).toBe(4)
     expect(r.state.tribute).toEqual({ tier: 2, given: { seal: 28 } })
     expect(r.state.flags).toEqual({ landedOnMire: true, tier1Complete: true, receiptSeen: 1 })
   })

@@ -3,6 +3,7 @@
 // "front" is its dir. Every footprint is 1 x 1. canPlace returns the first reason a place
 // command is invalid, or null. Deposit tiles accept only harnesses.
 
+import { PLANET_IDS } from './types.ts'
 import type { BuildingKind, Command, Defs, Dir, GameState, ItemId, PlanetId, PlanetState } from './types.ts'
 
 const DX = [0, 1, 0, -1] as const
@@ -16,7 +17,7 @@ export function isDir(value: unknown): value is Dir {
 }
 
 export function isPlanetId(value: unknown): value is PlanetId {
-  return value === 'ember' || value === 'mire'
+  return (PLANET_IDS as readonly unknown[]).includes(value)
 }
 
 export function tileIndex(planet: Pick<PlanetState, 'size'>, x: number, y: number): number {

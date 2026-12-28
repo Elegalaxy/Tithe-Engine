@@ -1,6 +1,7 @@
 // Planets (GAME_DESIGN 8.1 grid 12 x 8, 12 x 12 after tribute tier 2, 5.4 slots, 6 traps, 9 start kit, 15 D8 and D10 deposits).
 
 import type { PlanetDef, PlanetId } from '../sim/types.ts'
+import { TIER3_UNLOCK } from './release.ts'
 
 export const PLANETS: Record<PlanetId, PlanetDef> = {
   ember: {
@@ -59,5 +60,26 @@ export const PLANETS: Record<PlanetId, PlanetDef> = {
         { x: 1, y: 10, item: 'spores' },
       ],
     },
+  },
+  // Do not change this layout: the v3 -> v4 save migration (persist/save.ts) holds a frozen copy of it.
+  rime: {
+    id: 'rime',
+    name: 'Rime',
+    width: 12,
+    height: 12,
+    deposits: [
+      { x: 1, y: 1, item: 'salt' },
+      { x: 1, y: 2, item: 'salt' },
+      { x: 1, y: 5, item: 'salt' },
+      { x: 1, y: 6, item: 'salt' },
+      { x: 1, y: 9, item: 'salt' },
+      { x: 1, y: 10, item: 'salt' },
+    ],
+    slots: 6,
+    freeTraps: 1,
+    trapTiles: [{ x: 2, y: 0 }],
+    startStock: {},
+    startsUnlocked: false,
+    unlockTier: TIER3_UNLOCK,
   },
 }

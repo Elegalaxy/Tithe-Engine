@@ -18,7 +18,7 @@
 
 import { applyCommand } from '../sim/commands.ts'
 import { buildingAt } from '../sim/grid.ts'
-import type { Building, Command, Defs, GameState } from '../sim/types.ts'
+import type { Building, Command, Defs, GameState, PlanetId } from '../sim/types.ts'
 
 export const UNDO_LIMIT = 50
 
@@ -46,7 +46,7 @@ export function isUndoable(cmd: Command): boolean {
   return cmd.type === 'place' || cmd.type === 'remove' || cmd.type === 'rotate' || cmd.type === 'configure'
 }
 
-function findBuilding(state: GameState, cmd: { planet: 'ember' | 'mire'; x: number; y: number }): Building | undefined {
+function findBuilding(state: GameState, cmd: { planet: PlanetId; x: number; y: number }): Building | undefined {
   const planet = state.planets[cmd.planet]
   if (planet === undefined) return undefined
   const id = buildingAt(planet, cmd.x, cmd.y)

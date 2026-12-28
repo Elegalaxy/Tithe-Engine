@@ -9,7 +9,7 @@ import { neighbor } from './grid.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Command, Defs, Dir, GameState, PlanetId, SimEvent } from './types.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 
 function makeDefs(): Defs {
@@ -38,6 +38,7 @@ function makeDefs(): Defs {
         startStock: { coal: 20, seal: 5, crown: 5 },
         startsUnlocked: true,
       },
+      rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
       mire: {
         id: 'mire',
         name: 'Mire',
@@ -52,7 +53,7 @@ function makeDefs(): Defs {
     },
     tuning: {
       logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
-      ship: { defaultManifest: { ember: {}, mire: {} } },
+      ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },
       shield: { startPoints: 100 },
     } as unknown as Defs['tuning'],
   }

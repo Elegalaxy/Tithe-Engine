@@ -16,6 +16,7 @@
 import type { LoadOutcome } from '../persist/save.ts'
 import { applyOffline } from '../sim/offline.ts'
 import type { OfflineReport } from '../sim/offline.ts'
+import { PLANET_IDS } from '../sim/types.ts'
 import type { Defs, GameState } from '../sim/types.ts'
 import { TICK_MS } from './loop.ts'
 
@@ -51,7 +52,7 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
     const bad = species(c.species, 'creature')
     if (bad !== null) return bad
   }
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     const p = state.planets[pid]
     for (const d of p.deposits) {
       const bad = item(d.item, `${pid} deposit`)
@@ -99,7 +100,7 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
   }
   const cargo = counts(state.ship.cargo, 'ship cargo')
   if (cargo !== null) return cargo
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     const bad = counts(state.ship.manifest[pid], 'ship manifest')
     if (bad !== null) return bad
   }

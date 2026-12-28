@@ -10,7 +10,7 @@ function report(over: Partial<OfflineReport> = {}): OfflineReport {
     appliedTicks: 36_000,
     capped: false,
     effectiveTicks: 36_000,
-    stockDelta: { ember: {}, mire: {} },
+    stockDelta: { ember: {}, mire: {}, rime: {} },
     offered: {},
     shieldBefore: 80 * SHIELD_UNITS_PER_POINT,
     shieldAfter: 80 * SHIELD_UNITS_PER_POINT,
@@ -41,7 +41,7 @@ describe('durationText', () => {
 describe('welcomeView', () => {
   it('lists stock gains per planet in item order and skips zero rows', () => {
     const [first, second] = DEFS.itemOrder
-    const v = welcomeView(report({ stockDelta: { ember: { [second as string]: 5, [first as string]: 12 }, mire: {} } }), DEFS)
+    const v = welcomeView(report({ stockDelta: { ember: { [second as string]: 5, [first as string]: 12 }, mire: {}, rime: {} } }), DEFS)
     expect(v.planets).toHaveLength(1)
     expect(v.planets[0]?.planet).toBe('ember')
     expect(v.planets[0]?.rows.map((r) => r.id)).toEqual([first, second])
@@ -86,9 +86,9 @@ describe('welcomeView', () => {
 describe('mergeWelcome', () => {
   it('adds times, gains and seals and spans the shield from first before to last after', () => {
     const [item] = DEFS.itemOrder
-    const a = welcomeView(report({ appliedTicks: 7200, elapsedTicks: 7200, offered: { seal: 1 }, stockDelta: { ember: { [item as string]: 4 }, mire: {} }, shieldPointsAfter: 70 }), DEFS)
+    const a = welcomeView(report({ appliedTicks: 7200, elapsedTicks: 7200, offered: { seal: 1 }, stockDelta: { ember: { [item as string]: 4 }, mire: {}, rime: {} }, shieldPointsAfter: 70 }), DEFS)
     const b = welcomeView(
-      report({ appliedTicks: 3600, elapsedTicks: 3600, offered: { seal: 2 }, stockDelta: { ember: { [item as string]: 6 }, mire: {} }, shieldPointsBefore: 70, shieldPointsAfter: 60, metersSetHungry: true }),
+      report({ appliedTicks: 3600, elapsedTicks: 3600, offered: { seal: 2 }, stockDelta: { ember: { [item as string]: 6 }, mire: {}, rime: {} }, shieldPointsBefore: 70, shieldPointsAfter: 60, metersSetHungry: true }),
       DEFS,
     )
     const m = mergeWelcome(a, b)

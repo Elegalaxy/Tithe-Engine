@@ -6,6 +6,7 @@
 
 import { applyCommand } from './commands.ts'
 import { buildingAt } from './grid.ts'
+import { PLANET_IDS } from './types.ts'
 import type { Command, Defs, GameState, ItemId, PlanetId, RecipeId, SpeciesId } from './types.ts'
 
 /** A creature spawned directly after the commands (no catch yet); `rig` puts it into the harness at that tile. */
@@ -32,7 +33,7 @@ export type LayoutResult = { state: GameState; rejected: string[] }
 
 export function applyLayout(state: GameState, defs: Defs, commands: Command[], setup?: LayoutSetup): LayoutResult {
   let current = structuredClone(state)
-  for (const planetId of ['ember', 'mire'] as const) {
+  for (const planetId of PLANET_IDS) {
     const stock = setup?.stock?.[planetId]
     if (stock === undefined) continue
     for (const [item, qty] of Object.entries(stock)) current.planets[planetId].stock[item] = qty

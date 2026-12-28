@@ -33,6 +33,7 @@ export const TUNING: Tuning = {
     buildCost: {
       ember: { ore: 6, coal: 4 },
       mire: { ingot: 4 },
+      rime: { cloth: 6 },
     },
     upgradeCost: { ingot: 8, cloth: 4 },
     upgradeEssence: 5,
@@ -53,6 +54,8 @@ export const TUNING: Tuning = {
     catchTicks: MINUTE,
     baitCost: 3,
     extraTrapCost: { ingot: 5 },
+    // [PROVISIONAL] Rime has no ingots of its own; its extra traps cost cloth.
+    extraTrapCostOn: { rime: { cloth: 5 } },
     // TB1 [PROVISIONAL]: a trap building holds up to 6 bait items (two arms' worth).
     bufferCap: 6,
   },
@@ -80,6 +83,7 @@ export const TUNING: Tuning = {
     defaultManifest: {
       ember: { coal: 10, ingot: 8 },
       mire: { cloth: 40 },
+      rime: { resin: 15, cloth: 15, shroud: 15 },
     },
   },
   // GAME_DESIGN 11: shield 0-100, no drain before landing, 1 / 1.5 / 2 per minute by tier, +2 per seal,

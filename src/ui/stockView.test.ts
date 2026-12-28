@@ -35,7 +35,7 @@ describe('stockRows', () => {
     const s = createGame(DEFS, 'stock')
     s.planets.ember.stock = { ore: 7 }
     const rows = stockRows(s, DEFS, 'ember')
-    expect(rows.map((r) => r.item)).toEqual(DEFS.itemOrder.filter((id) => id !== 'resin' && id !== 'censer'))
+    expect(rows.map((r) => r.item)).toEqual(DEFS.itemOrder.filter((id) => !['salt', 'resin', 'shroud', 'censer', 'reliquary'].includes(id)))
     expect(rows.find((r) => r.item === 'ore')).toMatchObject({ qty: 7, net: null, name: 'Ore' })
     expect(rows.find((r) => r.item === 'coal')?.qty).toBe(0)
   })

@@ -8,7 +8,7 @@ import { applyOffline, catchUp, effectiveTicks } from './offline.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Defs, GameState } from './types.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 const HOUR = 36000
 
@@ -25,11 +25,12 @@ const DEFS: Defs = {
   harvestTicks: 60,
   planets: {
     ember: { id: 'ember', name: 'Ember', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: { coal: 5 }, startsUnlocked: true },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
     mire: { id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
   },
   tuning: {
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
-    ship: { defaultManifest: { ember: {}, mire: {} } },
+    ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },
     hunger: { feedMaxUnits: 120000 },
     shield: {
       enabled: true,

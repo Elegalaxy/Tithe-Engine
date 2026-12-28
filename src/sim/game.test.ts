@@ -36,6 +36,7 @@ function makeDefs(): Defs {
         startStock: { coal: 12, ore: 6 },
         startsUnlocked: true,
       },
+      rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
       mire: {
         id: 'mire',
         name: 'Mire',
@@ -50,7 +51,7 @@ function makeDefs(): Defs {
       },
     },
     tuning: {
-      ship: { defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 } } },
+      ship: { defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 }, rime: {} } },
       shield: { startPoints: 100 },
     } as unknown as Defs['tuning'],
   }
@@ -83,7 +84,7 @@ describe('createGame', () => {
     expect(s.shield.units).toBe(100 * SHIELD_UNITS_PER_POINT)
     expect(s.essence).toBe(0)
     expect(s.ship).toMatchObject({ repaired: false, at: 'ember', trips: 0 })
-    expect(s.ship.manifest).toEqual({ ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 } })
+    expect(s.ship.manifest).toEqual({ ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 }, rime: {} })
     expect(s.tribute).toEqual({ tier: 1, given: {} })
     expect(s.events).toEqual([])
     expect(s.milestones).toEqual({})

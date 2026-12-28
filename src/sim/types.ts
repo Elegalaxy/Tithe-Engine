@@ -8,7 +8,9 @@ export type RngStream = { a: number; b: number; c: number; d: number; spare?: nu
 export type RngState = Record<RngStreamName, RngStream>
 export type Weighted<T> = { value: T; weight: number }
 
-export type PlanetId = 'ember' | 'mire'
+/** Every planet, in tick and save order. */
+export const PLANET_IDS = ['ember', 'mire', 'rime'] as const
+export type PlanetId = (typeof PLANET_IDS)[number]
 /** N E S W. "front" of a building is its dir. */
 export type Dir = 0 | 1 | 2 | 3
 export type ItemId = string
@@ -71,6 +73,8 @@ export type PlanetDef = {
   trapTiles?: { x: number; y: number }[]
   startStock: Record<ItemId, number>
   startsUnlocked: boolean
+  /** The planet stays hidden until the tribute tier reaches this (omitted = 1, always shown). */
+  unlockTier?: number
   /** The larger grid a tier with `expandGrid` opens; `deposits` are only the new ones. */
   expansion?: { width: number; height: number; deposits: DepositDef[] }
 }
@@ -127,6 +131,8 @@ export type Tuning = {
     catchTicks: number
     baitCost: number
     extraTrapCost: Record<ItemId, number>
+    /** Planets whose extra traps cost something else than `extraTrapCost`. */
+    extraTrapCostOn?: Partial<Record<PlanetId, Record<ItemId, number>>>
     /** Bait items a trap building holds at most (TB1). */
     bufferCap: number
   }
@@ -239,7 +245,8 @@ export type Building =
   | (BuildingBase & { kind: 'splitter'; buf: Item | null; rr: 0 | 1 })
   | (BuildingBase & { kind: 'merger'; buf: Item | null; rr: 0 | 1 | 2 })
   | (BuildingBase & { kind: 'filter'; filterItem: ItemId | null; buf: Item | null })
-  | (BuildingBase & { kind: 'intake' })
+  /** `limit` is the stock level at which it stops accepting (null = none). */
+  | (BuildingBase & { kind: 'intake'; limit: number | null })
   | (BuildingBase & { kind: 'altar' })
   | (BuildingBase & { kind: 'dispenser'; item: ItemId | null; cooldown: number })
   | (BuildingBase & {
@@ -297,7 +304,7 @@ export type PlanetState = {
   flow: FlowSample[]
 }
 
-export type ShipLocation = PlanetId | 'toMire' | 'toEmber'
+export type ShipLocation = PlanetId | 'toMire' | 'toEmber' | 'toRime'
 
 export type ShipState = {
   repaired: boolean
@@ -307,6 +314,8 @@ export type ShipState = {
   /** Quota per item loaded when docked at the keyed planet. */
   manifest: Record<PlanetId, Record<ItemId, number>>
   trips: number
+  /** 'short' is Ember <-> Mire; 'long' is the loop through Rime. */
+  route: 'short' | 'long'
 }
 
 export type SimEvent =
@@ -329,7 +338,7 @@ export type SimEvent =
   | { type: 'milestone'; tick: number; id: string }
 
 export type GameState = {
-  version: 3
+  version: 4
   seed: string
   rng: RngState
   tick: number

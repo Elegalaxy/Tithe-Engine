@@ -6,6 +6,7 @@
 
 import { SHIELD_UNITS_PER_POINT, TICKS_PER_SECOND } from '../sim/constants.ts'
 import type { OfflineReport } from '../sim/offline.ts'
+import { PLANET_IDS } from '../sim/types.ts'
 import type { Defs, PlanetId } from '../sim/types.ts'
 import { ordinal } from './copy.ts'
 import { endVisible } from './endView.ts'
@@ -51,7 +52,7 @@ export function durationText(ticks: number): string {
 
 export function welcomeView(report: OfflineReport, defs: Defs): WelcomeView {
   const planets: WelcomePlanet[] = []
-  for (const planet of ['ember', 'mire'] as const) {
+  for (const planet of PLANET_IDS) {
     const delta = report.stockDelta[planet]
     const rows: WelcomeStockRow[] = []
     for (const id of defs.itemOrder) {
@@ -102,7 +103,7 @@ export function hasLedgerPart(v: WelcomeView): boolean {
 /** Two absences shown as one: times and gains add up, the shield runs from the first "before" to the last "after". */
 export function mergeWelcome(a: WelcomeView, b: WelcomeView): WelcomeView {
   const planets: WelcomePlanet[] = []
-  for (const planet of ['ember', 'mire'] as const) {
+  for (const planet of PLANET_IDS) {
     const pa = a.planets.find((p) => p.planet === planet)
     const pb = b.planets.find((p) => p.planet === planet)
     if (pa === undefined && pb === undefined) continue

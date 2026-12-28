@@ -4,7 +4,7 @@
 import type { BuildingDef, BuildingKind } from '../sim/types.ts'
 import { TUNING } from './tuning.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   belt: { kind: 'belt', name: 'Belt', cost: FREE },
@@ -17,11 +17,19 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   trap: {
     kind: 'trap',
     name: 'Trap',
-    cost: { ember: { ...TUNING.trap.extraTrapCost }, mire: { ...TUNING.trap.extraTrapCost } },
+    cost: {
+      ember: { ...TUNING.trap.extraTrapCost },
+      mire: { ...TUNING.trap.extraTrapCost },
+      rime: { ...(TUNING.trap.extraTrapCostOn?.rime ?? TUNING.trap.extraTrapCost) },
+    },
   },
   harness: {
     kind: 'harness',
     name: 'Harness',
-    cost: { ember: { ...TUNING.harness.buildCost.ember }, mire: { ...TUNING.harness.buildCost.mire } },
+    cost: {
+      ember: { ...TUNING.harness.buildCost.ember },
+      mire: { ...TUNING.harness.buildCost.mire },
+      rime: { ...TUNING.harness.buildCost.rime },
+    },
   },
 }

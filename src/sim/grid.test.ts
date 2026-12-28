@@ -11,14 +11,14 @@ import type { BuildingDef, BuildingKind, Command, Defs, GameState, PlanetId } fr
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 
 function makeDefs(): Defs {
-  const free = { ember: {}, mire: {} }
+  const free = { ember: {}, mire: {}, rime: {} }
   const buildings = {} as Record<BuildingKind, BuildingDef>
   for (const kind of KINDS) buildings[kind] = { kind, name: kind, cost: free }
   buildings.altar = { ...buildings.altar, planets: ['ember'] }
   buildings.harness = {
     kind: 'harness',
     name: 'harness',
-    cost: { ember: { ore: 6, coal: 4 }, mire: { ingot: 4 } },
+    cost: { ember: { ore: 6, coal: 4 }, mire: { ingot: 4 }, rime: { cloth: 6 } },
   }
   const planet = (id: PlanetId, unlocked: boolean, startStock: Record<string, number>) => ({
     id,
@@ -45,10 +45,11 @@ function makeDefs(): Defs {
     planets: {
       ember: planet('ember', true, { coal: 12, ore: 6 }),
       mire: planet('mire', false, {}),
+      rime: planet('rime', false, {}),
     },
     tuning: {
       logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
-      ship: { defaultManifest: { ember: {}, mire: {} } },
+      ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },
       shield: { startPoints: 100 },
     } as unknown as Defs['tuning'],
   }

@@ -12,7 +12,7 @@ describe('itemOrder', () => {
     expect(itemOrder(s, DEFS)).toEqual(['coal', 'ore', 'spores', 'ingot', 'cloth', 'fuel', 'seal'])
     expect(manifestView(s, DEFS, 'mire').addable.map((a) => a.item)).not.toContain('resin')
     s.tribute.tier = 2
-    expect(itemOrder(s, DEFS)).toEqual(DEFS.itemOrder)
+    expect(itemOrder(s, DEFS)).toEqual(['coal', 'ore', 'spores', 'ingot', 'cloth', 'resin', 'fuel', 'seal', 'censer'])
     expect(manifestView(s, DEFS, 'mire').addable.map((a) => a.item)).toContain('resin')
   })
 })

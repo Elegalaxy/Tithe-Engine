@@ -66,6 +66,7 @@ import type {
   SpeciesId,
   Trap,
 } from '../sim/types.ts'
+import { PLANET_IDS } from '../sim/types.ts'
 
 export const STEP_TICKS = 20
 export const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
@@ -115,7 +116,7 @@ export const CASUAL = {
   /** A penned creature this many points better than a rigged one replaces it (player choice). */
   swapGap: 2,
   /** Which species the player breeds on each planet (player choice). */
-  breedSpecies: { ember: 'beetle', mire: 'grub' } as Record<PlanetId, SpeciesId>,
+  breedSpecies: { ember: 'beetle', mire: 'grub' } as Partial<Record<PlanetId, SpeciesId>>,
   /** Phase time budgets are multiplied by this, since a casual player is slow on purpose (harness setting). */
   budgetScale: 3,
   /** Render beetle: start when fuel stock is below `fuelLow`, stop at `fuelHigh` (player choice). */
@@ -621,7 +622,7 @@ function trapsOf(planet: PlanetState): Trap[] {
 
 function tendTraps(run: Run, wanted: Station[]): void {
   const { defs } = run
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     const planet = run.state.planets[pid]
     if (!planet.unlocked) continue
     const demand = missingSpecies(run.state, pid, wanted)
@@ -908,7 +909,7 @@ function penJammed(run: Run, planet: PlanetId): boolean {
 function tendClutter(run: Run): void {
   const c = run.casual
   if (c === null && run.tier2Phase === null) return
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     if (!run.state.planets[pid].unlocked || !penJammed(run, pid)) continue
     const missing = missingSpecies(run.state, pid, wantsOf(run.tier2Phase ?? 'done', run.state))
     const stray = run.state.creatures
@@ -951,7 +952,7 @@ function tendBreeding(run: Run): void {
   const c = run.casual
   if (c === null || !allRigged(run)) return
   const cfg = run.defs.tuning.breeding
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     const planet = run.state.planets[pid]
     const species = c.cfg.breedSpecies[pid]
     if (!planet.unlocked || species === undefined) continue
@@ -1112,8 +1113,8 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
   let steps50 = 0
   let steps25 = 0
   const pressure: ShieldPressure = { minutesBelow50: 0, minutesBelow25: 0, cuts: 0, cutTaken: {}, lockdownEntered: false, lockdownRecovered: false, endedInLockdown: false }
-  const startStock: PlayerResult['startStock'] = { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } }
-  const flow: PlayerResult['flow'] = { ember: {}, mire: {} }
+  const startStock: PlayerResult['startStock'] = { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock }, rime: { ...run.state.planets.rime.stock } }
+  const flow: PlayerResult['flow'] = { ember: {}, mire: {}, rime: {} }
   let stalled: PlayerResult['stalled'] = null
   let phase = currentPhase(run.state, run.seen, target)
   let phaseStart = 0
@@ -1210,7 +1211,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
     endTick: run.state.tick,
     stalled: completed ? null : stalled,
     timeline,
-    stock: { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock } },
+    stock: { ember: { ...run.state.planets.ember.stock }, mire: { ...run.state.planets.mire.stock }, rime: { ...run.state.planets.rime.stock } },
     shield: { min: shieldMin, avg: shieldN === 0 ? shieldPoints(run.state) : shieldSum / shieldN, final: shieldPoints(run.state) },
     lockdownMinutes: lockdownSteps * stepMin,
     pressure: { ...pressure, minutesBelow50: steps50 * stepMin, minutesBelow25: steps25 * stepMin, endedInLockdown: run.state.shield.lockdown },
@@ -1230,7 +1231,7 @@ export function runPlayer(defs: Defs, opts: PlayerOptions): PlayerResult {
 /** Per-step bookkeeping for the diagnostics (state after the step). */
 function sample(run: Run, diag: Diagnostics, stepMin: number): void {
   const s = run.state
-  for (const pid of ['ember', 'mire'] as const) {
+  for (const pid of PLANET_IDS) {
     const planet = s.planets[pid]
     if (!planet.unlocked) continue
     for (const b of planet.buildings) {

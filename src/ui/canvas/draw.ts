@@ -14,6 +14,7 @@
 import { SHAPES, itemIconName } from '../art/shapes.ts'
 import type { IconName } from '../art/shapes.ts'
 import { hungerState } from '../../sim/creatures.ts'
+import { PLANET_IDS } from '../../sim/types.ts'
 import type { Building, BuildingKind, BuildingStatus, Creature, Defs, Dir, PlanetId, PlanetState } from '../../sim/types.ts'
 import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
@@ -67,8 +68,6 @@ export type Palette = {
   ledgerRule: string
 }
 
-const PLANET_IDS: PlanetId[] = ['ember', 'mire']
-
 function readOne(el: Element, id: PlanetId): Palette {
   const css = getComputedStyle(el)
   const v = (name: string): string => css.getPropertyValue(name).trim()
@@ -115,7 +114,7 @@ function readOne(el: Element, id: PlanetId): Palette {
 }
 
 /**
- * Read both planets' palettes once from the hidden probes
+ * Read every planet's palette once from the hidden probes
  * (`<span class="palette-probe" data-planet="ember" hidden>`), so a planet switch never
  * touches the DOM. A missing probe falls back to the document root (Ember tokens).
  */
@@ -1578,6 +1577,7 @@ function ghostBuilding(kind: BuildingKind, x: number, y: number, dir: Dir): Buil
     case 'filter':
       return { ...base, kind, filterItem: null, buf: null }
     case 'intake':
+      return { ...base, kind, limit: null }
     case 'altar':
       return { ...base, kind }
     case 'dispenser':

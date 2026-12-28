@@ -24,7 +24,7 @@ function allCosts(defs: Defs): Record<string, number>[] {
 describe('content', () => {
   it('item order lists every item once', () => {
     expect([...DEFS.itemOrder].sort()).toEqual(Object.keys(DEFS.items).sort())
-    expect(DEFS.itemOrder).toEqual(['coal', 'ore', 'spores', 'ingot', 'cloth', 'resin', 'fuel', 'seal', 'censer'])
+    expect(DEFS.itemOrder).toEqual(['coal', 'ore', 'spores', 'salt', 'ingot', 'cloth', 'resin', 'shroud', 'fuel', 'seal', 'censer', 'reliquary'])
   })
 
   it('every recipe input and output is an item', () => {

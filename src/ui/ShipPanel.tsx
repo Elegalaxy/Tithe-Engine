@@ -3,13 +3,13 @@
 // editor per origin planet (quota steppers, an "Add item" select, warnings for quotas that draw on
 // stock). Rules are in `shipView.ts` and the sim; the sim's reject reasons are toasted by the actions.
 
-import type { PlanetId } from '../sim/types.ts'
 import { repairShipAction, setManifestAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import ActionButton from './ActionButton.tsx'
 import { itemIconName } from './art/shapes.ts'
 import type { IconName } from './art/shapes.ts'
 import Icon from './Icon.tsx'
+import { knownPlanets } from './knownPlanets.ts'
 import { secondsText } from './penView.ts'
 import { cargoView, fuelView, manifestView, parseQuota, repairReason, repairRows, shipHead, shipTimer, stepQuota } from './shipView.ts'
 import type { ManifestView } from './shipView.ts'
@@ -139,7 +139,7 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
   const cargo = cargoView(s, defs)
   const fuel = fuelView(s, defs)
   const why = repairReason(s, defs)
-  const planets: PlanetId[] = ['ember', 'mire']
+  const planets = knownPlanets(s, defs)
   return (
     <>
       <section className="panel" aria-label="Ship">

@@ -9,7 +9,7 @@ import { cargoTotal, shipStatus } from './ship.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Command, Defs, GameState, SimEvent } from './types.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 
 const DEFS: Defs = {
@@ -30,6 +30,7 @@ const DEFS: Defs = {
       id: 'ember', name: 'Ember', width: 12, height: 8, deposits: [],
       slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: true,
     },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
     mire: {
       id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [],
       slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false,
@@ -43,7 +44,7 @@ const DEFS: Defs = {
       dockWaitTicks: 600,
       fuelPerTrip: 4,
       fuelItem: 'fuel',
-      defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 } },
+      defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 }, rime: {} },
     },
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
     shield: { startPoints: 100, lockdownWorkPct: 50 },

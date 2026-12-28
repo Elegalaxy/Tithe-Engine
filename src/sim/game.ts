@@ -4,9 +4,8 @@
 
 import { SHIELD_UNITS_PER_POINT } from './constants.ts'
 import { createRng } from './rng.ts'
+import { PLANET_IDS } from './types.ts'
 import type { Defs, GameState, PlanetDef, PlanetId, PlanetState } from './types.ts'
-
-const PLANET_IDS: PlanetId[] = ['ember', 'mire']
 
 function newPlanet(def: PlanetDef, firstId: number): { planet: PlanetState; nextId: number } {
   const tiles = new Array<number | null>(def.width * def.height).fill(null)
@@ -48,7 +47,7 @@ function newPlanet(def: PlanetDef, firstId: number): { planet: PlanetState; next
 function copyManifest(
   manifest: Record<PlanetId, Record<string, number>>,
 ): Record<PlanetId, Record<string, number>> {
-  return { ember: { ...manifest.ember }, mire: { ...manifest.mire } }
+  return Object.fromEntries(PLANET_IDS.map((id) => [id, { ...manifest[id] }])) as Record<PlanetId, Record<string, number>>
 }
 
 export function createGame(defs: Defs, seed: string): GameState {
@@ -60,7 +59,7 @@ export function createGame(defs: Defs, seed: string): GameState {
     nextId = made.nextId
   }
   return {
-    version: 3,
+    version: 4,
     seed,
     rng: createRng(seed),
     tick: 0,
@@ -75,6 +74,7 @@ export function createGame(defs: Defs, seed: string): GameState {
       cargo: {},
       manifest: copyManifest(defs.tuning.ship.defaultManifest),
       trips: 0,
+      route: 'short',
     },
     shield: { units: defs.tuning.shield.startPoints * SHIELD_UNITS_PER_POINT, lockdown: false, cutTimer: 0 },
     tribute: { tier: 1, given: {} },

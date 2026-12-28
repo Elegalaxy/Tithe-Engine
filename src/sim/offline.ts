@@ -1,5 +1,5 @@
 // Flow tracking and offline catch-up (plan Step 15, GAME_DESIGN 4 and 15 D6, D7).
-// Online both planets tick fully; the per-line rates below are used ONLY by `applyOffline`, never a tick replay.
+// Online all unlocked planets tick fully; the per-line rates below are used ONLY by `applyOffline`, never a tick replay.
 //
 // Flow samples (`stepFlow`, run each tick after the shield): every flowWindowTicks / (flowSamples - 1) ticks
 //   (600) each unlocked planet pushes `{ tick, stock, offered }` and keeps the last `flowSamples` (11), so the
@@ -20,9 +20,8 @@
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
 import { checkTiers, shieldDrainPerTick } from './shield.ts'
+import { PLANET_IDS } from './types.ts'
 import type { Defs, FlowSample, GameState, ItemId, PlanetId, SimEvent } from './types.ts'
-
-const PLANET_IDS: PlanetId[] = ['ember', 'mire']
 
 export type OfflineReport = {
   /** Ticks the caller said had passed, and the ticks actually applied (capped). */
@@ -110,7 +109,7 @@ export function applyOffline(
     appliedTicks: real,
     capped: elapsed > o.capTicks,
     effectiveTicks: eff,
-    stockDelta: { ember: {}, mire: {} },
+    stockDelta: { ember: {}, mire: {}, rime: {} },
     offered: {},
     shieldBefore: draft.shield.units,
     shieldAfter: draft.shield.units,

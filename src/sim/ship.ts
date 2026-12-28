@@ -12,6 +12,7 @@
 //     ship waits (status `noFuel`). Leaving Mire is free. First departure sets milestone `firstLaunch`.
 // Status is derived (`shipStatus`), not stored, so the ShipState shape and stateHash stay unchanged.
 
+import { PLANET_IDS } from './types.ts'
 import type { Defs, GameState, ItemId, PlanetId } from './types.ts'
 
 export type ShipStatus = 'unrepaired' | 'docked' | 'noFuel' | 'traveling'
@@ -42,7 +43,7 @@ export function quotasMet(state: GameState, at: PlanetId): boolean {
 }
 
 function isDocked(at: GameState['ship']['at']): at is PlanetId {
-  return at === 'ember' || at === 'mire'
+  return (PLANET_IDS as readonly string[]).includes(at)
 }
 
 /** Fuel the ship still needs to leave `planet`; 0 on Mire. */

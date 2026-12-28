@@ -18,9 +18,8 @@
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
 import { growPlanet } from './grow.ts'
-import type { Defs, GameState, ItemId, PlanetId } from './types.ts'
-
-const PLANETS: PlanetId[] = ['ember', 'mire']
+import { PLANET_IDS } from './types.ts'
+import type { Defs, GameState, ItemId } from './types.ts'
 
 export function shieldPoints(state: GameState): number {
   return state.shield.units / SHIELD_UNITS_PER_POINT
@@ -105,7 +104,7 @@ function stepDrain(state: GameState, defs: Defs): void {
 function growForTiers(state: GameState, defs: Defs): void {
   const completed = defs.tuning.tiers?.slice(0, state.tribute.tier - 1) ?? []
   if (!completed.some((t) => t.expandGrid === true)) return
-  for (const id of PLANETS) {
+  for (const id of PLANET_IDS) {
     const expansion = defs.planets[id].expansion
     if (expansion !== undefined) growPlanet(state.planets[id], expansion)
   }
@@ -119,7 +118,7 @@ export function checkTiers(state: GameState, defs: Defs): void {
     if (tier === undefined || (state.tribute.given[tier.good] ?? 0) < tier.needed) break
     state.tribute.tier = n + 1
     if (n === 1) state.flags.tier1Complete = true
-    for (const id of PLANETS) state.planets[id].slots += tier.bonusSlotsPerPlanet
+    for (const id of PLANET_IDS) state.planets[id].slots += tier.bonusSlotsPerPlanet
     state.milestones[`tier${n}`] = state.tick
     state.events.push({ type: 'tierComplete', tick: state.tick, tier: n })
     state.events.push({ type: 'milestone', tick: state.tick, id: `tier${n}` })

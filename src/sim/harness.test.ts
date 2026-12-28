@@ -11,7 +11,7 @@ import { applyLayout } from './layout.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Command, Defs, Dir, GameState } from './types.ts'
 
-const FREE = { ember: {}, mire: {} }
+const FREE = { ember: {}, mire: {}, rime: {} }
 const KINDS: BuildingKind[] = ['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness']
 const E: Dir = 1
 const S: Dir = 2
@@ -61,6 +61,7 @@ const DEFS: Defs = {
       ],
       slots: 8, freeTraps: 0, startStock: {}, startsUnlocked: true,
     },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
     mire: {
       id: 'mire', name: 'Mire', width: 12, height: 8,
       deposits: [{ x: 1, y: 1, item: 'spores' }],
@@ -75,7 +76,7 @@ const DEFS: Defs = {
     traits: { min: 1, max: 10, wildSpeed: [1, 4], wildYield: [1, 4], wildAppetite: [4, 7] },
     harness: { outputPct: [100, 150], inputBatches: [2, 4], harvesterOutputCap: 2 },
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
-    ship: { defaultManifest: { ember: {}, mire: {} } },
+    ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },
     shield: { startPoints: 100, lockdownWorkPct: 50 },
   } as unknown as Defs['tuning'],
 }

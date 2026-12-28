@@ -208,7 +208,7 @@ export function applyOverrides(defs: Defs, sets: readonly string[]): Defs {
     tuning,
     buildings: {
       ...defs.buildings,
-      harness: { ...harness, cost: { ember: { ...tuning.harness.buildCost.ember }, mire: { ...tuning.harness.buildCost.mire } } },
+      harness: { ...harness, cost: { ember: { ...tuning.harness.buildCost.ember }, mire: { ...tuning.harness.buildCost.mire }, rime: { ...tuning.harness.buildCost.rime } } },
     },
   }
 }
@@ -232,7 +232,7 @@ export function formatPlayer(r: PlayerResult, defs: Defs, minutes: number): stri
     const target = info.target === '' ? '' : `   (design: ${info.target})`
     out.push(`[player] ${mm(t)}  ${info.label}${t === null ? '  NOT REACHED' : ''}${target}`)
   }
-  out.push(`[player] stock ember${stockText(r.stock.ember, defs.itemOrder)} mire${stockText(r.stock.mire, defs.itemOrder)}`)
+  out.push(`[player] stock ember${stockText(r.stock.ember, defs.itemOrder)} mire${stockText(r.stock.mire, defs.itemOrder)} rime${stockText(r.stock.rime, defs.itemOrder)}`)
   out.push(`[player] shield min=${fix(r.shield.min)} avg=${fix(r.shield.avg)} final=${fix(r.shield.final)} lockdown=${fix(r.lockdownMinutes)} min`)
   const p = r.pressure
   const taken = Object.entries(p.cutTaken).map(([item, qty]) => `${qty} ${item}`).join(', ')
