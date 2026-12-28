@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
+import { TIER3_UNLOCK } from '../content/release.ts'
+import { TICKS_PER_SECOND } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
 import type { GameState } from '../sim/types.ts'
-import { cargoView, fuelView, manifestView, parseQuota, repairReason, repairRows, shipHead, shipTimer, stepQuota } from './shipView.ts'
+import { cargoView, fuelView, manifestView, parseQuota, repairReason, repairRows, routeView, shipHead, shipTimer, stepQuota } from './shipView.ts'
 
 const cfg = DEFS.tuning.ship
 
@@ -27,6 +29,38 @@ describe('shipHead', () => {
 
   it('says no fuel when ready to leave without fuel', () => {
     expect(shipHead(repaired({ timer: cfg.dockWaitTicks }, 0), DEFS).status).toBe('noFuel')
+  })
+})
+
+describe('the loop through Rime', () => {
+  function charted(route: 'short' | 'long' = 'long', at: GameState['ship']['at'] = 'ember'): GameState {
+    const s = repaired({ route, at })
+    s.tribute.tier = TIER3_UNLOCK
+    return s
+  }
+
+  it('offers no route choice until Rime is charted', () => {
+    expect(routeView(repaired(), DEFS)).toBeNull()
+  })
+
+  it('lists stops, fuel and flight time for both routes', () => {
+    const flight = (legs: number): number => (legs * cfg.travelTicks) / TICKS_PER_SECOND
+    expect(routeView(charted(), DEFS)).toMatchObject({
+      why: null,
+      options: [
+        { route: 'short', stops: 'Ember → Mire → Ember', fuel: cfg.fuelPerTrip, flightSeconds: flight(2), selected: false },
+        { route: 'long', stops: 'Ember → Mire → Rime → Ember', fuel: cfg.longRouteFuel, flightSeconds: flight(3), selected: true },
+      ],
+    })
+  })
+
+  it('follows the route in the flight line, the fuel check and the manifest destination', () => {
+    expect(shipHead(charted('long', 'toRime'), DEFS).where).toBe('Heading to Rime')
+    expect(shipTimer(charted('long', 'toRime'), DEFS)?.label).toBe('Lands on Rime in')
+    expect(fuelView(charted(), DEFS).need).toBe(cfg.longRouteFuel)
+    expect(manifestView(charted(), DEFS, 'mire').to).toBe('rime')
+    expect(manifestView(charted('short'), DEFS, 'mire').to).toBe('ember')
+    expect(manifestView(charted(), DEFS, 'rime').to).toBe('ember')
   })
 })
 

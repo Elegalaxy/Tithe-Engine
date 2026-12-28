@@ -37,7 +37,12 @@ describe('eventToast', () => {
     const landed = eventToast({ type: 'shipLanded', tick: 1, at: 'mire' }, DEFS)
     expect(landed).toMatchObject({ voice: 'game', text: 'The ship has reached Mire. Spore beds are open for harnesses.' })
     expect(eventToast({ type: 'shipLanded', tick: 1, at: 'ember' }, DEFS)?.text).toContain('back on Ember')
-    expect(eventToast({ type: 'shipLaunched', tick: 1, from: 'ember' }, DEFS)?.text).toBe('The ship has left Ember for Mire.')
+    expect(eventToast({ type: 'shipLaunched', tick: 1, from: 'ember', to: 'mire' }, DEFS)?.text).toBe('The ship has left Ember for Mire.')
+  })
+
+  it('names the planet of a loop leg', () => {
+    expect(eventToast({ type: 'shipLanded', tick: 1, at: 'rime' }, DEFS)?.text).toBe('The ship has reached Rime. Salt pans are open for harnesses.')
+    expect(eventToast({ type: 'shipLaunched', tick: 1, from: 'mire', to: 'rime' }, DEFS)?.text).toBe('The ship has left Mire for Rime.')
   })
 
   it('has no toast for events nobody needs to see', () => {
@@ -47,7 +52,7 @@ describe('eventToast', () => {
 })
 
 describe('pickToast', () => {
-  const launched: SimEvent = { type: 'shipLaunched', tick: 1, from: 'ember' }
+  const launched: SimEvent = { type: 'shipLaunched', tick: 1, from: 'ember', to: 'mire' }
   const cut: SimEvent = { type: 'cut', tick: 2, item: 'coal', qty: 3 }
 
   it('returns null for a batch without toasts', () => {

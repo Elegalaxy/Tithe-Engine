@@ -13,7 +13,7 @@ import {
 describe('copy builders reproduce the UI_DESIGN section 5 examples', () => {
   it('game voice', () => {
     expect(sealOffered(12, 25)).toBe('Seal offered. 12 of 25 toward the first tithe.')
-    expect(shipLanded('Mire')).toBe('The ship has reached Mire. Spore beds are open for harnesses.')
+    expect(shipLanded('mire', 'Mire')).toBe('The ship has reached Mire. Spore beds are open for harnesses.')
   })
 
   it('ledger voice', () => {

@@ -51,7 +51,7 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
     }
     case 'shipLanded':
       return {
-        text: event.at === 'mire' ? shipLanded(planetName(defs, 'mire')) : `The ship is back on ${home}. Cargo is in the stores.`,
+        text: shipLanded(event.at, planetName(defs, event.at)),
         tone: 'good',
         voice: 'game',
         priority: 4,
@@ -61,7 +61,7 @@ export function eventToast(event: SimEvent, defs: Defs): ToastSpec | null {
       return { text: `Emergency ${item}: ${event.qty} arrived on ${planetName(defs, event.planet)}. No fed creature is working a ${item} deposit.`, tone: 'info', voice: 'game', priority: 5 }
     }
     case 'shipLaunched':
-      return { text: `The ship has left ${planetName(defs, event.from)} for ${planetName(defs, event.from === 'ember' ? 'mire' : 'ember')}.`, tone: 'info', voice: 'game', priority: 3 }
+      return { text: `The ship has left ${planetName(defs, event.from)} for ${planetName(defs, event.to)}.`, tone: 'info', voice: 'game', priority: 3 }
     case 'hatched':
       return { text: `${defs.species[event.species]?.name ?? event.species} #${event.creatureId} hatched on ${planetName(defs, event.planet)}.`, tone: 'good', voice: 'game', priority: 2 }
     case 'caught':

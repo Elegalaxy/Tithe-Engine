@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { applyCommand } from './commands.ts'
 import { createGame } from './game.ts'
 import { stateHash } from './hash.ts'
-import { cargoTotal, shipStatus } from './ship.ts'
+import { cargoTotal, fuelNeeded, nextStop, planetCharted, shipStatus } from './ship.ts'
 import { runTicks } from './tick.ts'
 import type { BuildingKind, Command, Defs, GameState, SimEvent } from './types.ts'
 
@@ -20,8 +20,9 @@ const DEFS: Defs = {
     ingot: { id: 'ingot', name: 'Ingot' },
     cloth: { id: 'cloth', name: 'Cloth' },
     fuel: { id: 'fuel', name: 'Fuel' },
+    resin: { id: 'resin', name: 'Resin' },
   },
-  itemOrder: ['coal', 'ore', 'ingot', 'cloth', 'fuel'],
+  itemOrder: ['coal', 'ore', 'ingot', 'cloth', 'fuel', 'resin'],
   species: {},
   recipes: {},
   harvestTicks: 60,
@@ -30,7 +31,7 @@ const DEFS: Defs = {
       id: 'ember', name: 'Ember', width: 12, height: 8, deposits: [],
       slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: true,
     },
-    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false },
+    rime: { id: 'rime', name: 'Rime', width: 12, height: 8, deposits: [], slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false, unlockTier: 3 },
     mire: {
       id: 'mire', name: 'Mire', width: 12, height: 8, deposits: [],
       slots: 4, freeTraps: 0, startStock: {}, startsUnlocked: false,
@@ -43,6 +44,7 @@ const DEFS: Defs = {
       travelTicks: 1200,
       dockWaitTicks: 600,
       fuelPerTrip: 4,
+      longRouteFuel: 6,
       fuelItem: 'fuel',
       defaultManifest: { ember: { coal: 10, ingot: 8 }, mire: { cloth: 40 }, rime: {} },
     },
@@ -258,5 +260,116 @@ describe('setManifest', () => {
     expect(rejectReason(s, set(5, 'gold'))).toBe('unknown item')
     expect(rejectReason(s, set(5, '__proto__'))).toBe('unknown item')
     expect(rejectReason(s, set(5, 'coal', 'venus'))).toBe('invalid command')
+  })
+})
+
+describe('the loop through Rime', () => {
+  const long: Command = { type: 'setRoute', route: 'long' }
+  const short: Command = { type: 'setRoute', route: 'short' }
+
+  function charted(ember: Record<string, number>, mire: Record<string, number> = {}): GameState {
+    const s = repaired(ember, mire)
+    s.tribute.tier = 3
+    return s
+  }
+
+  function looping(ember: Record<string, number>, mire: Record<string, number> = {}): GameState {
+    return applyCommand(charted(ember, mire), DEFS, long).state
+  }
+
+  const stops = (events: SimEvent[]): string[] =>
+    events.flatMap((e) => (e.type === 'shipLaunched' ? [`${e.from}>${e.to}`] : []))
+
+  it('orders the stops by route and charts Rime by tier', () => {
+    expect(nextStop('ember', 'short')).toBe('mire')
+    expect(nextStop('mire', 'short')).toBe('ember')
+    expect(nextStop('mire', 'long')).toBe('rime')
+    expect(nextStop('rime', 'long')).toBe('ember')
+    expect(nextStop('rime', 'short')).toBe('ember')
+    const s = fresh({})
+    expect(planetCharted(s, DEFS, 'rime')).toBe(false)
+    s.tribute.tier = 3
+    expect(planetCharted(s, DEFS, 'rime')).toBe(true)
+  })
+
+  it('flies Ember, Mire, Rime, Ember, unlocking Rime once and counting a trip per round', () => {
+    const { state, events } = run(looping({ fuel: 20 }), 12000)
+    expect(stops(events).slice(0, 4)).toEqual(['ember>mire', 'mire>rime', 'rime>ember', 'ember>mire'])
+    expect(state.planets.rime.unlocked).toBe(true)
+    expect(events.filter((e) => e.type === 'milestone' && e.id === 'landedOnRime')).toHaveLength(1)
+    expect(state.ship.trips).toBeGreaterThan(1)
+  })
+
+  it('unloads everything at every stop and forwards only what the manifest lists', () => {
+    let s = looping({ fuel: 6, resin: 5, ingot: 3 })
+    s.ship.manifest = { ember: { resin: 5, ingot: 3 }, mire: { resin: 5 }, rime: {} }
+    s = runTicks(s, DEFS, 1 + 1200)
+    expect(s.planets.mire.stock).toMatchObject({ resin: 5, ingot: 3 })
+    expect(s.ship.cargo).toEqual({})
+    s = runTicks(s, DEFS, 1)
+    expect(s.planets.mire.stock).toMatchObject({ resin: 0, ingot: 3 })
+    expect(s.ship.at).toBe('toRime')
+    expect(s.ship.cargo).toEqual({ resin: 5 })
+    s = runTicks(s, DEFS, 1200)
+    expect(s.ship.at).toBe('rime')
+    expect(s.planets.rime.stock.resin).toBe(5)
+    s = runTicks(s, DEFS, 600 + 1200)
+    expect(s.ship.at).toBe('ember')
+    expect(s.ship.cargo).toEqual({})
+    expect(s.planets.rime.stock.resin).toBe(5)
+    expect(s.planets.ember.stock.resin ?? 0).toBe(0)
+  })
+
+  it('leaves each stop on a met quota, else after the dock timer', () => {
+    let s = looping({ fuel: 6, coal: 2 }, { cloth: 2 })
+    s.ship.manifest = { ember: { coal: 2 }, mire: { cloth: 2 }, rime: { fuel: 1 } }
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toMire')
+    s = runTicks(s, DEFS, 1200 + 1)
+    expect(s.ship.at).toBe('toRime')
+    s = runTicks(s, DEFS, 1200 + 599)
+    expect(s.ship.at).toBe('rime')
+    s = runTicks(s, DEFS, 1)
+    expect(s.ship.at).toBe('toEmber')
+  })
+
+  it('burns 4 fuel on the short route and 6 on the loop, only at Ember', () => {
+    const s = charted({ fuel: 10 })
+    expect(fuelNeeded(s, 'ember', DEFS)).toBe(4)
+    const l = applyCommand(s, DEFS, long).state
+    expect(fuelNeeded(l, 'ember', DEFS)).toBe(6)
+    expect(fuelNeeded(l, 'mire', DEFS)).toBe(0)
+    expect(fuelNeeded(l, 'rime', DEFS)).toBe(0)
+    expect(run(l, 4000).state.planets.ember.stock.fuel).toBe(4)
+    const poor = looping({ fuel: 5 })
+    poor.ship.timer = 600
+    expect(shipStatus(poor, DEFS)).toBe('noFuel')
+    expect(runTicks(poor, DEFS, 1).ship.at).toBe('ember')
+  })
+
+  it('never strands the ship when the route switches at any location', () => {
+    const at = ['ember', 'toMire', 'mire', 'toRime', 'rime', 'toEmber'] as const
+    for (const where of at) {
+      for (const from of ['long', 'short'] as const) {
+        const s = charted({ fuel: 100 })
+        s.ship.at = where
+        s.ship.route = from
+        const r = applyCommand(s, DEFS, from === 'long' ? short : long)
+        expect(r.result.ok).toBe(true)
+        const { events } = run(r.state, 8000)
+        const flown = stops(events)
+        expect(flown).toContain(from === 'long' ? 'ember>mire' : 'mire>rime')
+        expect(flown.filter((f) => f === 'rime>ember' || f === 'mire>ember').length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('rejects setRoute when unrepaired, uncharted, unchanged or unknown', () => {
+    const wreck = fresh({})
+    wreck.tribute.tier = 3
+    expect(rejectReason(wreck, long)).toBe('ship not repaired')
+    expect(rejectReason(repaired({}), long)).toBe('rime not charted')
+    expect(rejectReason(charted({}), short)).toBe('route unchanged')
+    expect(rejectReason(charted({}), { type: 'setRoute', route: 'north' as 'long' })).toBe('invalid command')
   })
 })

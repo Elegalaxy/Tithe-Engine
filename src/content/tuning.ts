@@ -79,6 +79,7 @@ export const TUNING: Tuning = {
     travelTicks: 120 * SECOND,
     dockWaitTicks: 60 * SECOND,
     fuelPerTrip: 4,
+    longRouteFuel: 6,
     fuelItem: 'fuel',
     defaultManifest: {
       ember: { coal: 10, ingot: 8 },

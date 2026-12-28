@@ -3,8 +3,8 @@
 // `sim/ship.ts` (status, cargo, hold size) and `defs.tuning.ship`; nothing is hard-coded here.
 
 import { TICKS_PER_SECOND } from '../sim/constants.ts'
-import { cargoTotal, fuelNeeded, shipCapacity, shipStatus } from '../sim/ship.ts'
-import type { ShipStatus } from '../sim/ship.ts'
+import { cargoTotal, destinationOf, fuelNeeded, nextStop, planetCharted, routeFuel, shipCapacity, shipStatus } from '../sim/ship.ts'
+import type { Route, ShipStatus } from '../sim/ship.ts'
 import type { Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
 import { itemOrder } from './knownItems.ts'
 
@@ -16,18 +16,19 @@ function planetLabel(defs: Defs, id: PlanetId): string {
   return defs.planets[id]?.name ?? id
 }
 
+type Flight = Parameters<typeof destinationOf>[0]
+
 export type ShipHead = { status: ShipStatus; word: string; where: string }
 
 /** The status chip word and a plain "where is it" line. */
 export function shipHead(state: GameState, defs: Defs): ShipHead {
   const status = shipStatus(state, defs)
   const at = state.ship.at
-  const dest = at === 'toMire' ? 'mire' : 'ember'
   switch (status) {
     case 'unrepaired':
       return { status, word: 'Needs repair', where: `Wrecked on ${planetLabel(defs, 'ember')}` }
     case 'traveling':
-      return { status, word: 'En route', where: `Heading to ${planetLabel(defs, dest)}` }
+      return { status, word: 'En route', where: `Heading to ${planetLabel(defs, destinationOf(at as Flight))}` }
     case 'noFuel':
       return { status, word: 'No fuel', where: `Docked at ${planetLabel(defs, at as PlanetId)}` }
     default:
@@ -44,7 +45,7 @@ export function shipTimer(state: GameState, defs: Defs): ShipTimer | null {
   const status = shipStatus(state, defs)
   if (status === 'unrepaired') return null
   if (status === 'traveling') {
-    const dest = ship.at === 'toMire' ? planetLabel(defs, 'mire') : planetLabel(defs, 'ember')
+    const dest = planetLabel(defs, destinationOf(ship.at as Flight))
     const left = Math.max(0, cfg.travelTicks - ship.timer)
     return { label: `Lands on ${dest} in`, secondsLeft: Math.ceil(left / TICKS_PER_SECOND), progress: clamp01(ship.timer / cfg.travelTicks) }
   }
@@ -72,10 +73,10 @@ export function cargoView(state: GameState, defs: Defs): CargoView {
 
 export type FuelView = { item: ItemId; name: string; need: number; have: number; enough: boolean }
 
-/** Fuel to leave Ember against Ember's stock (leaving Mire is free). */
+/** Fuel to leave Ember on the current route against Ember's stock (other departures are free). */
 export function fuelView(state: GameState, defs: Defs): FuelView {
   const item = defs.tuning.ship.fuelItem
-  const need = fuelNeeded('ember', defs)
+  const need = fuelNeeded(state, 'ember', defs)
   const have = state.planets.ember.stock[item] ?? 0
   return { item, name: defs.items[item]?.name ?? item, need, have, enough: have >= need }
 }
@@ -117,7 +118,7 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
   const quotas = state.ship.manifest[from]
   const stock = state.planets[from].stock
   const capacity = shipCapacity(state, defs)
-  const to: PlanetId = from === 'ember' ? 'mire' : 'ember'
+  const to = nextStop(from, state.ship.route)
   const rows: ManifestRow[] = []
   const addable: ManifestView['addable'] = []
   let total = 0
@@ -136,13 +137,41 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
     if (row.item === 'coal' && from === 'ember') {
       warnings.push(`Coal quota draws on ${home} stock: traps use coal as bait, so a big quota can leave them without.`)
     } else if (row.item === cfg.fuelItem && from === 'ember') {
-      warnings.push(`${row.name} quota draws on ${home} stock: the trip needs ${cfg.fuelPerTrip} ${itemLabel(defs, cfg.fuelItem)} to leave.`)
+      warnings.push(`${row.name} quota draws on ${home} stock: the trip needs ${fuelNeeded(state, 'ember', defs)} ${itemLabel(defs, cfg.fuelItem)} to leave.`)
     }
   }
   if (total > capacity) {
     warnings.push(`Quotas total ${total} but the hold takes ${capacity}; items later in the list may not fit.`)
   }
   return { from, to, rows, addable, total, capacity, warnings }
+}
+
+export type RouteOption = { route: Route; name: string; stops: string; fuel: number; flightSeconds: number; selected: boolean }
+export type RouteView = { options: RouteOption[]; why: string | null }
+
+/** The two routes with their stops, fuel and flight time; null until Rime is charted. */
+export function routeView(state: GameState, defs: Defs): RouteView | null {
+  if (!planetCharted(state, defs, 'rime')) return null
+  const option = (route: Route, name: string): RouteOption => {
+    const stops: PlanetId[] = ['ember']
+    do stops.push(nextStop(stops[stops.length - 1], route))
+    while (stops[stops.length - 1] !== 'ember')
+    return {
+      route,
+      name,
+      stops: stops.map((id) => planetLabel(defs, id)).join(' → '),
+      fuel: routeFuel(route, defs),
+      flightSeconds: Math.ceil(((stops.length - 1) * defs.tuning.ship.travelTicks) / TICKS_PER_SECOND),
+      selected: state.ship.route === route,
+    }
+  }
+  return {
+    options: [
+      option('short', `${planetLabel(defs, 'ember')} and ${planetLabel(defs, 'mire')}`),
+      option('long', `Loop through ${planetLabel(defs, 'rime')}`),
+    ],
+    why: state.ship.repaired ? null : 'Repair the ship first',
+  }
 }
 
 /** Next quota after a stepper press, kept inside 0..max. */

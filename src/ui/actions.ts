@@ -347,6 +347,11 @@ export function setManifestAction(ctx: Ctx, from: PlanetId, item: ItemId, qty: n
   return creatureCommand(ctx, { type: 'setManifest', from, item, qty }, null)
 }
 
+/** Choose the ship's route. Not undoable; the sim's reason is toasted when it refuses. */
+export function setRouteAction(ctx: Ctx, route: 'short' | 'long'): boolean {
+  return creatureCommand(ctx, { type: 'setRoute', route }, null)
+}
+
 /** Continue past the tier-1 end summary. */
 export function dismissEndAction(ctx: Ctx): boolean {
   return creatureCommand(ctx, { type: 'dismissEnd' }, null)

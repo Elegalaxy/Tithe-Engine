@@ -6,7 +6,7 @@
 // first one the player has not seen. The Assessors' shield toasts are not repeated here.
 
 import { hungerState } from '../sim/creatures.ts'
-import { shipStatus } from '../sim/ship.ts'
+import { fuelNeeded, shipStatus } from '../sim/ship.ts'
 import { trapStatus } from '../sim/traps.ts'
 import type { Defs, GameState, PlanetId, Trap } from '../sim/types.ts'
 import { TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
@@ -74,7 +74,7 @@ export function tipsHolding(state: GameState, defs: Defs): Tip[] {
   if (shipStatus(state, defs) === 'noFuel') {
     out.push({
       id: 'shipFuel',
-      text: `The ship burns ${defs.tuning.ship.fuelPerTrip} ${itemName(defs, defs.tuning.ship.fuelItem)} to leave Ember and stock is short. Put a beetle on Render to make more.`,
+      text: `The ship burns ${fuelNeeded(state, 'ember', defs)} ${itemName(defs, defs.tuning.ship.fuelItem)} to leave Ember and stock is short. Put a beetle on Render to make more.`,
     })
   }
   return out

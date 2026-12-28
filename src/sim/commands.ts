@@ -2,7 +2,7 @@
 // Commands are untrusted and never throw. The input state is never mutated: a valid command
 // works on one structuredClone; a rejected command returns the ORIGINAL state object and a
 // `commandRejected` event inside the result (not in state.events), so stateHash is unchanged.
-// Handled now: loadBait (trap buildings), place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, breed, repairShip, setManifest, upgradeHarness, dismissEnd. Costs are paid from the planet's stock and
+// Handled now: loadBait (trap buildings), place, remove, rotate, configure, rig, unrig, topUp, buySlots, retire, breed, repairShip, setManifest, upgradeHarness, dismissEnd, setRoute. Costs are paid from the planet's stock and
 // removal refunds 100% plus any items held inside the building. Other command types are
 // rejected as 'not implemented' until their plan step.
 
@@ -11,7 +11,7 @@ import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
 import { unlockedRecipes } from './harness.ts'
 import { freeSlots } from './pen.ts'
-import { isManifestItem, shipCapacity } from './ship.ts'
+import { isManifestItem, planetCharted, shipCapacity } from './ship.ts'
 import { baitItems } from './traps.ts'
 import { buildingAt, canPlace, depositAt, inBounds, isPlanetId, placeCost, removeRefund, tileIndex } from './grid.ts'
 import type { PlaceCommand } from './grid.ts'
@@ -458,6 +458,17 @@ function setManifest(state: GameState, defs: Defs, cmd: Extract<Command, { type:
   return { state: next, result: { ok: true } }
 }
 
+/** setRoute: switch between the short route and the loop through Rime; applies at the next departure. */
+function setRoute(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'setRoute' }>): ApplyOutcome {
+  if (cmd.route !== 'short' && cmd.route !== 'long') return reject(state, cmd, 'invalid command')
+  if (!state.ship.repaired) return reject(state, cmd, 'ship not repaired')
+  if (!planetCharted(state, defs, 'rime')) return reject(state, cmd, 'rime not charted')
+  if (cmd.route === state.ship.route) return reject(state, cmd, 'route unchanged')
+  const next = structuredClone(state)
+  next.ship.route = cmd.route
+  return { state: next, result: { ok: true } }
+}
+
 /** dismissEnd: acknowledge the oldest unseen tier receipt (one per completed tier). */
 function dismissEnd(state: GameState, cmd: Extract<Command, { type: 'dismissEnd' }>): ApplyOutcome {
   const completed = state.tribute.tier - 1
@@ -524,6 +535,8 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
       return dismissEnd(state, cmd)
     case 'upgradeHarness':
       return upgradeHarness(state, defs, cmd)
+    case 'setRoute':
+      return setRoute(state, defs, cmd)
     default:
       return reject(state, cmd, 'not implemented')
   }

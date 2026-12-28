@@ -156,6 +156,8 @@ export type Tuning = {
     travelTicks: number
     dockWaitTicks: number
     fuelPerTrip: number
+    /** Fuel per round of the loop through Rime. */
+    longRouteFuel: number
     fuelItem: ItemId
     /** Default quota per direction, keyed by origin planet. */
     defaultManifest: Record<PlanetId, Record<ItemId, number>>
@@ -328,7 +330,7 @@ export type SimEvent =
   | { type: 'caught'; tick: number; planet: PlanetId; creatureId: number; species: SpeciesId }
   | { type: 'bred'; tick: number; planet: PlanetId; eggId: number; species: SpeciesId }
   | { type: 'hatched'; tick: number; planet: PlanetId; creatureId: number; species: SpeciesId }
-  | { type: 'shipLaunched'; tick: number; from: PlanetId }
+  | { type: 'shipLaunched'; tick: number; from: PlanetId; to: PlanetId }
   | { type: 'shipLanded'; tick: number; at: PlanetId }
   | { type: 'shieldWarning'; tick: number; atPoints: number }
   | { type: 'cut'; tick: number; item: ItemId; qty: number }
@@ -387,6 +389,7 @@ export type Command =
   | { type: 'setManifest'; from: PlanetId; item: ItemId; qty: number }
   | { type: 'upgradeHarness'; planet: PlanetId; x: number; y: number }
   | { type: 'dismissEnd' }
+  | { type: 'setRoute'; route: ShipState['route'] }
 
 export type CommandResult =
   | { ok: true }

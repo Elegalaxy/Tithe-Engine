@@ -82,6 +82,12 @@ export function reasonText(reason: string, defs: Defs): string {
   const noStock = /^no (.+) in stock$/.exec(reason)
   if (noStock !== null) return `No ${itemName(defs, noStock[1])} in stock`
   switch (reason) {
+    case 'ship not repaired':
+      return 'Repair the ship first'
+    case 'rime not charted':
+      return `${planetName(defs, 'rime')} is not charted yet`
+    case 'route unchanged':
+      return 'The ship is already on that route'
     case 'no bait set':
       return 'Pick a bait first'
     case 'bait full':

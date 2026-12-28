@@ -2,6 +2,8 @@
 // marks. Assessors' voice (ledger toasts): formal, impersonal, passive, no "you", no
 // contractions. Step 20 wires these to sim events; here they are pure string builders.
 
+import type { PlanetId } from '../sim/types.ts'
+
 const ORDINAL = ['first', 'second', 'third', 'fourth'] as const
 const NUMBER_WORD = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const
 
@@ -58,6 +60,13 @@ export function tierComplete(tier: number, remitted: number, rewards: TierReward
 }
 
 /** Game: the ship reached a planet. */
-export function shipLanded(planetName: string): string {
-  return `The ship has reached ${planetName}. Spore beds are open for harnesses.`
+export function shipLanded(planet: PlanetId, planetName: string): string {
+  switch (planet) {
+    case 'ember':
+      return `The ship is back on ${planetName}. Cargo is in the stores.`
+    case 'mire':
+      return `The ship has reached ${planetName}. Spore beds are open for harnesses.`
+    case 'rime':
+      return `The ship has reached ${planetName}. Salt pans are open for harnesses.`
+  }
 }

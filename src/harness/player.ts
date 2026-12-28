@@ -50,6 +50,7 @@ import { stateHash } from '../sim/hash.ts'
 import { buildingAt, trapCount } from '../sim/grid.ts'
 import { givenTotal, shieldPoints } from '../sim/shield.ts'
 import { freeSlots } from '../sim/pen.ts'
+import { fuelNeeded } from '../sim/ship.ts'
 import { runTicks } from '../sim/tick.ts'
 import type {
   Building,
@@ -788,7 +789,7 @@ function tendShip(run: Run): void {
     const ingots = stockOf(s, 'ember', 'ingot')
     const coal = stockOf(s, 'ember', 'coal')
     const fuel = stockOf(s, 'ember', fuelItem)
-    const need = run.defs.tuning.ship.fuelPerTrip
+    const need = fuelNeeded(s, 'ember', run.defs)
     if (noticed(run, 'repair', ingots >= REPAIR_INGOT_STOCK && coal >= REPAIR_COAL_STOCK && fuel >= need)) {
       issue(run, { type: 'repairShip' })
     } else if (harnessAt(s.planets.ember, STATIONS.smelt1.x, STATIONS.smelt1.y) !== undefined) {
@@ -1256,7 +1257,7 @@ function sample(run: Run, diag: Diagnostics, stepMin: number): void {
       if (!trap.armed) diag.trapWaitingBaitMinutes += stepMin
     }
   }
-  const fuelNeed = run.defs.tuning.ship.fuelPerTrip
+  const fuelNeed = fuelNeeded(s, 'ember', run.defs)
   if (s.ship.repaired && s.ship.at === 'ember' && s.ship.timer >= run.defs.tuning.ship.dockWaitTicks && stockOf(s, 'ember', run.defs.tuning.ship.fuelItem) < fuelNeed) {
     diag.shipNoFuelMinutes += stepMin
   }

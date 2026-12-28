@@ -1,9 +1,9 @@
 // Ship panel (plan Step 20): status chip and place, the repair cost with a reason (before the first
 // repair), then timer bar, cargo `n / cap`, fuel check and trips as key-value rows, and one manifest
 // editor per origin planet (quota steppers, an "Add item" select, warnings for quotas that draw on
-// stock). Rules are in `shipView.ts` and the sim; the sim's reject reasons are toasted by the actions.
+// stock). Once Rime is charted, a Route section picks the short route or the loop. Rules are in `shipView.ts` and the sim; the sim's reject reasons are toasted by the actions.
 
-import { repairShipAction, setManifestAction } from './actions.ts'
+import { repairShipAction, setManifestAction, setRouteAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import ActionButton from './ActionButton.tsx'
 import { itemIconName } from './art/shapes.ts'
@@ -11,8 +11,8 @@ import type { IconName } from './art/shapes.ts'
 import Icon from './Icon.tsx'
 import { knownPlanets } from './knownPlanets.ts'
 import { secondsText } from './penView.ts'
-import { cargoView, fuelView, manifestView, parseQuota, repairReason, repairRows, shipHead, shipTimer, stepQuota } from './shipView.ts'
-import type { ManifestView } from './shipView.ts'
+import { cargoView, fuelView, manifestView, parseQuota, repairReason, repairRows, routeView, shipHead, shipTimer, stepQuota } from './shipView.ts'
+import type { ManifestView, RouteView } from './shipView.ts'
 import type { Snapshot } from './store.ts'
 
 const STATUS_CHIP: Record<string, { tone: string; icon: IconName }> = {
@@ -28,6 +28,54 @@ function Meter({ label, value, max }: { label: string; value: number; max: numbe
     <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="progress-fill" style={{ width: `${pct}%` }} />
     </div>
+  )
+}
+
+function RoutePicker({ ctx, view }: { ctx: Ctx; view: RouteView }) {
+  return (
+    <section className="panel" aria-label="Route">
+      <h2 className="panel-title">Route</h2>
+      <div role="radiogroup" aria-label="Ship route">
+        {view.options.map((o) => (
+          <div key={o.route}>
+            <label className="check-row">
+              <input
+                type="radio"
+                name="ship-route"
+                checked={o.selected}
+                disabled={view.why !== null}
+                onChange={() => setRouteAction(ctx, o.route)}
+              />
+              {o.name}
+            </label>
+            <dl className="kv">
+              <div className="kv-row">
+                <dt>Stops</dt>
+                <dd>{o.stops}</dd>
+              </div>
+              <div className="kv-row">
+                <dt>Fuel per round</dt>
+                <dd>
+                  <span className="num">{o.fuel}</span>
+                </dd>
+              </div>
+              <div className="kv-row">
+                <dt>Flight time per round</dt>
+                <dd>
+                  <span className="num">{secondsText(o.flightSeconds)}</span>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+      </div>
+      {view.why !== null && (
+        <p className="why">
+          <Icon name="warning" size={14} /> {view.why}
+        </p>
+      )}
+      <p className="hint">Everything unloads at every stop. Rime sends on only what its manifest lists.</p>
+    </section>
   )
 }
 
@@ -140,6 +188,7 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
   const fuel = fuelView(s, defs)
   const why = repairReason(s, defs)
   const planets = knownPlanets(s, defs)
+  const route = routeView(s, defs)
   return (
     <>
       <section className="panel" aria-label="Ship">
@@ -255,6 +304,7 @@ export default function ShipPanel({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) {
           </>
         )}
       </section>
+      {route !== null && <RoutePicker ctx={ctx} view={route} />}
       {planets.map((p) => (
         <Manifest key={p} ctx={ctx} view={manifestView(s, defs, p)} />
       ))}
