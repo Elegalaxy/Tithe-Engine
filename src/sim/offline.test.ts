@@ -267,6 +267,18 @@ describe('applyOffline', () => {
 })
 
 describe('limited by materials', () => {
+  it('stops on a fall in stock even when the counters show enough supply', () => {
+    const s = base()
+    const id = s.nextId++
+    s.planets.ember.buildings.push({ id, kind: 'dispenser', x: 1, y: 1, dir: 1, status: 'idle', item: 'ore', progress: 0 } as never)
+    s.planets.ember.stock.ore = 30
+    s.planets.ember.flow = [
+      { tick: 0, stock: { ore: 130 }, offered: {}, made: {}, used: {} },
+      { tick: 6000, stock: { ore: 30 }, offered: {}, made: { ore: 100 }, used: { ore: 100 } },
+    ]
+    expect(applyOffline(s, DEFS, 8 * HOUR).report.ranOut).toEqual({ planet: 'ember', item: 'ore', ticks: 1800 })
+  })
+
   const MAT: Defs = {
     ...DEFS,
     species: { beetle: { id: 'beetle', name: 'Beetle', planet: 'ember', role: 'processor', diet: 'coal', bait: 'coal', feedBaseTenths: 1, recipes: ['stamp'], defaultRecipe: 'stamp', penDrops: [] } },

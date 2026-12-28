@@ -43,8 +43,8 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 - Offline production is limited by materials: it stops once the first ingredient would run out. **[CONFIRMED 2026-12-28]** How it is measured **[PROVISIONAL]**:
   - A planet's ingredients are the inputs of the recipes its rigged harnesses run and the items its dispensers pull.
   - Each world counts what was made (Intake accepts, pen drops, coal relief) and what was used (dispensers, trough refills, the feed tube, launch fuel). Player spending (building, bait, top-ups) and the Assessors' cut are one-offs and are not counted. Both counters are in every flow sample (save v5).
-  - An ingredient runs out after stock x window / drain, where drain is what was used minus what was made over the window. A drain of 2 items or fewer is buffer noise and is ignored.
-  - An ingredient on a ship manifest is counted as one stock across all worlds (the hold counts towards what is held now), so neither a delivery nor cargo in flight is a drain.
+  - An ingredient runs out after stock x window / drain, where drain is what was used minus what was made over the window, or the fall in stock levels if that stops it sooner. A drain of 2 items or fewer is buffer noise and is ignored.
+  - An ingredient on a ship manifest is counted as one stock across all worlds (the hold counts towards what is held now), so a delivery between worlds is no drain. Cargo in flight at the window's end still reads as a fall in stock levels and can stop a healthy line early.
   - A world that runs out stops its stock gains and, on Ember, its offers from that moment. So does every world it supplies with an ingredient by ship.
   - Stock gains are each world's made minus used, scaled to its offline time. For a shipped item, surplus worlds cover deficit worlds. Stocks are used up to that moment and stay at 0 or above. The shield still drains for the whole absence. The Welcome back dialog names the item that ran out.
   - Saves from v4 and earlier hold stock levels only, so their counters are rebuilt from the changes between samples: the first catch-up after upgrading sees the same net flow as before.

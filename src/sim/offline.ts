@@ -174,6 +174,14 @@ function planetStops(state: GameState, defs: Defs, eff: number): Partial<Record<
         held += state.planets[p].stock[item] ?? 0
       }
       if (drain > slack) stopAt(id, { item, ticks: Math.floor((held * own.ticks) / drain) })
+      // Guard: a fall in stock levels stops the planet too (the earlier stop wins). The counters alone over-credit
+      // factories whose ship has no launch fuel, or whose line was switched off inside the window.
+      let fall = 0
+      for (const p of pooled ? open : [id]) {
+        const samples = state.planets[p].flow
+        fall += (samples.find((s) => s.tick === from)?.stock[item] ?? 0) - (samples[samples.length - 1]?.stock[item] ?? 0)
+      }
+      if (fall > slack) stopAt(id, { item, ticks: Math.floor((held * own.ticks) / fall) })
     }
   }
   // A stopped planet stops the planets it ships an ingredient to.
