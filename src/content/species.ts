@@ -1,5 +1,5 @@
 // Species (GAME_DESIGN 9). feedBaseTenths: mole 10, grub 10, beetle 15, moth 15 (plan section 4; GAME_DESIGN 5.2 bases 1 / 1.5).
-// penDrops (D2): mole alternates coal and ore, grub drops spores.
+// Rime (tier 3): snail 10, spider 15. penDrops (D2): mole alternates coal and ore, grub drops spores, snail drops salt.
 
 import type { SpeciesDef, SpeciesId } from '../sim/types.ts'
 
@@ -23,7 +23,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     diet: 'coal',
     bait: 'ore',
     feedBaseTenths: 15,
-    recipes: ['smelt', 'render', 'stamp', 'cast'],
+    recipes: ['smelt', 'render', 'stamp', 'cast', 'enshrine'],
     penDrops: [],
   },
   grub: {
@@ -47,6 +47,28 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     feedBaseTenths: 15,
     recipes: ['weave', 'cure'],
     defaultRecipe: 'weave',
+    penDrops: [],
+  },
+  snail: {
+    id: 'snail',
+    name: 'Salt snail',
+    planet: 'rime',
+    role: 'harvester',
+    diet: 'salt',
+    bait: 'spores',
+    feedBaseTenths: 10,
+    recipes: [],
+    penDrops: ['salt'],
+  },
+  spider: {
+    id: 'spider',
+    name: 'Pall spider',
+    planet: 'rime',
+    role: 'processor',
+    diet: 'salt',
+    bait: 'salt',
+    feedBaseTenths: 15,
+    recipes: ['wrap'],
     penDrops: [],
   },
 }

@@ -6,11 +6,12 @@
 
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { intakeItems } from '../sim/intake.ts'
 import { DEFAULT_INTAKE_LIMIT, MAX_INTAKE_LIMIT } from '../sim/constants.ts'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
 import { removeAt, report, rotateBuilding, setLimitAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
-import { buildingWhy, intakeItems } from './blockReason.ts'
+import { buildingWhy } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
 import { itemOrder } from './knownItems.ts'
 import { parseQuota, stepQuota } from './shipView.ts'

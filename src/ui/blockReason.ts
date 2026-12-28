@@ -2,13 +2,12 @@
 //   reasonText      sim reject reason (canPlace and friends) -> short player text
 //   paletteReason   why a palette entry is disabled right now ("Needs 2 more ore"), or null
 //   buildingWhy     the Inspector "Why" row: what is wrong with a building, or null
-//   intakeItems     the items that can reach an Intake, for its stock-limit readout
 // The sim's own `canPlace` / `missingItem` stay the single source of truth for the rules.
 
-import { buildingAt, depositAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
-import { activeRecipe, side2Dir } from '../sim/harness.ts'
-import { leftOf, rightOf } from '../sim/logistics.ts'
-import type { Building, BuildingKind, Defs, Dir, GameState, ItemId, PlanetId } from '../sim/types.ts'
+import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
+import { activeRecipe } from '../sim/harness.ts'
+import { intakeItems, riggedOn, waitingItem } from '../sim/intake.ts'
+import type { Building, BuildingKind, Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
 import { dirName } from './format.ts'
 import { trapView } from './penView.ts'
 
@@ -28,11 +27,6 @@ function joinNeeds(parts: string[]): string {
   if (parts.length <= 1) return parts[0] ?? ''
   if (parts.length === 2) return `${parts[0]} and ${parts[1]}`
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
-}
-
-function riggedOn(state: GameState, b: Building) {
-  if (b.kind !== 'harness' || b.creatureId === null) return undefined
-  return state.creatures.find((c) => c.id === b.creatureId)
 }
 
 /** Dormant harness: name the diet and a feed action. Unknown species keep the generic line. */
@@ -125,93 +119,6 @@ export function reasonText(reason: string, defs: Defs): string {
     default:
       return capitalize(reason)
   }
-}
-
-/** The directions a building can push items in. */
-function outputDirs(b: Building): Dir[] {
-  switch (b.kind) {
-    case 'belt':
-    case 'merger':
-    case 'dispenser':
-      return [b.dir]
-    case 'splitter':
-      return [leftOf(b.dir), rightOf(b.dir)]
-    case 'filter':
-      return b.filterItem === null ? [b.dir] : [b.dir, leftOf(b.dir)]
-    case 'harness':
-      return b.tier === 2 && b.side2 ? [b.dir, side2Dir(b.dir)] : [b.dir]
-    default:
-      return []
-  }
-}
-
-/** The item a building is trying to hand on right now, or null. */
-function waitingItem(b: Building): ItemId | null {
-  switch (b.kind) {
-    case 'belt':
-      return b.slots[b.slots.length - 1]?.type ?? null
-    case 'splitter':
-    case 'merger':
-    case 'filter':
-      return b.buf?.type ?? null
-    case 'harness':
-      return b.output[0]?.type ?? null
-    case 'dispenser':
-      return b.item
-    default:
-      return null
-  }
-}
-
-/**
- * The items that can reach the Intake `b`: everything held on, or made by, the chain of buildings
- * that push towards it. Walks upstream, so the answer does not flicker while a belt is between items.
- */
-export function intakeItems(state: GameState, defs: Defs, planet: PlanetId, b: Building): ItemId[] {
-  const p = state.planets[planet]
-  const found = new Set<ItemId>()
-  const seen = new Set<string>()
-  // `pass` narrows what the path down to the Intake lets through (filters).
-  const walk = (to: Building, pass: (item: ItemId) => boolean): void => {
-    const add = (item: ItemId | null): void => {
-      if (item !== null && pass(item)) found.add(item)
-    }
-    for (const dir of [0, 1, 2, 3] as const) {
-      const n = neighbor(to.x, to.y, dir)
-      const id = buildingAt(p, n.x, n.y)
-      const s = id === null ? undefined : p.buildings.find((o) => o.id === id)
-      if (s === undefined) continue
-      const out = outputDirs(s).find((d) => {
-        const t = neighbor(s.x, s.y, d)
-        return t.x === to.x && t.y === to.y
-      })
-      if (out === undefined) continue
-      let through = pass
-      if (s.kind === 'filter' && s.filterItem !== null) {
-        const filtered = s.filterItem
-        const left = out !== s.dir
-        through = (item) => (item === filtered) === left && pass(item)
-      }
-      const key = `${s.id}>${to.id}`
-      if (seen.has(key) || seen.size > p.buildings.length * 4) continue
-      seen.add(key)
-      if (s.kind === 'belt') for (const slot of s.slots) add(slot?.type ?? null)
-      else if (s.kind === 'dispenser') {
-        if (s.item !== null && through(s.item)) found.add(s.item)
-      } else if (s.kind === 'harness') {
-        for (const item of s.output) add(item.type)
-        const creature = riggedOn(state, s)
-        const species = creature === undefined ? undefined : defs.species[creature.species]
-        if (species !== undefined) {
-          add(species.role === 'harvester' ? depositAt(p, s.x, s.y) : (activeRecipe(defs, species, s)?.output ?? null))
-        }
-        continue
-      } else if (s.kind !== 'trap') add(waitingItem(s))
-      walk(s, through)
-    }
-  }
-  walk(b, () => true)
-  return defs.itemOrder.filter((id) => found.has(id))
 }
 
 /** "Stock limit reached: 40 cloth." when the limit of `intake` holds back `item`, else null. */

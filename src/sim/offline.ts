@@ -9,9 +9,10 @@
 //
 // applyOffline(state, defs, elapsedTicks) -> { state, report } (pure, no RNG, no Date; the caller passes the ticks):
 //   real = min(elapsed, capTicks). effective = min(real, fullRateTicks) + floor(rest x overflowPct / 100).
-//   Each planet: stock[item] += floor(windowDelta x effective / windowTicks), never below 0; each good offered uses the
+//   Each planet: stock[item] += floor(windowDelta x effective / windowTicks), never below 0, and a gain never
+//   lifts it above the Intake stock limit for the item (intake.ts intakeCaps); each good offered uses the
 //   same formula on its cumulative counter and adds that good's own `shieldPerGood` points; tiers are re-checked.
-//   Shield: drain = floor(real x shieldDrainPerTick x permille / 1000) for the tribute tier at the start (D7: the
+//   Shield: drain = floor(real x shieldDrainPerTick x permille / 1000) for the drain tier (shield.ts `drainTier`) at the start (D7: the
 //   per-mille falls by tier so 8 h always drains about 72 points); no drain before landing or when shield is off.
 //   Net shield is clamped to 0..100. The Assessors' cut does not run offline (D6); lockdown is checked at the end.
 //   Real ticks over hungryAfterTicks set every creature's feed to hungryMeterPct of the meter (D6: <= 2 h unchanged).
@@ -19,7 +20,8 @@
 //   because the old window no longer describes the present.
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
-import { checkTiers, shieldDrainPerTick } from './shield.ts'
+import { intakeCaps } from './intake.ts'
+import { checkTiers, drainTier, shieldDrainPerTick } from './shield.ts'
 import { PLANET_IDS } from './types.ts'
 import type { Defs, FlowSample, GameState, ItemId, PlanetId, SimEvent } from './types.ts'
 
@@ -89,7 +91,7 @@ export function effectiveTicks(real: number, defs: Defs): number {
 export function offlineShieldDrain(state: GameState, defs: Defs, real: number): number {
   const o = defs.tuning.offline
   if (defs.tuning.shield?.enabled !== true) return 0
-  const permille = o.shieldDrainPermille[Math.min(Math.max(state.tribute.tier, 1), o.shieldDrainPermille.length) - 1] ?? 0
+  const permille = o.shieldDrainPermille[Math.min(Math.max(drainTier(state, defs), 1), o.shieldDrainPermille.length) - 1] ?? 0
   return Math.floor((real * shieldDrainPerTick(state, defs) * permille) / 1000)
 }
 
@@ -137,11 +139,14 @@ export function applyOffline(
     if (planet.unlocked && first !== undefined && last !== undefined && planet.flow.length >= 2 && last.tick > first.tick) {
       const windowTicks = last.tick - first.tick
       const keys = new Set([...Object.keys(first.stock), ...Object.keys(last.stock)])
+      const caps = intakeCaps(draft, defs, id)
       for (const item of keys) {
         const delta = (last.stock[item] ?? 0) - (first.stock[item] ?? 0)
         const gain = Math.floor((delta * eff) / windowTicks)
         const before = planet.stock[item] ?? 0
-        const after = Math.max(0, before + gain)
+        // A gain stops at the Intake stock limit; stock already above it stays.
+        const cap = caps.get(item) ?? Infinity
+        const after = Math.max(0, gain > 0 ? Math.min(before + gain, Math.max(before, cap)) : before + gain)
         if (after !== before) {
           planet.stock[item] = after
           report.stockDelta[id][item] = after - before

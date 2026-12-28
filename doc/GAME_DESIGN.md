@@ -121,7 +121,7 @@ Tier 3 (planned, not built) is the reward for completing tribute tier 3 **[CONFI
 
 Each planet has a stock (warehouse) used by bait, build costs, troughs and ship cargo. Three logistics tiles connect the grid to it: **Intake** (belt sink into stock), **Dispenser** (puts one chosen stock item onto a belt) and **Altar** (Ember only, sink for tribute goods). **[CONFIRMED 2026-12-05]**
 
-Stock limit on Intakes (planned, not built): an Intake may carry an optional limit of 1 to 9999. While stock of the arriving item is at or above it, the Intake refuses the item and the belt blocks. No limit is the default. **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
+Stock limit on Intakes: an Intake may carry an optional limit of 1 to 9999. While stock of the arriving item is at or above it, the Intake refuses the item and the belt blocks. No limit is the default. **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**) Offline catch-up follows it too: a gain does not lift the stock of an item above the highest limit among the Intakes it can reach, unless one of them has no limit. Stock already above it stays. **[PROVISIONAL]**
 
 ## 9. Planets, species and production
 

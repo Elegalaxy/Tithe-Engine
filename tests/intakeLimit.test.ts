@@ -6,12 +6,14 @@ import { DEFS } from '../src/content/index.ts'
 import { parseSave, serialize } from '../src/persist/save.ts'
 import { stateHash } from '../src/sim/hash.ts'
 import { applyCommand } from '../src/sim/commands.ts'
+import { applyOffline } from '../src/sim/offline.ts'
 import { acceptIntake } from '../src/sim/depot.ts'
 import { createGame } from '../src/sim/game.ts'
+import { intakeItems } from '../src/sim/intake.ts'
 import { applyLayout } from '../src/sim/layout.ts'
 import { runTicks } from '../src/sim/tick.ts'
 import type { Building, Command, GameState, PlanetId } from '../src/sim/types.ts'
-import { buildingWhy, intakeItems } from '../src/ui/blockReason.ts'
+import { buildingWhy } from '../src/ui/blockReason.ts'
 
 type Intake = Extract<Building, { kind: 'intake' }>
 
@@ -134,5 +136,75 @@ describe('saving a stock limit', () => {
     if (!r.ok) throw new Error(r.reason)
     expect(intakeAt(r.state, 'ember', 5, 5).limit).toBe(25)
     expect(stateHash(r.state)).toBe(stateHash(s))
+  })
+})
+
+describe('offline catch-up and the stock limit', () => {
+  /** Mire with one dispenser (cloth) -> intake pair per entry of `limits`, and a measured flow of +100 cloth and +100 ore. */
+  function flowing(limits: (number | null)[], cloth: number, delta = 100): GameState {
+    const base = createGame(DEFS, 'offline-limit')
+    base.planets.mire.unlocked = true
+    const cmds: Command[] = []
+    limits.forEach((limit, i) => {
+      const y = 4 + i
+      cmds.push(
+        { type: 'place', planet: 'mire', kind: 'dispenser', x: 5, y, dir: 1 },
+        { type: 'configure', planet: 'mire', x: 5, y, item: 'cloth' },
+        { type: 'place', planet: 'mire', kind: 'intake', x: 6, y, dir: 1 },
+      )
+      if (limit !== null) cmds.push({ type: 'configure', planet: 'mire', x: 6, y, limit })
+    })
+    const out = applyLayout(base, DEFS, cmds, {})
+    expect(out.rejected).toEqual([])
+    const s = out.state
+    s.planets.mire.stock = { cloth, ore: 500 }
+    s.planets.mire.flow = [
+      { tick: 0, stock: { cloth: 200, ore: 0 }, offered: {} },
+      { tick: 6000, stock: { cloth: 200 + delta, ore: 100 }, offered: {} },
+    ]
+    return s
+  }
+  const after = (s: GameState): Record<string, number> => applyOffline(s, DEFS, 6000).state.planets.mire.stock
+
+  it('stops a gain at the limit and reports only what was added', () => {
+    const out = applyOffline(flowing([40], 10), DEFS, 6000)
+    expect(out.state.planets.mire.stock.cloth).toBe(40)
+    expect(out.report.stockDelta.mire.cloth).toBe(30)
+    expect(out.state.planets.mire.stock.ore).toBe(600)
+  })
+
+  it('never takes away stock already above the limit, and still applies a loss', () => {
+    expect(after(flowing([40], 90)).cloth).toBe(90)
+    expect(after(flowing([40], 90, -100)).cloth).toBe(0)
+    expect(after(flowing([40], 150, -100)).cloth).toBe(50)
+  })
+
+  it('uses the highest limit, and none when any Intake that can receive the item is unlimited', () => {
+    expect(after(flowing([20, 60], 10)).cloth).toBe(60)
+    expect(after(flowing([20, null], 10)).cloth).toBe(110)
+    expect(after(flowing([], 10)).cloth).toBe(110)
+  })
+
+  it('sees the output of a harness that has not reached the Intake yet', () => {
+    const s = createGame(DEFS, 'offline-harness')
+    s.planets.mire.unlocked = true
+    const moth = { species: 'moth', planet: 'mire' as const, speed: 3, yield: 0, appetite: 1, feed: 100, rig: { x: 5, y: 5 }, recipe: 'weave' }
+    const out = applyLayout(
+      s,
+      DEFS,
+      [
+        { type: 'place', planet: 'mire', kind: 'harness', x: 5, y: 5, dir: 1 },
+        { type: 'place', planet: 'mire', kind: 'belt', x: 6, y: 5, dir: 1 },
+        { type: 'place', planet: 'mire', kind: 'intake', x: 7, y: 5, dir: 1 },
+        { type: 'configure', planet: 'mire', x: 7, y: 5, limit: 30 },
+      ],
+      { stock: { mire: { ingot: 100, ore: 100 } }, creatures: [moth] },
+    )
+    expect(out.rejected).toEqual([])
+    out.state.planets.mire.flow = [
+      { tick: 0, stock: { cloth: 0 }, offered: {} },
+      { tick: 6000, stock: { cloth: 100 }, offered: {} },
+    ]
+    expect(applyOffline(out.state, DEFS, 6000).state.planets.mire.stock.cloth).toBe(30)
   })
 })

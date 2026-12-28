@@ -1,7 +1,8 @@
 // Shield, tribute progress, the Assessors' cut, lockdown and tier completion (plan Step 13, GAME_DESIGN 11).
 // Shield is stored in integer units (SHIELD_UNITS_PER_POINT per point), 0 .. 100 points.
 //   Grace: nothing here drains, cuts or locks down until `flags.landedOnMire` (cargo in flight is no one's stock).
-//   Drain: tuning.shield.drainUnitsPerTick[tier - 1] every tick (tier 1 = 600 ticks per point).
+//   Drain: tuning.shield.drainUnitsPerTick[tier - 1] every tick (tier 1 = 600 ticks per point). The tier used
+//     (`drainTier`) stays one below a planet's `unlockTier` while that planet is charted but not yet landed on.
 //   Seals: `addTribute` (called by the altar) adds shieldPerGood points, clamped at 100; tribute counts when full.
 //   Warnings: `shieldWarning` when the shield falls from at/above 50 or 25 points to below it.
 //   Cut: while below 25 points `cutTimer` counts ticks; at cutIntervalTicks it takes cutPercent (floor, min 1) of
@@ -18,6 +19,7 @@
 
 import { SHIELD_MAX_POINTS, SHIELD_UNITS_PER_POINT } from './constants.ts'
 import { growPlanet } from './grow.ts'
+import { planetCharted } from './ship.ts'
 import { PLANET_IDS } from './types.ts'
 import type { Defs, GameState, ItemId } from './types.ts'
 
@@ -25,11 +27,21 @@ export function shieldPoints(state: GameState): number {
   return state.shield.units / SHIELD_UNITS_PER_POINT
 }
 
-/** Drain per tick in units for the current tribute tier (0 during grace). */
+/** The tier the drain is read at: the tribute tier, held at `unlockTier - 1` while a charted planet is still locked. */
+export function drainTier(state: GameState, defs: Defs): number {
+  let tier = state.tribute.tier
+  for (const id of PLANET_IDS) {
+    const at = defs.planets[id].unlockTier
+    if (at !== undefined && !state.planets[id].unlocked && planetCharted(state, defs, id)) tier = Math.min(tier, at - 1)
+  }
+  return tier
+}
+
+/** Drain per tick in units for the current drain tier (0 during grace). */
 export function shieldDrainPerTick(state: GameState, defs: Defs): number {
   const list = defs.tuning.shield.drainUnitsPerTick
   if (!state.flags.landedOnMire || list.length === 0) return 0
-  return list[Math.min(Math.max(state.tribute.tier, 1), list.length) - 1] ?? 0
+  return list[Math.min(Math.max(drainTier(state, defs), 1), list.length) - 1] ?? 0
 }
 
 /** Every good accepted at the altar, of any kind. */
