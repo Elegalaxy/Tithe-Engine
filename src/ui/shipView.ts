@@ -145,6 +145,8 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
   if (
     from === 'mire' && state.ship.route === 'long' && bait !== undefined &&
     !state.creatures.some((c) => c.planet === 'rime') &&
+    (state.ship.cargo[bait] ?? 0) < defs.tuning.trap.baitCost &&
+    !state.planets.rime.buildings.some((b) => b.kind === 'trap' && b.bait === bait && (b.armed || b.buffer >= defs.tuning.trap.baitCost)) &&
     (quotas[bait] ?? 0) < defs.tuning.trap.baitCost && (state.planets.rime.stock[bait] ?? 0) < defs.tuning.trap.baitCost
   ) {
     warnings.push(`${planetLabel(defs, 'rime')} has no creatures and no bait: put at least ${defs.tuning.trap.baitCost} ${itemLabel(defs, bait)} in this manifest so its trap can catch one.`)

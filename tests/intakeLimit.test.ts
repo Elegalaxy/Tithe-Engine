@@ -35,6 +35,33 @@ function placed(limit: number | null): GameState {
 const push = (s: GameState, item: string): boolean =>
   acceptIntake(s, s.planets.ember, intakeAt(s, 'ember', 5, 5), { id: 999, type: item }, 3)
 
+describe('a belt-fed Intake at its limit', () => {
+  it('stays blocked between belt pushes, and clears once stock drops', () => {
+    let state = createGame(DEFS, 'blink')
+    const run = (c: Command) => {
+      const r = applyCommand(state, DEFS, c)
+      expect(r.result.ok).toBe(true)
+      state = r.state
+    }
+    run({ type: 'place', planet: 'ember', x: 5, y: 4, kind: 'belt', dir: 1 } as Command)
+    run({ type: 'place', planet: 'ember', x: 6, y: 4, kind: 'intake', dir: 1 } as Command)
+    run({ type: 'configure', planet: 'ember', x: 6, y: 4, limit: 5 } as Command)
+    state.planets.ember.stock.coal = 10
+    const belt = state.planets.ember.buildings.find((b) => b.kind === 'belt')
+    if (belt?.kind !== 'belt') throw new Error('no belt')
+    belt.slots = [null, { id: 9999, type: 'coal' }]
+    const statusAt = () => state.planets.ember.buildings.find((b) => b.kind === 'intake')?.status
+    state = runTicks(state, DEFS, 4)
+    for (let i = 0; i < 9; i += 1) {
+      state = runTicks(state, DEFS, 1)
+      expect(statusAt()).toBe('blocked')
+    }
+    state.planets.ember.stock.coal = 0
+    state = runTicks(state, DEFS, 3)
+    expect(state.planets.ember.stock.coal).toBe(1)
+  })
+})
+
 describe('acceptIntake with a limit', () => {
   it('refuses at the limit and resumes below it, per item', () => {
     const s = placed(3)

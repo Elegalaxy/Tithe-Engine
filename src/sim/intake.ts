@@ -50,6 +50,26 @@ export function waitingItem(b: Building): ItemId | null {
   }
 }
 
+/** True while a feeder next to the limited Intake is still holding an item whose stock is at the limit. */
+export function limitHolds(state: GameState, planet: PlanetId, b: Extract<Building, { kind: 'intake' }>): boolean {
+  if (b.limit === null) return false
+  const p = state.planets[planet]
+  for (const dir of [0, 1, 2, 3] as const) {
+    if (dir === b.dir) continue
+    const n = neighbor(b.x, b.y, dir)
+    const id = buildingAt(p, n.x, n.y)
+    const s = id === null ? undefined : p.buildings.find((o) => o.id === id)
+    if (s === undefined) continue
+    const feeds = outputDirs(s).some((d) => {
+      const t = neighbor(s.x, s.y, d)
+      return t.x === b.x && t.y === b.y
+    })
+    const item = feeds ? waitingItem(s) : null
+    if (item !== null && (p.stock[item] ?? 0) >= b.limit) return true
+  }
+  return false
+}
+
 /**
  * The items that can reach the Intake `b`: everything held on, or made by, the chain of buildings
  * that push towards it. Walks upstream, so the answer does not flicker while a belt is between items.

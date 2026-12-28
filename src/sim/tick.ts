@@ -13,6 +13,7 @@ import { drainFeed } from './creatures.ts'
 import { stepDispenser } from './depot.ts'
 import { buildingAt, neighbor } from './grid.ts'
 import { stepHarness } from './harness.ts'
+import { limitHolds } from './intake.ts'
 import { stepRouting } from './logistics.ts'
 import { stepPenDrops, stepRelief, stepTrough } from './pen.ts'
 import { updateOrder } from './order.ts'
@@ -89,6 +90,9 @@ function stepPlanet(state: GameState, defs: Defs, planet: PlanetState): void {
         // Stepped in stepTraps; bait pushed in by belts this tick is used next tick.
         break
       case 'intake':
+        // Belts push only every few ticks: an Intake at its limit stays blocked in between.
+        if (b.status !== 'blocked' || !limitHolds(state, planet.id, b)) b.status = 'idle'
+        break
       case 'altar':
         // Reset first; the accept hooks set 'ok' when a belt pushes an item in this tick.
         b.status = 'idle'

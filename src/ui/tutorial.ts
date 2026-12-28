@@ -66,8 +66,17 @@ const offered = (s: GameState): boolean => tier3Open(s) || (s.tribute.given.cens
 const castHarnesses = (s: GameState) => s.planets.ember.buildings.flatMap((b) => (b.kind === 'harness' && b.recipe === 'cast' ? [b] : []))
 const casting = (s: GameState): boolean =>
   offered(s) || (s.planets.ember.stock.censer ?? 0) > 0 || castHarnesses(s).some((b) => b.creatureId !== null)
+/** A finished good not yet in stock: waiting in a harness output, or on the move on Ember. */
+const inFlight = (s: GameState, item: string): boolean =>
+  s.planets.ember.buildings.some(
+    (b) =>
+      (b.kind === 'harness' && b.output.some((i) => i.type === item)) ||
+      (b.kind === 'belt' && b.slots.some((i) => i?.type === item)) ||
+      ('buf' in b && b.buf?.type === item),
+  )
 const resinOnEmber = (s: GameState): boolean =>
   offered(s) ||
+  inFlight(s, 'censer') ||
   (s.planets.ember.stock.censer ?? 0) > 0 ||
   (s.planets.ember.stock.resin ?? 0) > 0 ||
   castHarnesses(s).some((b) => (b.input.resin ?? 0) > 0 || b.progress > 0) ||
@@ -83,6 +92,7 @@ const enshrining = (s: GameState): boolean =>
   reliquaryOffered(s) || (s.planets.ember.stock.reliquary ?? 0) > 0 || enshrineHarnesses(s).some((b) => b.creatureId !== null)
 const shroudOnEmber = (s: GameState): boolean =>
   reliquaryOffered(s) ||
+  inFlight(s, 'reliquary') ||
   (s.planets.ember.stock.reliquary ?? 0) > 0 ||
   (s.planets.ember.stock.shroud ?? 0) > 0 ||
   enshrineHarnesses(s).some((b) => (b.input.shroud ?? 0) > 0 || b.progress > 0) ||
