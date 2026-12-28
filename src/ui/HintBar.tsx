@@ -43,10 +43,14 @@ export default function HintBar({ ctx, snap, hintsOff, planet }: { ctx: Ctx; sna
   if (!hintsVisible(view, hintsOff) || step === undefined || view.chapter === null) return null
   const ch = view.chapter
   const side = view.side
-  const readyToVisit = step.id === 'grub' && planet !== 'mire' && snap.state.planets.mire.unlocked
-  const arrival = step.id === 'land' && snap.state.ship.at === 'toMire' ? shipTimer(snap.state, ctx.store.defs) : null
-  const action: TutorialActionDef | null = readyToVisit
-    ? { type: 'switchPlanet', label: 'Go to Mire', planet: 'mire' }
+  // The first harness on a newly landed world: send the player there first.
+  const world = step.id === 'grub' ? 'mire' : step.id === 'snail' ? 'rime' : null
+  const visit = world !== null && planet !== world && snap.state.planets[world].unlocked ? world : null
+  const visitName = visit === null ? '' : ctx.store.defs.planets[visit].name
+  const flight = step.id === 'land' ? 'toMire' : step.id === 'rimeLand' ? 'toRime' : null
+  const arrival = flight !== null && snap.state.ship.at === flight ? shipTimer(snap.state, ctx.store.defs) : null
+  const action: TutorialActionDef | null = visit !== null
+    ? { type: 'switchPlanet', label: `Go to ${visitName}`, planet: visit }
     : ore === null ? step.action : ore.action
   return (
     <section className="hint-bar" aria-label="Getting started">
@@ -62,9 +66,9 @@ export default function HintBar({ ctx, snap, hintsOff, planet }: { ctx: Ctx; sna
           </span>
         </p>
         <p className="hint-text">
-          <strong>{readyToVisit ? 'Mire is open' : step.title}.</strong>{' '}
+          <strong>{visit !== null ? `${visitName} is open` : step.title}.</strong>{' '}
           {coal !== null ? <><strong className="num">{coal.have} / {coal.need} coal in stock.</strong> {coal.recovery}</>
-            : readyToVisit ? 'Open the Mire grid and check its stock for the coal and ingots you shipped.'
+            : visit !== null ? `Open the ${visitName} grid and check its stock for the ${visit === 'mire' ? 'coal and ingots' : 'spores and cloth'} you shipped.`
             : ore?.text ?? step.text}
           {arrival?.secondsLeft != null && <> <span className="num">Arrival in {secondsText(arrival.secondsLeft)}.</span></>}
         </p>

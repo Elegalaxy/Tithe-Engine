@@ -1,7 +1,9 @@
 // First-run hints (plan Steps 22, T2 and T2-5), pure. Five chapters follow the first hour of play: First
 // line (bait, catch, harness, rig, Intake, belt), Ingots (ore mole, beetle, smelt), Ship (fuel,
 // repair, launch), Mire (land, grub, weave, cloth home) and Seal (stamp, Altar). A sixth chapter, Censer
-// (cure, resin home, cast, offer), is hidden until tier 1 is complete (`when`). Each step is "done"
+// (cure, resin home, cast, offer), is hidden until tier 1 is complete (`when`). A seventh, Reliquary (loop,
+// Rime, snail, wrap, shroud home, enshrine, offer), is hidden until the tribute tier reaches
+// TIER3_UNLOCK. Each step is "done"
 // from game state alone (never a timer, no save field), so a loaded save or a quick player skips
 // ahead on its own: the current step is the first one not done, and when all are done the hints are
 // over. Steps whose evidence can vanish (a creature that was retired, stock that was spent) also count
@@ -12,8 +14,10 @@
 // ledger voice only for the shield warning at launch and the first seal.
 
 import { DEFS } from '../content/index.ts'
+import { TIER3_UNLOCK } from '../content/release.ts'
 import { depositAt, missingItem, placeCost } from '../sim/grid.ts'
 import { givenTotal } from '../sim/shield.ts'
+import { fuelNeeded } from '../sim/ship.ts'
 import type { Building, GameState, PlanetId, Trap } from '../sim/types.ts'
 import { itemName, pennedOf } from './penView.ts'
 
@@ -24,6 +28,7 @@ export type TutorialId =
   | 'land' | 'grub' | 'weave' | 'home'
   | 'stamp' | 'altar'
   | 'cure' | 'resinHome' | 'cast' | 'offer'
+  | 'route' | 'rimeLand' | 'snail' | 'wrap' | 'shroudHome' | 'enshrine' | 'offerReliquary'
 export type SideId = 'retire' | 'breed'
 /** What the step's optional button does (wired in HintBar). */
 export type TutorialAction = 'openPen' | 'openRig' | 'openOreRig' | 'selectTrap' | 'selectMoleTrap' | 'pickHarness' | 'openBuild' | 'openShip' | 'switchPlanet'
@@ -56,7 +61,8 @@ const PAST_INGOT = ['firstIngot', 'shipRepaired', 'firstLaunch', 'landedOnMire',
 const PAST_GRUB = ['firstCloth', 'firstSeal'] as const
 
 /** Tier 2 evidence, from the latest backwards: each also proves the steps before it. */
-const offered = (s: GameState): boolean => (s.tribute.given.censer ?? 0) > 0 || has(s, 'firstCenser', 'tier2')
+const tier3Open = (s: GameState): boolean => s.tribute.tier >= TIER3_UNLOCK
+const offered = (s: GameState): boolean => tier3Open(s) || (s.tribute.given.censer ?? 0) > 0 || has(s, 'firstCenser', 'tier2')
 const castHarnesses = (s: GameState) => s.planets.ember.buildings.flatMap((b) => (b.kind === 'harness' && b.recipe === 'cast' ? [b] : []))
 const casting = (s: GameState): boolean =>
   offered(s) || (s.planets.ember.stock.censer ?? 0) > 0 || castHarnesses(s).some((b) => b.creatureId !== null)
@@ -69,6 +75,24 @@ const resinOnEmber = (s: GameState): boolean =>
   s.planets.ember.buildings.some(
     (b) => (b.kind === 'belt' && b.slots.some((i) => i?.type === 'resin')) || ('buf' in b && b.buf?.type === 'resin'),
   )
+
+/** Tier 3 evidence, from the latest backwards: each also proves the steps before it. */
+const reliquaryOffered = (s: GameState): boolean => (s.tribute.given.reliquary ?? 0) > 0 || has(s, 'firstReliquary', 'tier3')
+const enshrineHarnesses = (s: GameState) => s.planets.ember.buildings.flatMap((b) => (b.kind === 'harness' && b.recipe === 'enshrine' ? [b] : []))
+const enshrining = (s: GameState): boolean =>
+  reliquaryOffered(s) || (s.planets.ember.stock.reliquary ?? 0) > 0 || enshrineHarnesses(s).some((b) => b.creatureId !== null)
+const shroudOnEmber = (s: GameState): boolean =>
+  reliquaryOffered(s) ||
+  (s.planets.ember.stock.reliquary ?? 0) > 0 ||
+  (s.planets.ember.stock.shroud ?? 0) > 0 ||
+  enshrineHarnesses(s).some((b) => (b.input.shroud ?? 0) > 0 || b.progress > 0) ||
+  s.planets.ember.buildings.some(
+    (b) => (b.kind === 'belt' && b.slots.some((i) => i?.type === 'shroud')) || ('buf' in b && b.buf?.type === 'shroud'),
+  )
+const wrapped = (s: GameState): boolean =>
+  shroudOnEmber(s) || has(s, 'firstShroud') || (s.planets.rime.stock.shroud ?? 0) > 0 || (s.ship.cargo.shroud ?? 0) > 0
+const snailRigged = (s: GameState): boolean => s.creatures.some((c) => c.species === 'snail' && c.rig !== null) || wrapped(s)
+const onRime = (s: GameState): boolean => s.planets.rime.unlocked || has(s, 'landedOnRime') || wrapped(s)
 
 const allBuildings = (s: GameState) => Object.values(s.planets).flatMap((p) => p.buildings)
 
@@ -231,7 +255,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
           if (has(s, 'firstFuel') || launched(s)) return true
           const item = DEFS.tuning.ship.fuelItem
           const held = (s.planets.ember.stock[item] ?? 0) + (s.ship.cargo[item] ?? 0)
-          return held >= DEFS.tuning.ship.fuelPerTrip
+          return held >= fuelNeeded(s, 'ember', DEFS)
         },
       },
       {
@@ -313,12 +337,13 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
   {
     id: 'censer',
     name: 'Censer',
-    when: (s) => s.flags.tier1Complete,
+    // Also shown once tier 3 is open, so a later chapter never appears without this one (step indices).
+    when: (s) => s.flags.tier1Complete || tier3Open(s),
     steps: [
       {
         id: 'cure',
         title: 'Cure resin',
-        text: `Rig a moth on Mire and set its recipe to Cure. Belt in ${DEFS.recipes.cure?.inputs.spores} spores for each resin, then belt the resin into an Intake.`,
+        text: `Rig a moth on Mire and set its recipe to Cure. Belt in ${DEFS.recipes.cure?.inputs.spores} spores for each resin, then belt the resin into an Intake. A stock limit on the cloth Intake stops Weave from using every spore.`,
         action: { type: 'openBuild', label: 'Open Build', planet: 'mire' },
         done: (s) => has(s, 'firstResin') || (s.planets.mire.stock.resin ?? 0) > 0 || (s.ship.cargo.resin ?? 0) > 0 || resinOnEmber(s),
       },
@@ -342,6 +367,62 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         text: 'Ledger entry: censers are owed to the Assessors. Belt a censer into the Altar on Ember.',
         action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
         done: (s) => offered(s),
+      },
+    ],
+  },
+  {
+    id: 'reliquary',
+    name: 'Reliquary',
+    when: tier3Open,
+    steps: [
+      {
+        id: 'route',
+        title: 'Set the loop route',
+        text: `In the Ship tab, choose the loop through Rime; it burns ${DEFS.tuning.ship.longRouteFuel} fuel. For the Mire manifest, try cloth 40, resin 15 and spores 5.`,
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => s.ship.route === 'long' || onRime(s),
+      },
+      {
+        id: 'rimeLand',
+        title: 'Land on Rime',
+        text: `The ship calls at Rime after Mire. Harnesses there cost ${DEFS.buildings.harness?.cost.rime.cloth} cloth, so keep cloth in the Mire manifest.`,
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => onRime(s),
+      },
+      {
+        id: 'snail',
+        title: 'Rig a snail',
+        text: 'Catch a Salt snail with shipped spores as bait, then rig it in a harness on a salt pan. It feeds itself on salt.',
+        action: { type: 'pickHarness', label: 'Pick harness', planet: 'rime' },
+        done: (s) => snailRigged(s),
+      },
+      {
+        id: 'wrap',
+        title: 'Wrap a shroud',
+        text: `Rig a Pall spider (salt bait) and set Wrap. Belt in ${DEFS.recipes.wrap?.inputs.salt} salt and ${DEFS.recipes.wrap?.inputs.cloth} cloth for each shroud, then belt it into an Intake.`,
+        action: { type: 'openBuild', label: 'Open Build', planet: 'rime' },
+        done: (s) => wrapped(s),
+      },
+      {
+        id: 'shroudHome',
+        title: 'Ship it home',
+        text: 'Check that shroud is in the Rime manifest. The loop carries it on to Ember.',
+        action: { type: 'openShip', label: 'Open Ship' },
+        done: (s) => shroudOnEmber(s),
+      },
+      {
+        id: 'enshrine',
+        title: 'Enshrine',
+        text: 'Rig a furnace beetle on Ember and set Enshrine: 1 censer and 1 shroud. Censers must be in stock, so send them to an Intake, not the Altar. Ember needs more pen slots.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => enshrining(s),
+      },
+      {
+        id: 'offerReliquary',
+        title: 'Offer it',
+        text: 'Ledger entry: reliquaries are owed to the Assessors. Belt a reliquary into the Altar on Ember.',
+        action: { type: 'openBuild', label: 'Open Build', planet: 'ember' },
+        done: (s) => reliquaryOffered(s),
       },
     ],
   },

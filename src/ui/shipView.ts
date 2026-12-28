@@ -140,6 +140,15 @@ export function manifestView(state: GameState, defs: Defs, from: PlanetId): Mani
       warnings.push(`${row.name} quota draws on ${home} stock: the trip needs ${fuelNeeded(state, 'ember', defs)} ${itemLabel(defs, cfg.fuelItem)} to leave.`)
     }
   }
+  // On the loop, an empty Rime can only catch its first snail with bait shipped from Mire.
+  const bait = defs.species.snail?.bait
+  if (
+    from === 'mire' && state.ship.route === 'long' && bait !== undefined &&
+    !state.creatures.some((c) => c.planet === 'rime') &&
+    (quotas[bait] ?? 0) < defs.tuning.trap.baitCost && (state.planets.rime.stock[bait] ?? 0) < defs.tuning.trap.baitCost
+  ) {
+    warnings.push(`${planetLabel(defs, 'rime')} has no creatures and no bait: put at least ${defs.tuning.trap.baitCost} ${itemLabel(defs, bait)} in this manifest so its trap can catch one.`)
+  }
   if (total > capacity) {
     warnings.push(`Quotas total ${total} but the hold takes ${capacity}; items later in the list may not fit.`)
   }

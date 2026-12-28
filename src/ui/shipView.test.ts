@@ -64,6 +64,36 @@ describe('the loop through Rime', () => {
   })
 })
 
+describe('Mire bait warning on the loop', () => {
+  const state = (): GameState => {
+    const s = createGame(DEFS, 'ship-view')
+    s.tribute.tier = TIER3_UNLOCK
+    s.ship.route = 'long'
+    s.ship.manifest.mire = { cloth: 40 }
+    return s
+  }
+  const warned = (s: GameState) => manifestView(s, DEFS, 'mire').warnings.some((w) => w.includes('no bait'))
+
+  it('shows while Rime has no creature and no bait is coming or stocked', () => {
+    expect(warned(state())).toBe(true)
+  })
+
+  it('clears with a quota, Rime stock, a Rime creature or the short route', () => {
+    const quota = state()
+    quota.ship.manifest.mire.spores = DEFS.tuning.trap.baitCost
+    expect(warned(quota)).toBe(false)
+    const stock = state()
+    stock.planets.rime.stock.spores = DEFS.tuning.trap.baitCost
+    expect(warned(stock)).toBe(false)
+    const creature = state()
+    creature.creatures.push({ id: 1, species: 'snail', planet: 'rime' } as never)
+    expect(warned(creature)).toBe(false)
+    const short = state()
+    short.ship.route = 'short'
+    expect(warned(short)).toBe(false)
+  })
+})
+
 describe('shipTimer', () => {
   it('has no timer before the repair', () => {
     expect(shipTimer(game(), DEFS)).toBeNull()

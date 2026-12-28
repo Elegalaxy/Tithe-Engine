@@ -18,11 +18,15 @@ export const MILESTONE_LABEL: Record<string, string> = {
   firstSeal: 'First seal',
   firstResin: 'First resin',
   firstCenser: 'First censer',
+  firstShroud: 'First shroud',
+  firstReliquary: 'First reliquary',
   shipRepaired: 'Ship repaired',
   firstLaunch: 'First launch',
   landedOnMire: 'Landed on Mire',
+  landedOnRime: 'Landed on Rime',
   tier1: 'First tithe received',
   tier2: 'Second tithe received',
+  tier3: 'Third tithe received',
 }
 
 export function endVisible(state: GameState): boolean {

@@ -1065,6 +1065,26 @@ kbd {
   }
 }
 
+/* ---- Every stock chip visible: the strip wraps instead of scrolling sideways (mobile has its own grid) ---- */
+@media (min-width: 768px) {
+  .stock {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+/* Below 1600 there is no room beside three planet tabs, so the strip takes its own row. */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .stock {
+    order: 10;
+    flex: 1 0 100%;
+  }
+}
+
 /* Tablet: the Inspector takes the top of the side column, so the board keeps its full size. */
 @media (min-width: 768px) and (max-width: 1199px) {
   .workspace:has(.inspector) {

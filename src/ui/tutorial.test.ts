@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
+import { TIER3_UNLOCK } from '../content/release.ts'
 import { createGame } from '../sim/game.ts'
 import type { GameState } from '../sim/types.ts'
 import { hintsVisible, newlyDone, oreStepHint, SIDE_STEPS, TUTORIAL_CHAPTERS, TUTORIAL_STEPS, tutorialView } from './tutorial.ts'
@@ -17,12 +18,12 @@ function depositTile(s: GameState, planet: 'ember' | 'mire', item: string): { x:
 }
 
 describe('tutorialView', () => {
-  it('lists the chapters in order, Censer hidden, and starts at the first step on a fresh game', () => {
-    expect(TUTORIAL_CHAPTERS.map((c) => c.name)).toEqual(['First line', 'Ingots', 'Ship', 'Mire', 'Seal', 'Censer'])
+  it('lists the chapters in order, Censer and Reliquary hidden, and starts at the first step on a fresh game', () => {
+    expect(TUTORIAL_CHAPTERS.map((c) => c.name)).toEqual(['First line', 'Ingots', 'Ship', 'Mire', 'Seal', 'Censer', 'Reliquary'])
     const v = tutorialView(createGame(DEFS, 'tut'))
     expect(v.current).toBe(0)
     expect(v.doneCount).toBe(0)
-    expect(v.total).toBe(TUTORIAL_STEPS.length - 4)
+    expect(v.total).toBe(TUTORIAL_STEPS.length - 11)
     expect(v.steps[0]?.id).toBe('bait')
     expect(v.chapter).toMatchObject({ number: 1, count: 5, name: 'First line', step: 1, stepCount: 6 })
     expect(v.side).toBeNull()
@@ -175,7 +176,7 @@ describe('tutorialView', () => {
     s.milestones.firstIngot = 3
     const base = tutorialView(s)
     expect(base.side?.id).toBe('retire')
-    expect(base.total).toBe(TUTORIAL_STEPS.length - 4)
+    expect(base.total).toBe(TUTORIAL_STEPS.length - 11)
     s.essence = 4
     expect(tutorialView(s).side?.id).toBe('breed')
     expect(SIDE_STEPS.find((step) => step.id === 'breed')?.text).toContain('unrigged')
@@ -221,7 +222,7 @@ describe('censer chapter', () => {
   it('is hidden before tier 1', () => {
     const v = tutorialView(createGame(DEFS, 'tut'))
     expect(v.steps.some((r) => r.id === 'cure')).toBe(false)
-    expect(v.total).toBe(TUTORIAL_STEPS.length - 4)
+    expect(v.total).toBe(TUTORIAL_STEPS.length - 11)
   })
 
   it('walks cure, resin home, cast and offer after tier 1', () => {
@@ -244,6 +245,60 @@ describe('censer chapter', () => {
     expect(current(s)).toBeNull()
     delete s.milestones.firstCenser
     s.milestones.tier2 = 11
+    expect(current(s)).toBeNull()
+  })
+})
+
+describe('reliquary chapter', () => {
+  const open = () => {
+    const s = createGame(DEFS, 'tut')
+    s.milestones = { firstCatch: 1, firstLine: 2, firstIngot: 3, shipRepaired: 4, firstLaunch: 5, landedOnMire: 6, firstCloth: 7, firstSeal: 8, tier1: 9, firstCenser: 10, tier2: 11 }
+    s.flags.landedOnMire = true
+    s.flags.tier1Complete = true
+    s.ship.repaired = true
+    s.tribute.tier = TIER3_UNLOCK
+    s.creatures.push(creature(1, 'mole', 5), creature(2, 'grub', 8, 'mire'))
+    s.planets.ember.buildings.push(harness(5, 0, 0, 1), { id: 6, kind: 'intake', x: 9, y: 9, dir: 0, status: 'idle' } as never)
+    return s
+  }
+  const current = (s: GameState) => {
+    const v = tutorialView(s)
+    return v.current === null ? null : v.steps[v.current]?.id
+  }
+
+  it('is hidden at tribute tiers 1 to 3', () => {
+    const s = open()
+    for (const tier of [1, 2, 3]) {
+      s.tribute.tier = tier
+      const v = tutorialView(s)
+      expect(v.steps.some((r) => r.id === 'route')).toBe(false)
+      expect(v.current).toBeNull()
+    }
+  })
+
+  it('walks route, landing, snail, wrap, home, enshrine and offer', () => {
+    const s = open()
+    expect(current(s)).toBe('route')
+    expect(tutorialView(s).chapter).toMatchObject({ number: 7, count: 7, name: 'Reliquary', step: 1, stepCount: 7 })
+    s.ship.route = 'long'
+    expect(current(s)).toBe('rimeLand')
+    s.planets.rime.unlocked = true
+    expect(current(s)).toBe('snail')
+    s.creatures.push({ ...(creature(3, 'snail', 20) as object), planet: 'rime' } as never)
+    expect(current(s)).toBe('wrap')
+    s.milestones.firstShroud = 12
+    expect(current(s)).toBe('shroudHome')
+    s.planets.ember.stock.shroud = 1
+    expect(current(s)).toBe('enshrine')
+    s.planets.ember.buildings.push(harness(9, 2, 2, 2, 'enshrine'))
+    expect(current(s)).toBe('offerReliquary')
+    s.tribute.given.reliquary = 1
+    expect(current(s)).toBeNull()
+  })
+
+  it('counts earlier steps done from a later milestone', () => {
+    const s = open()
+    s.milestones.firstReliquary = 12
     expect(current(s)).toBeNull()
   })
 })
