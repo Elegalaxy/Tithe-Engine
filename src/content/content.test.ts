@@ -11,7 +11,7 @@ function allCosts(defs: Defs): Record<string, number>[] {
   return [
     t.harness.buildCost.ember,
     t.harness.buildCost.mire,
-    t.harness.upgradeCost,
+    ...t.harness.upgrades.map((u) => u.cost),
     t.trap.extraTrapCost,
     t.ship.repairCost,
     t.ship.defaultManifest.ember,
@@ -87,7 +87,7 @@ describe('content', () => {
       DEFS.harvestTicks,
       ...Object.values(DEFS.recipes).map((r) => r.baseTicks),
       ...t.pen.slotBuyCosts,
-      t.harness.upgradeEssence,
+      ...t.harness.upgrades.map((u) => u.essence),
       t.trap.baitCost,
       t.breeding.essenceCost,
       t.ship.capacity,

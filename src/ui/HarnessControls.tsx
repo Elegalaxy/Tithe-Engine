@@ -61,34 +61,48 @@ function RecipeIo({ defs, recipe }: { defs: Defs; recipe: RecipeDef }) {
   )
 }
 
-// Tier row: the upgrade button once tier 2 is permitted, then the second-output switch.
+// Tier row: the bought tier with its second-output switch and feed tube, then the next upgrade once permitted.
 function TierRow({ ctx, snap, b, planet }: { ctx: Ctx; snap: Snapshot; b: Harness; planet: PlanetId }) {
+  const { defs } = ctx.store
   const at = { x: b.x, y: b.y }
-  if (b.tier === 2) {
-    return (
-      <div className="harness-tier">
-        <dl className="kv">
-          <div className="kv-row">
-            <dt>Harness tier</dt>
-            <dd className="num">2 (output x{(ctx.store.defs.tuning.harness.outputPct[1] ?? 100) / 100})</dd>
-          </div>
-        </dl>
-        <label className="check-row">
-          <input type="checkbox" checked={b.side2} onChange={(e) => setSide2Action(ctx, at, e.target.checked)} />
-          Second output ({dirName(side2Dir(b.dir))})
-        </label>
-      </div>
-    )
-  }
-  const up = upgradeView(snap.state, ctx.store.defs, planet)
-  if (up === null) return null
+  const up = upgradeView(snap.state, defs, planet, b.tier)
+  if (b.tier === 1 && up === null) return null
+  const creature = b.creatureId === null ? undefined : snap.state.creatures.find((c) => c.id === b.creatureId)
+  const diet = creature === undefined ? undefined : defs.species[creature.species]?.diet
+  const tubeText = diet === undefined ? 'Draws diet from stock' : `Draws ${defs.items[diet]?.name.toLowerCase() ?? diet} from stock`
   return (
     <div className="harness-tier">
-      <ActionButton ctx={ctx} icon="harness" label="Upgrade to tier 2" sub={up.cost} reason={up.reason} onAct={() => upgradeHarnessAction(ctx, at)} />
-      {up.reason !== null && (
-        <p className="pal-reason">
-          <Icon name="warning" size={14} /> {up.reason}
-        </p>
+      {b.tier > 1 && (
+        <>
+          <dl className="kv">
+            <div className="kv-row">
+              <dt>Harness tier</dt>
+              <dd className="num">
+                {b.tier} (output x{(defs.tuning.harness.outputPct[b.tier - 1] ?? 100) / 100})
+              </dd>
+            </div>
+            {b.tier === 3 && (
+              <div className="kv-row">
+                <dt>Feed tube</dt>
+                <dd>{tubeText}</dd>
+              </div>
+            )}
+          </dl>
+          <label className="check-row">
+            <input type="checkbox" checked={b.side2} onChange={(e) => setSide2Action(ctx, at, e.target.checked)} />
+            Second output ({dirName(side2Dir(b.dir))})
+          </label>
+        </>
+      )}
+      {up !== null && (
+        <>
+          <ActionButton ctx={ctx} icon="harness" label={`Upgrade to tier ${up.to}`} sub={up.cost} reason={up.reason} onAct={() => upgradeHarnessAction(ctx, at)} />
+          {up.reason !== null && (
+            <p className="pal-reason">
+              <Icon name="warning" size={14} /> {up.reason}
+            </p>
+          )}
+        </>
       )}
     </div>
   )

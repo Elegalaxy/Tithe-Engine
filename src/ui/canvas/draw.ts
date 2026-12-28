@@ -931,7 +931,7 @@ function drawHarnessRig(ctx: CanvasRenderingContext2D, b: Extract<Building, { ki
     ctx.lineWidth = px
     ctx.stroke()
   }
-  if (b.tier === 2) {
+  if (b.tier >= 2) {
     // Half-machine: pipes along both side rails, curving into the spout.
     for (const sx of [-1, 1]) {
       ctx.beginPath()
@@ -953,7 +953,7 @@ function drawHarnessRig(ctx: CanvasRenderingContext2D, b: Extract<Building, { ki
   ctx.strokeStyle = p.brassHi
   ctx.lineWidth = Math.max(px, 0.02)
   ctx.stroke()
-  if (b.tier === 2) {
+  if (b.tier >= 2) {
     roundRect(ctx, -0.35, -0.35, 0.7, 0.7, 0.09)
     ctx.strokeStyle = withAlpha(p.brassHi, 0.7)
     ctx.lineWidth = Math.max(px, 0.015)
@@ -974,7 +974,21 @@ function drawHarnessRig(ctx: CanvasRenderingContext2D, b: Extract<Building, { ki
     ctx.restore()
   }
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) brassDot(ctx, sx * 0.365, sy * 0.365, 0.035, p)
-  if (b.tier === 2) for (const sx of [-1, 1]) for (const sy of [-1, 1]) brassDot(ctx, sx * 0.22, sy * 0.4, 0.028, p)
+  if (b.tier >= 2) for (const sx of [-1, 1]) for (const sy of [-1, 1]) brassDot(ctx, sx * 0.22, sy * 0.4, 0.028, p)
+  if (b.tier === 3) {
+    // Feed tube: a hopper on the back-left corner and a pipe leaning in toward the creature's mouth.
+    ctx.beginPath()
+    ctx.moveTo(-0.34, 0.34)
+    ctx.quadraticCurveTo(-0.34, 0.12, -0.17, 0.1)
+    ctx.strokeStyle = p.brassLo
+    ctx.lineWidth = Math.max(4 * px, 0.085)
+    ctx.stroke()
+    ctx.strokeStyle = p.brassHi
+    ctx.lineWidth = Math.max(1.5 * px, 0.035)
+    ctx.stroke()
+    brassDot(ctx, -0.34, 0.34, 0.1, p)
+    brassDot(ctx, -0.34, 0.34, 0.045, p)
+  }
   ctx.restore()
 }
 

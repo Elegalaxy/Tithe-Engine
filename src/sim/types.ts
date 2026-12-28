@@ -107,9 +107,8 @@ export type Tuning = {
     inputBatches: number[]
     /** Build cost per planet (tier 1). */
     buildCost: Record<PlanetId, Record<ItemId, number>>
-    /** Tier 2 upgrade cost (items plus essence). */
-    upgradeCost: Record<ItemId, number>
-    upgradeEssence: number
+    /** Upgrades in order: index 0 buys tier 2, index 1 tier 3. Each needs tribute tier `completedTier` complete. */
+    upgrades: { cost: Record<ItemId, number>; essence: number; completedTier: number }[]
     /** Plan section 4: output cap of a harvester. */
     harvesterOutputCap: number
   }
@@ -187,6 +186,8 @@ export type Tuning = {
     shipCapacity?: number
     /** Completing this tier grows every planet to its `expansion`. */
     expandGrid?: boolean
+    /** Harness tier this completed tier permits (read by the receipt; the gate is `harness.upgrades`). */
+    harnessTier?: number
   }[]
   /** GAME_DESIGN 4 and 15 D6, D7, D9 (offline catch-up). */
   offline: {
@@ -242,6 +243,8 @@ type BuildingBase = {
   status: BuildingStatus
 }
 
+export type HarnessTier = 1 | 2 | 3
+
 export type Building =
   | (BuildingBase & { kind: 'belt'; slots: (Item | null)[]; stalled: boolean })
   | (BuildingBase & { kind: 'splitter'; buf: Item | null; rr: 0 | 1 })
@@ -253,7 +256,7 @@ export type Building =
   | (BuildingBase & { kind: 'dispenser'; item: ItemId | null; cooldown: number })
   | (BuildingBase & {
       kind: 'harness'
-      tier: 1 | 2
+      tier: HarnessTier
       creatureId: number | null
       recipe: RecipeId | null
       input: Record<ItemId, number>

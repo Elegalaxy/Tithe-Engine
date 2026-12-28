@@ -51,7 +51,7 @@ const DEFS: Defs = {
     traits: { min: 1, max: 10, wildSpeed: [1, 4], wildYield: [1, 4], wildAppetite: [4, 7] },
     harness: {
       outputPct: [100, 150], inputBatches: [2, 4], harvesterOutputCap: 2,
-      upgradeCost: { ingot: 8, cloth: 4 }, upgradeEssence: 5,
+      upgrades: [{ cost: { ingot: 8, cloth: 4 }, essence: 5, completedTier: 1 }],
     },
     logistics: { beltCapacity: 2, beltStepTicks: 3, dispenserIntervalTicks: 3 },
     ship: { defaultManifest: { ember: {}, mire: {}, rime: {} } },

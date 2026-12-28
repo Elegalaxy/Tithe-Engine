@@ -9,7 +9,7 @@
 import { FEED_UNITS_PER_ITEM, MAX_INTAKE_LIMIT } from './constants.ts'
 import { breedTraits } from './breeding.ts'
 import { essenceOf } from './creatures.ts'
-import { unlockedRecipes } from './harness.ts'
+import { tierCompleted, unlockedRecipes } from './harness.ts'
 import { freeSlots } from './pen.ts'
 import { isManifestItem, planetCharted, shipCapacity } from './ship.ts'
 import { baitItems } from './traps.ts'
@@ -146,10 +146,12 @@ function remove(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'rem
   const b = planet.buildings[idx]
   for (const [item, qty] of Object.entries(removeRefund(state, defs, cmd.planet, b.kind))) addStock(planet, item, qty)
   for (const item of heldItems(b, defs)) addStock(planet, item, 1)
-  // An upgraded harness gives back the upgrade as well (D3: removal refunds 100%).
-  if (b.kind === 'harness' && b.tier === 2) {
-    for (const [item, qty] of Object.entries(defs.tuning.harness.upgradeCost)) addStock(planet, item, qty)
-    next.essence += defs.tuning.harness.upgradeEssence
+  // An upgraded harness gives back every upgrade as well (D3: removal refunds 100%).
+  if (b.kind === 'harness' && b.tier > 1) {
+    for (const up of defs.tuning.harness.upgrades.slice(0, b.tier - 1)) {
+      for (const [item, qty] of Object.entries(up.cost)) addStock(planet, item, qty)
+      next.essence += up.essence
+    }
   }
   if (b.kind === 'harness' && b.creatureId !== null) {
     const creature = next.creatures.find((c) => c.id === b.creatureId)
@@ -479,26 +481,29 @@ function dismissEnd(state: GameState, cmd: Extract<Command, { type: 'dismissEnd'
   return { state: next, result: { ok: true } }
 }
 
-/** upgradeHarness: tier 1 -> 2 once tier 1 of the tribute is complete; items from the planet's stock, essence global. */
+/** upgradeHarness: one tier up once the tribute tier it needs is complete; items from the planet's stock, essence global. */
 function upgradeHarness(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'upgradeHarness' }>): ApplyOutcome {
-  if (!state.flags.tier1Complete) return reject(state, cmd, 'tier 1 not complete')
+  const { upgrades } = defs.tuning.harness
+  const first = upgrades[0]
+  if (first === undefined || !tierCompleted(state, first.completedTier)) return reject(state, cmd, 'tier 1 not complete')
   const found = locate(state, cmd)
   if (typeof found === 'string') return reject(state, cmd, found)
   const current = found.planet.buildings.find((x) => x.id === found.id)
   if (current === undefined || current.kind !== 'harness') return reject(state, cmd, 'wrong kind')
-  if (current.tier >= 2) return reject(state, cmd, 'already tier 2')
-  const cfg = defs.tuning.harness
-  for (const [item, qty] of Object.entries(cfg.upgradeCost)) {
+  const up = upgrades[current.tier - 1]
+  // A next upgrade that is not permitted yet reads the same as having none.
+  if (up === undefined || !tierCompleted(state, up.completedTier)) return reject(state, cmd, `already tier ${current.tier}`)
+  for (const [item, qty] of Object.entries(up.cost)) {
     if ((found.planet.stock[item] ?? 0) < qty) return reject(state, cmd, `need ${qty} ${item}`)
   }
-  if (state.essence < cfg.upgradeEssence) return reject(state, cmd, `need ${cfg.upgradeEssence} essence`)
+  if (state.essence < up.essence) return reject(state, cmd, `need ${up.essence} essence`)
   const next = structuredClone(state)
   const planet = next.planets[cmd.planet]
-  for (const [item, qty] of Object.entries(cfg.upgradeCost)) planet.stock[item] = (planet.stock[item] ?? 0) - qty
-  next.essence -= cfg.upgradeEssence
+  for (const [item, qty] of Object.entries(up.cost)) planet.stock[item] = (planet.stock[item] ?? 0) - qty
+  next.essence -= up.essence
   const b = planet.buildings.find((x) => x.id === found.id)
   if (b === undefined || b.kind !== 'harness') return reject(state, cmd, 'nothing there')
-  b.tier = 2
+  b.tier = current.tier === 1 ? 2 : 3
   return { state: next, result: { ok: true } }
 }
 

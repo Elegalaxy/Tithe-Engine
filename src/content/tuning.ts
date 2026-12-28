@@ -26,17 +26,20 @@ export const TUNING: Tuning = {
     wildYield: [1, 4],
     wildAppetite: [4, 7],
   },
-  // GAME_DESIGN 5.3: tier 1 x1.0 / 2 batches, tier 2 x1.5 / 4 batches; costs per 5.3 table. Output cap per plan Step 7.
+  // GAME_DESIGN 5.3: tier 1 x1.0 / 2 batches, tier 2 x1.5 / 4 batches, tier 3 x2.0 / 6 batches; costs per 5.3 table. Output cap per plan Step 7.
   harness: {
-    outputPct: [100, 150],
-    inputBatches: [2, 4],
+    outputPct: [100, 150, 200],
+    inputBatches: [2, 4, 6],
     buildCost: {
       ember: { ore: 6, coal: 4 },
       mire: { ingot: 4 },
       rime: { cloth: 6 },
     },
-    upgradeCost: { ingot: 8, cloth: 4 },
-    upgradeEssence: 5,
+    // Tier 3 is out of reach until the tribute has a third tier (P3-7).
+    upgrades: [
+      { cost: { ingot: 8, cloth: 4 }, essence: 5, completedTier: 1 },
+      { cost: { censer: 4 }, essence: 10, completedTier: 3 },
+    ],
     harvesterOutputCap: 2,
   },
   // GAME_DESIGN 5.4: +2 slots for 10, 20, 40 ingots; trough holds 10; pen drop every 20 s (D2, D11); coal relief every 20 s (D11, Step 24a); essence formula.
@@ -106,7 +109,7 @@ export const TUNING: Tuning = {
   // GAME_DESIGN 11 tier table: tier 1 = 25 seals, +2 shield each, +2 pen slots per planet;
   // tier 2 = 30 censers, +3 shield each, then the hold takes 60 and both planets grow to 12 x 12.
   tiers: [
-    { good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2 },
+    { good: 'seal', needed: 25, shieldPerGood: 2, bonusSlotsPerPlanet: 2, harnessTier: 2 },
     { good: 'censer', needed: 30, shieldPerGood: 3, bonusSlotsPerPlanet: 0, shipCapacity: 60, expandGrid: true },
   ],
   // GAME_DESIGN 4 and D6, D7, D9: 8 h cap, first 2 h at 100% then 50%; shield 15% / 10% of online drain

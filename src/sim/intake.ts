@@ -26,7 +26,7 @@ function outputDirs(b: Building): Dir[] {
     case 'filter':
       return b.filterItem === null ? [b.dir] : [b.dir, leftOf(b.dir)]
     case 'harness':
-      return b.tier === 2 && b.side2 ? [b.dir, side2Dir(b.dir)] : [b.dir]
+      return b.tier >= 2 && b.side2 ? [b.dir, side2Dir(b.dir)] : [b.dir]
     default:
       return []
   }

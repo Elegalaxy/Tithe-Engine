@@ -307,7 +307,11 @@ export function unrigAction(ctx: Ctx, creatureId: number): boolean {
 
 export function upgradeHarnessAction(ctx: Ctx, at: Point): boolean {
   const ok = report(ctx, ctx.store.dispatch({ type: 'upgradeHarness', planet: planetOf(ctx), x: at.x, y: at.y }))
-  if (ok) ctx.ui.showToast('Harness upgraded to tier 2', 'good')
+  if (!ok) return ok
+  const planet = ctx.store.getSnapshot().state.planets[planetOf(ctx)]
+  const id = buildingAt(planet, at.x, at.y)
+  const b = planet.buildings.find((x) => x.id === id)
+  if (b?.kind === 'harness') ctx.ui.showToast(`Harness upgraded to tier ${b.tier}`, 'good')
   return ok
 }
 

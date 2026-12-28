@@ -6,7 +6,7 @@
 
 import { PERCENT } from './constants.ts'
 import { nextInt } from './rng.ts'
-import type { Creature, Defs, RngStream, SpeciesId, Traits } from './types.ts'
+import type { Creature, Defs, HarnessTier, RngStream, SpeciesId, Traits } from './types.ts'
 
 export type HungerState = 'wellFed' | 'hungry' | 'dormant'
 
@@ -37,7 +37,7 @@ export function hungerState(feed: number, defs: Defs): HungerState {
 }
 
 /** Integer product-percent of work per tick: hungerPct x harnessPct x lockdownPct. */
-export function workPct(creature: Pick<Creature, 'feed'>, harnessTier: 1 | 2, lockdown: boolean, defs: Defs): number {
+export function workPct(creature: Pick<Creature, 'feed'>, harnessTier: HarnessTier, lockdown: boolean, defs: Defs): number {
   const state = hungerState(creature.feed, defs)
   const hunger = defs.tuning.hunger
   const hungerPct = state === 'wellFed' ? hunger.wellFedPct : state === 'hungry' ? hunger.hungryPct : 0

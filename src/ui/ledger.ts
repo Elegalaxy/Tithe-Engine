@@ -40,11 +40,11 @@ export function goodsLabel(defs: Defs, good: ItemId): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** What completing tribute `tier` grants, from the tier table (harness tier 2 comes with tier 1). */
+/** What completing tribute `tier` grants, from the tier table */
 export function tierRewards(defs: Defs, tier: number): TierRewards {
   const entry = defs.tuning.tiers[tier - 1]
   return {
-    harnessTier: tier === 1 ? 2 : undefined,
+    harnessTier: entry?.harnessTier,
     penSlots: entry?.bonusSlotsPerPlanet,
     shipCapacity: entry?.shipCapacity,
     expandGrid: entry?.expandGrid,

@@ -22,7 +22,10 @@
 //     item fits (feed <= max - FEED_UNITS_PER_ITEM, GAME_DESIGN 8.2); then a recipe input below its cap
 //     (qty x tuning.harness.inputBatches[tier - 1]), refused while the creature is dormant so the belt stalls.
 //   Status: empty (no creature), noRecipe, dormant (feed 0), blocked (output full), ok, idle (nothing to do).
-//   Tier 2 (bought with `upgradeHarness`, only after flags.tier1Complete) adds a second output nozzle on the
+//   Upgrades are bought with `upgradeHarness`, one tier at a time (tuning.harness.upgrades; `tierCompleted`).
+//   Tier 3 has a feed tube: at the start of each step, a rigged creature with room for a whole item takes one
+//     diet item from planet stock (this also wakes a dormant one).
+//   Tier 2 and up (only after flags.tier1Complete) has a second output nozzle on the
 //   harness's RIGHT side (`side2Dir`, clockwise of the front) when `side2` is on: output alternates front/side
 //   by `rr` (0 = front next, 1 = side next), falling back to the other when one refuses.
 // Output items carry `made: true` for the `firstLine` milestone (see depot.ts).
@@ -87,10 +90,15 @@ function tryPush(state: GameState, defs: Defs, planet: PlanetState, b: Harness, 
   return target !== undefined && tryInsert(state, defs, planet, target, first, opposite(dir))
 }
 
+/** Whether tribute tier `n` is complete (tier 1 is read from its flag). */
+export function tierCompleted(state: GameState, n: number): boolean {
+  return n === 1 ? state.flags.tier1Complete : state.tribute.tier > n
+}
+
 function pushOutput(state: GameState, defs: Defs, planet: PlanetState, b: Harness, moved: Set<number>): void {
   const first = b.output[0]
   if (first === undefined) return
-  if (b.tier === 2 && b.side2) {
+  if (b.tier >= 2 && b.side2) {
     // rr names the output served first: 0 = front, 1 = side. If it refuses the other is tried;
     // after a push rr points at the output not used.
     const order: Dir[] = b.rr === 0 ? [b.dir, side2Dir(b.dir)] : [side2Dir(b.dir), b.dir]
@@ -114,6 +122,15 @@ function selfFeed(defs: Defs, planet: PlanetState, b: Harness, creature: Creatur
   if (species?.role !== 'harvester' || depositAt(planet, b.x, b.y) !== species.diet) return
   if (b.output[0]?.type !== species.diet || creature.feed > defs.tuning.hunger.feedMaxUnits - FEED_UNITS_PER_ITEM) return
   b.output.shift()
+  creature.feed += FEED_UNITS_PER_ITEM
+}
+
+/** Tier 3: the tube draws one diet item from planet stock while a whole item fits the meter. */
+function feedTube(defs: Defs, planet: PlanetState, b: Harness, creature: Creature): void {
+  if (b.tier < 3 || creature.feed > defs.tuning.hunger.feedMaxUnits - FEED_UNITS_PER_ITEM) return
+  const diet = defs.species[creature.species]?.diet
+  if (diet === undefined || (planet.stock[diet] ?? 0) <= 0) return
+  planet.stock[diet] = (planet.stock[diet] ?? 0) - 1
   creature.feed += FEED_UNITS_PER_ITEM
 }
 
@@ -183,7 +200,10 @@ export function stepHarness(
   moved: Set<number>,
 ): void {
   const creature = riggedCreature(state, b)
-  if (creature !== undefined) selfFeed(defs, planet, b, creature)
+  if (creature !== undefined) {
+    feedTube(defs, planet, b, creature)
+    selfFeed(defs, planet, b, creature)
+  }
   pushOutput(state, defs, planet, b, moved)
   if (creature === undefined) {
     b.status = 'empty'

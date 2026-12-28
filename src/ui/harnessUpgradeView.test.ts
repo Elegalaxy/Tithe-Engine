@@ -3,6 +3,7 @@ import { DEFS } from '../content/index.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { createGame } from '../sim/game.ts'
 import { upgradeView } from './harnessUpgradeView.ts'
+import { tierRewards } from './ledger.ts'
 import { applyGroup, inverseOf } from './undo.ts'
 
 const rich = () => {
@@ -34,5 +35,21 @@ describe('upgradeView', () => {
     expect(back.ok).toBe(true)
     expect([back.state.essence, back.state.planets.ember.stock]).toEqual([up.essence, up.planets.ember.stock])
     expect(back.state.planets.ember.buildings.find((b) => b.x === 5 && b.y === 5)).toMatchObject({ kind: 'harness', tier: 2 })
+  })
+})
+
+describe('tier 3', () => {
+  it('offers the next upgrade only once its tribute tier is complete', () => {
+    const s = rich()
+    s.tribute.tier = 3
+    expect(upgradeView(s, DEFS, 'ember', 2)).toBeNull()
+    expect(upgradeView(s, DEFS, 'ember', 3)).toBeNull()
+    s.tribute.tier = 4
+    s.planets.ember.stock.censer = 4
+    expect(upgradeView(s, DEFS, 'ember', 2)).toEqual({ to: 3, cost: expect.stringContaining('10 essence'), reason: null })
+  })
+
+  it('reads the permitted harness tier from the tier table', () => {
+    expect([1, 2].map((t) => tierRewards(DEFS, t).harnessTier)).toEqual([2, undefined])
   })
 })
