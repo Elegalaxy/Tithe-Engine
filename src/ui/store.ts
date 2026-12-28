@@ -9,6 +9,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { LAYOUTS, LAYOUT_SETUP } from '../content/layouts.ts'
+import { TIER3_UNLOCK } from '../content/release.ts'
 import { applyCommand } from '../sim/commands.ts'
 import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
 import { createGame } from '../sim/game.ts'
@@ -245,15 +246,27 @@ export function applyDevShield(state: GameState, search: string): GameState {
 
 /**
  * Dev loader: `?planet=mire` unlocks Mire (as if the ship had landed) so its palette and the real tab
- * switch can be checked. `devPlanetFromUrl` names the tab to open. UI layer only; never saved.
+ * switch can be checked. `?planet=rime` unlocks Mire and Rime and raises `tribute.tier` to at least
+ * `TIER3_UNLOCK` (receipts below it count as read). `devPlanetFromUrl` names the tab to open. UI layer
+ * only; never saved.
  */
 export function devPlanetFromUrl(search: string): PlanetId | null {
-  return new URLSearchParams(search).get('planet') === 'mire' ? 'mire' : null
+  const raw = new URLSearchParams(search).get('planet')
+  return raw === 'mire' || raw === 'rime' ? raw : null
 }
 
 export function applyDevPlanet(state: GameState, search: string): GameState {
-  if (devPlanetFromUrl(search) === null) return state
-  return { ...state, planets: { ...state.planets, mire: { ...state.planets.mire, unlocked: true } } }
+  const planet = devPlanetFromUrl(search)
+  if (planet === null) return state
+  const planets = { ...state.planets, mire: { ...state.planets.mire, unlocked: true } }
+  if (planet === 'mire') return { ...state, planets }
+  const tier = Math.max(state.tribute.tier, TIER3_UNLOCK)
+  return {
+    ...state,
+    planets: { ...planets, rime: { ...planets.rime, unlocked: true } },
+    tribute: { ...state.tribute, tier },
+    flags: { ...state.flags, receiptSeen: tier - 1 },
+  }
 }
 
 /**

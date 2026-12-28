@@ -1,5 +1,5 @@
 /* "Living Machine" (doc/UI_DESIGN.md). Tokens are defined once here; reuse, do not add palettes.
-   tests/contrast.test.ts parses the token blocks below (:root and the two [data-planet] blocks),
+   tests/contrast.test.ts parses the token blocks below (:root and the three [data-planet] blocks),
    so keep each token a plain `--name: value;` or `--name: var(--other);` declaration. */
 
 /* ---- Shared (planet-independent) ---- */
@@ -13,6 +13,7 @@
   --item-ore: #dc8a52;   --item-spores: #c3e586;
   --item-ingot: #d4bf8e; --item-cloth: #ece2cc;
   --item-resin: #8fd6c4;
+  --item-salt: #eef3fa;  --item-shroud: #b9a9cf;
   --item-fuel: #f2a63c;  --item-seal: var(--ledger-ink);
   --item-outline: #0a0706;
   /* Assessors' ledger (never changes per planet) */
@@ -21,7 +22,7 @@
   --ledger-rule: #6b5f3e; --ledger-alert: #ff8a7a;
   --ledger-inv-muted: #4a4128;
   --shield: var(--ledger-ink);
-  --planet-ember: #ff8f40; --planet-mire: #b5e655;
+  --planet-ember: #ff8f40; --planet-mire: #b5e655; --planet-rime: #bdb2ff;
   /* Fonts: system stacks only */
   --font-body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
@@ -53,6 +54,15 @@
   --floor-a: #0b1719; --floor-b: #0d1b1e; --floor-line: #1f3a40; --floor-crack: #b5e655;
   --belt-sheath: #1f4a47; --belt-edge: #4f9c90; --belt-rib: #2d6560;
   --creature-body: #050c0d; --creature-rim: #c9f59a;
+}
+/* Rime: cold violet-grey with a pale periwinkle accent. */
+[data-planet='rime'] {
+  --surface-0: #100f16; --surface-1: #191722; --surface-2: #252233; --surface-3: #322e43;
+  --border: #322e43; --border-strong: #7f77a8;
+  --accent: #bdb2ff; --accent-ink: #120d2a; --glow: #b7aaff;
+  --floor-a: #191822; --floor-b: #1d1b27; --floor-line: #38344a; --floor-crack: #d9d5f0;
+  --belt-sheath: #383259; --belt-edge: #8d84c2; --belt-rib: #554d80;
+  --creature-body: #08070d; --creature-rim: #d6cfff;
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; --dur-breathe: 0ms; }
@@ -293,6 +303,10 @@ body {
   color: var(--planet-mire);
 }
 
+.planet-tab[data-tab-planet='rime'][aria-disabled='false'] .planet-disc {
+  color: var(--planet-rime);
+}
+
 .planet-tab-note {
   color: var(--text-muted);
   font-size: var(--fs-xs);
@@ -319,6 +333,18 @@ body {
   border-style: dashed;
   color: var(--text-muted);
   cursor: not-allowed;
+}
+
+/* ---- Three planets (Rime charted): the narrow tab grid takes a third column ---- */
+@media (max-width: 767px) {
+  .planet-tabs:has(.planet-tab:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .planet-tabs:has(.planet-tab:nth-child(3)) .planet-tab {
+    min-width: 0;
+    padding: 4px 8px;
+  }
 }
 
 /* ---- Grid frame ---- */

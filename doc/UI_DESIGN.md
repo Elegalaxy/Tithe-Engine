@@ -65,6 +65,15 @@ In 18b-1 keep the old token names as aliases (last block) so `draw.ts`'s `readPa
   --belt-sheath: #1f4a47; --belt-edge: #4f9c90; --belt-rib: #2d6560;
   --creature-body: #050c0d; --creature-rim: #c9f59a;
 }
+/* Rime (planet 3): cold violet-grey, pale periwinkle accent; --planet-rime: #bdb2ff in :root */
+[data-planet='rime'] {
+  --surface-0: #100f16; --surface-1: #191722; --surface-2: #252233; --surface-3: #322e43;
+  --border: #322e43; --border-strong: #7f77a8;
+  --accent: #bdb2ff; --accent-ink: #120d2a; --glow: #b7aaff;
+  --floor-a: #191822; --floor-b: #1d1b27; --floor-line: #38344a; --floor-crack: #d9d5f0;
+  --belt-sheath: #383259; --belt-edge: #8d84c2; --belt-rib: #554d80;
+  --creature-body: #08070d; --creature-rim: #d6cfff;
+}
 /* 18b-1 compatibility aliases (18b-2 deletes them) */
 :root { --surface: var(--surface-0); --surface-raised: var(--surface-1); --money: var(--brass-hi); }
 @media (prefers-reduced-motion: reduce) {
@@ -216,6 +225,24 @@ Tier-2 goods are hidden from stock rows, top-bar chips, dispenser and filter sel
 **Correspondence (Stock panel, account card).** The Assessors' five hint lines (`src/content/assessors.ts`). A new line arrives as a ledger toast; received lines are kept in a collapsible "Correspondence (n)" block: a native `<details>` in ledger style, hairline rule between lines, hidden until the first line.
 
 **Board.** The grid grows to 12 × 12 at tier 2; the wrapper takes `--grid-ratio` from the planet size so phones keep square tiles.
+
+## 6c. Rime (planet 3)
+
+**Theme.** Cold violet-grey surfaces with a pale periwinkle accent (`[data-planet='rime']`), kept apart from `--info` blue and Mire green. `tests/contrast.test.ts` checks all three planets.
+
+**Floor and deposit.** A pale cracked salt pan: faint crust per tile, cracks that join across tiles, two grit specks. Salt deposits are a clump of cubic crystals.
+
+**Items.**
+
+| Item | Shape | Colour |
+| --- | --- | --- |
+| Salt | three cubes, one on two | `--item-salt: #eef3fa` |
+| Shroud | folded cloth with a knot | `--item-shroud: #b9a9cf` |
+| Reliquary | casket with a pitched lid and diamond window, Assessor goods | `--ledger-ink` |
+
+**Species.** Snail (long foot, coiled shell, two swaying eye stalks); spider (abdomen, head, eight stepping legs, fangs, glow diamond). Icons `snail`, `spider`, `planetRime` (hexagon ring).
+
+**Tabs.** A third planet tab once charted; below 768px the tab row becomes three columns. Dev: `?planet=rime`.
 
 ## 7. Risks and open points
 

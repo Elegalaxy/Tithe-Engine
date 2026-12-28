@@ -60,6 +60,8 @@ export type Palette = {
   itemIngot: string
   itemCloth: string
   itemResin: string
+  itemSalt: string
+  itemShroud: string
   itemFuel: string
   itemSeal: string
   itemOutline: string
@@ -104,6 +106,8 @@ function readOne(el: Element, id: PlanetId): Palette {
     itemIngot: v('--item-ingot'),
     itemCloth: v('--item-cloth'),
     itemResin: v('--item-resin'),
+    itemSalt: v('--item-salt'),
+    itemShroud: v('--item-shroud'),
     itemFuel: v('--item-fuel'),
     itemSeal: v('--item-seal'),
     itemOutline: v('--item-outline'),
@@ -188,7 +192,12 @@ function itemColor(id: string, p: Palette): string {
     case 'resin':
       return p.itemResin
     case 'censer':
+    case 'reliquary':
       return p.ledgerInk
+    case 'salt':
+      return p.itemSalt
+    case 'shroud':
+      return p.itemShroud
     case 'fuel':
       return p.itemFuel
     case 'seal':
@@ -261,6 +270,10 @@ function paintFloorTile(ctx: CanvasRenderingContext2D, x: number, y: number, til
     }
     return
   }
+  if (p.id === 'rime') {
+    paintSaltPan(ctx, x, y, tile, base, p)
+    return
+  }
   // Ember: basalt plates with lightness jitter, grout lines, cracks and the odd ember fleck.
   ctx.fillStyle = base
   ctx.fillRect(px, py, tile, tile)
@@ -293,7 +306,43 @@ function paintFloorTile(ctx: CanvasRenderingContext2D, x: number, y: number, til
   }
 }
 
-/** Deposit art: brass corner brackets, strata / zigzag / mushroom caps, and an item icon bottom-right. */
+/**
+ * Rime: a pale cracked salt pan. Each tile has a faint crust and four cracks running to points on its
+ * edges; an edge point is hashed from the edge itself, so cracks join across neighbouring tiles.
+ */
+function paintSaltPan(ctx: CanvasRenderingContext2D, x: number, y: number, tile: number, base: string, p: Palette): void {
+  const px = x * tile
+  const py = y * tile
+  ctx.fillStyle = base
+  ctx.fillRect(px, py, tile, tile)
+  ctx.fillStyle = withAlpha(p.floorCrack, 0.02 + 0.04 * hash2(x, y, 3))
+  ctx.fillRect(px, py, tile, tile)
+  const at = (h: number): number => 0.25 + 0.5 * h
+  const cx = px + tile * (0.35 + 0.3 * hash2(x, y, 4))
+  const cy = py + tile * (0.35 + 0.3 * hash2(x, y, 5))
+  const ends: [number, number][] = [
+    [px + tile * at(hash2(x, y, 6)), py],
+    [px + tile * at(hash2(x, y + 1, 6)), py + tile],
+    [px, py + tile * at(hash2(x, y, 7))],
+    [px + tile, py + tile * at(hash2(x + 1, y, 7))],
+  ]
+  ctx.strokeStyle = withAlpha(p.floorCrack, 0.2)
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (const [ex, ey] of ends) {
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(ex, ey)
+  }
+  ctx.stroke()
+  ctx.fillStyle = withAlpha(p.floorCrack, 0.45)
+  for (let i = 0; i < 2; i += 1) {
+    const sx = px + tile * (0.12 + 0.76 * hash2(x, y, 10 + i))
+    const sy = py + tile * (0.12 + 0.76 * hash2(x, y, 20 + i))
+    ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2)
+  }
+}
+
+/** Deposit art: brass corner brackets, strata / zigzag / mushroom caps / salt crystals, and an item icon bottom-right. */
 function paintDeposit(ctx: CanvasRenderingContext2D, item: string, x: number, y: number, tile: number, p: Palette): void {
   const px = x * tile
   const py = y * tile
@@ -369,6 +418,32 @@ function paintDeposit(ctx: CanvasRenderingContext2D, item: string, x: number, y:
         ctx.arc(cx, cy, r, Math.PI, 0)
         ctx.closePath()
         ctx.fill()
+      }
+      break
+    }
+    case 'salt': {
+      // A clump of cubic crystals on a soft halo, one facet line each.
+      ctx.fillStyle = withAlpha(p.itemSalt, 0.1)
+      ctx.beginPath()
+      ctx.arc(px + tile * 0.48, py + tile * 0.52, tile * 0.34, 0, TAU)
+      ctx.fill()
+      const crystals = 4 + Math.floor(hash2(x, y, 70) * 3)
+      for (let i = 0; i < crystals; i += 1) {
+        const s = tile * (0.11 + 0.08 * hash2(x, y, 71 + i))
+        ctx.save()
+        ctx.translate(px + tile * (0.24 + 0.46 * hash2(x, y, 81 + i)), py + tile * (0.26 + 0.46 * hash2(x, y, 91 + i)))
+        ctx.rotate(hash2(x, y, 101 + i) * Math.PI)
+        ctx.fillStyle = withAlpha(p.itemSalt, 0.85)
+        ctx.fillRect(-s / 2, -s / 2, s, s)
+        ctx.strokeStyle = p.itemOutline
+        ctx.lineWidth = 1
+        ctx.strokeRect(-s / 2, -s / 2, s, s)
+        ctx.beginPath()
+        ctx.moveTo(-s / 2, -s / 2)
+        ctx.lineTo(s / 2, s / 2)
+        ctx.strokeStyle = withAlpha(p.itemOutline, 0.4)
+        ctx.stroke()
+        ctx.restore()
       }
       break
     }
@@ -1239,6 +1314,77 @@ function drawSpecies(ctx: CanvasRenderingContext2D, species: string, a: number, 
       strokeBone(ctx, br)
       break
     }
+    case 'snail': {
+      // Long foot, coiled shell behind, two eye stalks towards the front.
+      ellipse(ctx, 0, -0.01, 0.13, 0.34)
+      paintBody(ctx, br)
+      ctx.beginPath()
+      for (const s of [-1, 1]) {
+        const sway = Math.sin(a * 0.004 + s) * 0.025
+        ctx.moveTo(s * 0.05, -0.28)
+        ctx.lineTo(s * 0.13 + sway, -0.43)
+      }
+      strokeBone(ctx, br)
+      for (const s of [-1, 1]) {
+        ctx.beginPath()
+        ctx.arc(s * 0.13 + Math.sin(a * 0.004 + s) * 0.025, -0.43, 0.035, 0, TAU)
+        paintBone(ctx, br)
+      }
+      ctx.beginPath()
+      ctx.arc(0, 0.11, 0.25, 0, TAU)
+      paintBody(ctx, br)
+      ctx.beginPath()
+      ctx.arc(0, 0.11, 0.17, rad(-90), rad(180))
+      ctx.arc(0.035, 0.11, 0.095, rad(180), rad(450))
+      ctx.lineWidth = 1.2 / br.K
+      ctx.strokeStyle = br.hollow ? p.textFaint : withAlpha(p.creatureRim, 0.65)
+      ctx.stroke()
+      if (!br.hollow) {
+        ctx.fillStyle = p.glow
+        ctx.beginPath()
+        ctx.arc(0.02, 0.13, 0.035, 0, TAU)
+        ctx.fill()
+      }
+      break
+    }
+    case 'spider': {
+      ctx.beginPath()
+      for (const s of [-1, 1]) {
+        ;[-0.26, -0.08, 0.14, 0.32].forEach((y, i) => {
+          const step = Math.sin(a * 0.01 + i * 2 + (s < 0 ? Math.PI : 0)) * 0.02
+          ctx.moveTo(s * 0.05, -0.12 + i * 0.03)
+          ctx.lineTo(s * 0.27, y - 0.07 + step)
+          ctx.lineTo(s * 0.4, y + 0.04 + step)
+        })
+      }
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 1.5 / br.K
+      ctx.strokeStyle = br.hollow ? p.textFaint : withAlpha(p.creatureRim, 0.7)
+      ctx.stroke()
+      ellipse(ctx, 0, 0.14, 0.19, 0.22)
+      paintBody(ctx, br)
+      ctx.beginPath()
+      ctx.arc(0, -0.17, 0.12, 0, TAU)
+      paintBody(ctx, br)
+      ctx.beginPath()
+      for (const s of [-1, 1]) {
+        ctx.moveTo(s * 0.04, -0.28)
+        ctx.quadraticCurveTo(s * 0.11, -0.38, s * 0.02, -0.41)
+      }
+      strokeBone(ctx, br)
+      if (!br.hollow) {
+        ctx.fillStyle = p.glow
+        ctx.beginPath()
+        ctx.moveTo(0, 0.05)
+        ctx.lineTo(0.055, 0.14)
+        ctx.lineTo(0, 0.23)
+        ctx.lineTo(-0.055, 0.14)
+        ctx.closePath()
+        ctx.fill()
+      }
+      break
+    }
     default: {
       ctx.beginPath()
       ctx.arc(0, 0, 0.25, 0, TAU)
@@ -1406,6 +1552,57 @@ export function drawItem(ctx: CanvasRenderingContext2D, type: string, cx: number
       ctx.fillRect(-0.55, 0, 0.22, 0.4)
       ctx.fillRect(-0.11, -0.15, 0.22, 0.7)
       ctx.fillRect(0.33, 0, 0.22, 0.4)
+      break
+    }
+    case 'salt': {
+      // Cube cluster: one on two, a facet line each.
+      ctx.fillStyle = p.itemSalt
+      for (const [x, y] of [[-0.45, -0.95], [-0.98, 0], [0.08, 0]] as const) {
+        ctx.beginPath()
+        ctx.rect(x, y, 0.9, 0.9)
+        ctx.fill()
+        ctx.stroke()
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(x + 0.2, y + 0.28)
+        ctx.lineTo(x + 0.7, y + 0.28)
+        ctx.strokeStyle = withAlpha(p.itemOutline, 0.45)
+        ctx.lineWidth = 1 / r
+        ctx.stroke()
+        ctx.restore()
+      }
+      break
+    }
+    case 'shroud': {
+      // Folded cloth tied with a knot.
+      ctx.fillStyle = p.itemShroud
+      poly([[-0.55, -1.1], [0, -0.75], [0.55, -1.1], [0.35, -0.35], [-0.35, -0.35]])
+      ctx.fill()
+      ctx.stroke()
+      poly([[-0.75, -0.35], [0.75, -0.35], [1.05, 0.95], [-1.05, 0.95]])
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-0.55, -0.15)
+      ctx.lineTo(0.5, 0.95)
+      ctx.strokeStyle = withAlpha(p.itemOutline, 0.55)
+      ctx.lineWidth = 1 / r
+      ctx.stroke()
+      break
+    }
+    case 'reliquary': {
+      // Assessor goods: a ledger-ink casket with a pitched lid and a diamond window.
+      ctx.fillStyle = p.ledgerInk
+      poly([[0, -1.2], [1.15, -0.35], [-1.15, -0.35]])
+      ctx.fill()
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.rect(-0.95, -0.35, 1.9, 1.35)
+      ctx.fill()
+      ctx.stroke()
+      poly([[0, -0.1], [0.38, 0.32], [0, 0.74], [-0.38, 0.32]])
+      ctx.fillStyle = p.ledgerBg
+      ctx.fill()
       break
     }
     case 'fuel': {

@@ -189,6 +189,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     <div className={className === undefined ? 'grid-wrap' : `grid-wrap ${className}`} ref={wrapRef}>
       <span className="palette-probe" data-planet="ember" hidden />
       <span className="palette-probe" data-planet="mire" hidden />
+      <span className="palette-probe" data-planet="rime" hidden />
       <canvas
         ref={canvasRef}
         className="grid-canvas"

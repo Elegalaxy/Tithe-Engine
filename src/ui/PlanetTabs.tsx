@@ -13,8 +13,8 @@ import type { UiStore } from './uiState.ts'
 const TABS: { id: PlanetId; name: string; icon: IconName }[] = [
   { id: 'ember', name: 'Ember', icon: 'planetEmber' },
   { id: 'mire', name: 'Mire', icon: 'planetMire' },
-  // Rime has no art of its own yet (P3-2); hidden until the tribute tier charts it.
-  { id: 'rime', name: 'Rime', icon: 'planetMire' },
+  // Hidden until the tribute tier charts it (knownPlanets.ts).
+  { id: 'rime', name: 'Rime', icon: 'planetRime' },
 ]
 
 export default function PlanetTabs({ snap, active, ui }: { snap: Snapshot; active: PlanetId; ui: UiStore }) {

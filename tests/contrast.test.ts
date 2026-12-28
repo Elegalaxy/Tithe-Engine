@@ -3,10 +3,11 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// WCAG 2.x contrast of the design tokens in src/ui/styles.css (UI_DESIGN section 1), for both
-// planets. Text needs 4.5:1; UI parts (borders, belt edge, ledger rule) need 3:1. The tokens are
+// WCAG 2.x contrast of the design tokens in src/ui/styles.css (UI_DESIGN section 1), for all
+// three planets. Text needs 4.5:1; UI parts (borders, belt edge, ledger rule) need 3:1. The tokens are
 // parsed per block: the shared `:root` blocks, `[data-planet='ember']` (also `:root`, so the
-// page works with no attribute) and `[data-planet='mire']`, which overrides the planet tokens.
+// page works with no attribute), and `[data-planet='mire']` and `[data-planet='rime']`, which override
+// the planet tokens.
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CSS = readFileSync(join(ROOT, 'src/ui/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -24,12 +25,12 @@ function parseBlocks(css: string): { selectors: string[]; decls: Tokens }[] {
   return out
 }
 
-function tokensFor(planet: 'ember' | 'mire'): Tokens {
+function tokensFor(planet: 'ember' | 'mire' | 'rime'): Tokens {
   const tokens: Tokens = {}
   const blocks = parseBlocks(CSS)
   // Shared and default (ember) blocks first, then the planet's own block on top.
   for (const b of blocks) if (b.selectors.includes(':root') || b.selectors.includes("[data-planet='ember']")) Object.assign(tokens, b.decls)
-  if (planet === 'mire') for (const b of blocks) if (b.selectors.includes("[data-planet='mire']")) Object.assign(tokens, b.decls)
+  if (planet !== 'ember') for (const b of blocks) if (b.selectors.includes(`[data-planet='${planet}']`)) Object.assign(tokens, b.decls)
   return tokens
 }
 
@@ -80,11 +81,13 @@ const PAIRS: Pair[] = [
   ['--item-cloth', '--belt-sheath', UI],
   ['--item-fuel', '--belt-sheath', UI],
   ['--item-resin', '--belt-sheath', UI],
-  // The censer is drawn in ledger ink.
+  ['--item-salt', '--belt-sheath', UI],
+  ['--item-shroud', '--belt-sheath', UI],
+  // The censer and the reliquary are drawn in ledger ink.
   ['--ledger-ink', '--belt-sheath', UI],
   ['--item-coal-rim', '--belt-sheath', UI],
   ['--bad', '--belt-sheath', UI],
-  // Assessors' ledger (the same for both planets).
+  // Assessors' ledger (the same for every planet).
   ['--ledger-ink', '--ledger-bg', TEXT],
   ['--ledger-ink', '--ledger-bg-2', TEXT],
   ['--ledger-ink-muted', '--ledger-bg', TEXT],
@@ -95,7 +98,7 @@ const PAIRS: Pair[] = [
   ['--ledger-inv-muted', '--ledger-ink', TEXT],
 ]
 
-describe.each(['ember', 'mire'] as const)('contrast (%s)', (planet) => {
+describe.each(['ember', 'mire', 'rime'] as const)('contrast (%s)', (planet) => {
   const tokens = tokensFor(planet)
 
   it.each(PAIRS)('%s on %s is at least %s:1', (fg, bg, min) => {

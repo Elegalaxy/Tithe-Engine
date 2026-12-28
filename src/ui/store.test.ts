@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
-import { applyDevTier, createStore, createThrottle, newGameState } from './store.ts'
+import { TIER3_UNLOCK } from '../content/release.ts'
+import { applyDevPlanet, applyDevTier, createStore, createThrottle, newGameState } from './store.ts'
 
 function manualClock() {
   let t = 0
@@ -156,5 +157,24 @@ describe('applyDevTier', () => {
   it('ignores a missing or unknown value', () => {
     const before = fresh()
     for (const q of ['', '?tier=1', '?tier=4', '?tier=x']) expect(applyDevTier(before, DEFS, q)).toBe(before)
+  })
+})
+
+describe('applyDevPlanet', () => {
+  const fresh = () => newGameState(DEFS, null)
+
+  it('charts and unlocks Rime, with no receipt left to show', () => {
+    const rime = applyDevPlanet(fresh(), '?planet=rime')
+    expect(rime.planets.mire.unlocked).toBe(true)
+    expect(rime.planets.rime.unlocked).toBe(true)
+    expect(rime.tribute.tier).toBe(TIER3_UNLOCK)
+    expect(rime.flags.receiptSeen).toBe(TIER3_UNLOCK - 1)
+  })
+
+  it('leaves Rime and the tribute tier alone for Mire', () => {
+    const mire = applyDevPlanet(fresh(), '?planet=mire')
+    expect(mire.planets.mire.unlocked).toBe(true)
+    expect(mire.planets.rime.unlocked).toBe(false)
+    expect(mire.tribute.tier).toBe(1)
   })
 })
