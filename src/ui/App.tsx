@@ -24,7 +24,9 @@ import Toast from './Toast.tsx'
 import { pickToast } from './toasts.ts'
 import TopBar from './TopBar.tsx'
 import { useUi } from './uiState.ts'
+import { useMediaQuery } from './useMediaQuery.ts'
 import WelcomeBack from './WelcomeBack.tsx'
+import ZoomToggle from './ZoomToggle.tsx'
 
 function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
@@ -47,6 +49,8 @@ export default function App() {
   const [{ store, ui: uiStore, session }] = useState(bootBrowser)
   const snap = useSnapshot(store)
   const ui = useUi(uiStore)
+  // Matches the single-column breakpoint in styles.css.
+  const phone = useMediaQuery('(max-width: 767px)')
   // A locked planet is never shown (e.g. after a state swap).
   const active = snap.state.planets[ui.activePlanet].unlocked ? ui.activePlanet : 'ember'
 
@@ -133,6 +137,9 @@ export default function App() {
       <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />
       <div className="workspace">
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
+        {/* Outside the grid frame, where showing it cannot move or resize the canvas: under
+            the grid on phones, at the top of the side column otherwise. */}
+        {phone && <ZoomToggle ctx={ctx} ui={ui} />}
         <Inspector
           ctx={ctx}
           snap={snap}
@@ -143,6 +150,7 @@ export default function App() {
           onClose={focusGrid}
         />
         <aside className="side">
+          {!phone && <ZoomToggle ctx={ctx} ui={ui} />}
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>

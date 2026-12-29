@@ -11,3 +11,11 @@ export type Spot = { x: number; y: number }
 export function pastSlop(from: Spot, to: Spot): boolean {
   return Math.hypot(to.x - from.x, to.y - from.y) >= TAP_SLOP_PX
 }
+
+/**
+ * CSS `touch-action` of the grid canvas. In the large view one finger moves the view, except
+ * with the Belt tool, where it lays belts. It has to be in place before a touch begins.
+ */
+export function gridTouchAction(large: boolean, belt: boolean): 'pan-x pan-y' | 'none' {
+  return large && !belt ? 'pan-x pan-y' : 'none'
+}

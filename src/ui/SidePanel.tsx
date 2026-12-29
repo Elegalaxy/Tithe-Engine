@@ -44,7 +44,8 @@ export default function SidePanel({ ctx, snap, ui, planet }: { ctx: Ctx; snap: S
   useEffect(() => {
     if (ui.tool === null || !window.matchMedia(PHONE_LAYOUT).matches) return
     const grid = document.querySelector<HTMLCanvasElement>('.grid-canvas')
-    grid?.scrollIntoView({ block: 'center' })
+    // The frame, not the canvas: in the large view this must not move the grid's own scroll.
+    grid?.parentElement?.scrollIntoView({ block: 'center' })
     grid?.focus({ preventScroll: true })
   }, [ui.tool])
   return (

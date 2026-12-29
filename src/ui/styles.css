@@ -381,6 +381,16 @@ body {
   outline-offset: 3px;
 }
 
+/* ---- Grid view switch (large tiles) ---- */
+.btn.zoom-toggle {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 44px;
+}
+
 /* ---- Panels, buttons, chips, key-value rows ---- */
 .panel {
   padding: var(--sp-3) var(--sp-4);

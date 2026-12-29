@@ -25,6 +25,8 @@ import type { HungerVisual } from './visual.ts'
 
 export const MIN_TILE = 24
 export const MAX_TILE = 64
+/** Tile size of the large view, a full touch target; offered when the fitted tile is smaller. */
+export const ZOOM_TILE = 44
 
 /** Colours for one planet's canvas, read from the CSS tokens (the single source of truth). */
 export type Palette = {

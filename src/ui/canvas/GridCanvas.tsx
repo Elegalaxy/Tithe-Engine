@@ -6,7 +6,8 @@
 // click to place or select, drag to lay belts, right-click to remove) and the overlay.
 // A touch tap with no tool keeps the cursor for TAP_NOTE_MS, so the tile-name label
 // stays readable after the finger lifts (touch has no hover). Touch and pen place or select on
-// release, not on press (view.ts), so a swipe does nothing; the mouse acts on press.
+// release, not on press (view.ts), so a swipe does nothing; the mouse acts on press. When the
+// fitted tile is under ZOOM_TILE the player may switch to large tiles; the frame then scrolls.
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -16,12 +17,12 @@ import { debugLog } from '../debug.ts'
 import type { GameStore } from '../store.ts'
 import { useUi } from '../uiState.ts'
 import type { UiStore } from '../uiState.ts'
-import { drawOverlay, drawScene, fitTile, readPalettes } from './draw.ts'
+import { drawOverlay, drawScene, fitTile, readPalettes, ZOOM_TILE } from './draw.ts'
 import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
-import { pastSlop } from './view.ts'
+import { gridTouchAction, pastSlop } from './view.ts'
 import type { Spot } from './view.ts'
 import type { Point } from '../../sim/grid.ts'
 import type { Creature, PlanetId } from '../../sim/types.ts'
@@ -82,10 +83,12 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     // One motion map per planet, so switching tabs never eases items across planets.
     const motions: Partial<Record<PlanetId, ItemMotion>> = {}
     const creatures = new Map<number, Creature>()
-    const box = { w: wrap.clientWidth, h: wrap.clientHeight }
+    // The room inside the frame's border, scrollbars included, so that the large view's own
+    // scrollbars cannot change what the fitted size would be.
+    const measure = () => ({ w: wrap.offsetWidth - 2 * wrap.clientLeft, h: wrap.offsetHeight - 2 * wrap.clientTop })
+    let box = measure()
     const ro = new ResizeObserver(() => {
-      box.w = wrap.clientWidth
-      box.h = wrap.clientHeight
+      box = measure()
     })
     ro.observe(wrap)
 
@@ -102,7 +105,13 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       const id: PlanetId = state.planets[wanted].unlocked ? wanted : 'ember'
       const planet = state.planets[id]
       const { width, height } = planet.size
-      const tile = fitTile(box.w, box.h, width, height)
+      const fitted = fitTile(box.w, box.h, width, height)
+      const offered = fitted < ZOOM_TILE
+      ui.set({ zoomOffered: offered })
+      const large = offered && ui.get().largeGrid
+      const tile = large ? ZOOM_TILE : fitted
+      const touchAction = gridTouchAction(large, ui.get().tool === 'belt')
+      if (canvas.style.touchAction !== touchAction) canvas.style.touchAction = touchAction
       const dpr = window.devicePixelRatio || 1
       if (applied.tile !== tile || applied.cols !== width || applied.rows !== height || applied.dpr !== dpr) {
         applied = { tile, cols: width, rows: height, dpr }

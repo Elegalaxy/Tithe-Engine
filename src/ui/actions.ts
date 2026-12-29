@@ -381,16 +381,23 @@ export function dismissEndAction(ctx: Ctx): boolean {
 /** Switch the first-run hints off or on; remembered in the UI-local prefs (not the save). */
 export function setHintsOffAction(ctx: Ctx, off: boolean): void {
   ctx.ui.set({ hintsOff: off })
-  savePrefs({ hintsOff: off, tipsSeen: ctx.ui.get().tipsSeen })
+  savePrefs({ hintsOff: off, tipsSeen: ctx.ui.get().tipsSeen, largeGrid: ctx.ui.get().largeGrid })
 }
 
 /** Mark a situational tip as seen (dismissed, or its condition cleared); remembered in the prefs. */
 export function markTipSeenAction(ctx: Ctx, id: string): void {
-  const { tipsSeen, hintsOff } = ctx.ui.get()
+  const { tipsSeen, hintsOff, largeGrid } = ctx.ui.get()
   if (tipsSeen.includes(id)) return
   const next = [...tipsSeen, id]
   ctx.ui.set({ tipsSeen: next })
-  savePrefs({ hintsOff, tipsSeen: next })
+  savePrefs({ hintsOff, tipsSeen: next, largeGrid })
+}
+
+/** Switch the grid between fitted and large tiles; remembered in the prefs. */
+export function toggleLargeGridAction(ctx: Ctx): void {
+  const { largeGrid, hintsOff, tipsSeen } = ctx.ui.get()
+  ctx.ui.set({ largeGrid: !largeGrid })
+  savePrefs({ hintsOff, tipsSeen, largeGrid: !largeGrid })
 }
 
 /** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */

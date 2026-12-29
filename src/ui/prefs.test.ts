@@ -20,20 +20,26 @@ describe('prefs', () => {
   })
 
   it('loads old prefs without tipsSeen and drops junk entries', () => {
-    expect(parsePrefs('{"hintsOff":true}')).toEqual({ hintsOff: true, tipsSeen: [] })
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":"x"}')).toEqual({ hintsOff: false, tipsSeen: [] })
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'] })
+    expect(parsePrefs('{"hintsOff":true}')).toEqual({ hintsOff: true, tipsSeen: [], largeGrid: false })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":"x"}')).toEqual({ hintsOff: false, tipsSeen: [], largeGrid: false })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'], largeGrid: false })
+  })
+
+  it('keeps the Fit grid unless large tiles were stored as true', () => {
+    expect(parsePrefs('{"hintsOff":false}').largeGrid).toBe(false)
+    expect(parsePrefs('{"hintsOff":false,"largeGrid":"yes"}').largeGrid).toBe(false)
+    expect(parsePrefs('{"hintsOff":false,"largeGrid":true}').largeGrid).toBe(true)
   })
 
   it('keeps the legacy trapBait key so a renamed tip stays dismissed', () => {
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["trapBait"]}')).toEqual({ hintsOff: false, tipsSeen: ['trapBait'] })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["trapBait"]}')).toEqual({ hintsOff: false, tipsSeen: ['trapBait'], largeGrid: false })
   })
 
   it('round-trips through storage under its own key', () => {
     const s = memory()
-    expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'] }, s)).toBe(true)
+    expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true }, s)).toBe(true)
     expect([...s.data.keys()]).toEqual(['tithe-engine.ui.v1'])
-    expect(loadPrefs(s)).toEqual({ hintsOff: true, tipsSeen: ['dormant'] })
+    expect(loadPrefs(s)).toEqual({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true })
   })
 
   it('survives blocked storage', () => {
@@ -46,8 +52,8 @@ describe('prefs', () => {
       },
     }
     expect(loadPrefs(broken)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true, tipsSeen: [] }, broken)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false }, broken)).toBe(false)
     expect(loadPrefs(null)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true, tipsSeen: [] }, null)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false }, null)).toBe(false)
   })
 })
