@@ -1,0 +1,42 @@
+# Zoom and pan on the phone grid
+
+**Status: proposed 2026-12-30** (waiting for the user's approval).
+
+**Problem:** on a phone the whole grid is fitted to the screen, so a tile is 29 px at 375 px wide and 24 px at 320 px. That is below the 44 px touch target, and the badges on creatures are very small.
+
+**Goal:** a player can switch to 44 px tiles, move around the grid, and still tap, place and drag belts without accidents.
+
+**Not in scope:** sim, content, save format, new colours, pinch zoom, free zoom levels.
+
+## Approach
+
+Two views, **Fit** (today) and **Large** (44 px tiles), switched by one button on the grid. In Large, the grid frame scrolls; it already has `overflow: auto`. The button appears only when the fitted tile is under 44 px, so wide desktop screens do not change. The choice is kept in UI prefs, not in the save. Default: Fit.
+
+One-finger drag:
+
+| State | One finger | Two fingers |
+|---|---|---|
+| Large, no Belt tool | Moves the view (native scroll) | Moves the view |
+| Large, Belt tool | Lays belts; the view scrolls when the finger nears an edge | Moves the view and cancels the drag |
+| Fit | As today | As today |
+
+## Steps
+
+| Step | Work | Status |
+|---|---|---|
+| Z1 | **Touch taps act on release.** Today `onPointerDown` places or selects at once, so a swipe would build something. For touch and pen only, act on `pointerup` if the finger moved less than 10 px; `pointercancel` (the browser started scrolling) does nothing. Mouse unchanged. The tap rule is a pure helper with tests. Check that the tile label after a tap still shows. | todo |
+| Z2 | **Large view.** `ZOOM_TILE = 44` in `draw.ts`; the frame loop uses it instead of `fitTile` when Large. Toggle button (44 x 44, text label, `aria-pressed`) that does not move the canvas. `touch-action: pan-x pan-y` in Large without the Belt tool, `none` otherwise. Pref with a test. | todo |
+| Z3 | **Belt tool in Large.** Second finger cancels the drag and moves the view. Edge auto-scroll during a drag (scroll amount is a pure helper with tests). | todo |
+| Z4 | **Keep the target in view.** Scroll to the keyboard cursor when it moves, to the selected tile when the Inspector opens, and to the trap when "Show" is pressed. Switching views keeps the selected tile, or else the middle of the view, on screen. | todo |
+| Z5 | **Checks.** Typecheck, tests, lint, build. Browser at 320 and 375 px on a 12 x 12 grid: no horizontal page overflow, correct tile under a tap after scrolling, desktop unchanged. Update `doc/ARCHITECTURE.md` if it describes grid input. | todo |
+
+One commit and push per step.
+
+## Risks
+
+- The browser pane sends mouse events, so touch is checked with synthetic pointer events. Native swipe scrolling and two-finger movement need a real phone.
+- In Large on a phone, a swipe that starts on the grid moves the grid first and the page only at the grid's edge.
+
+## Progress
+
+- 2026-12-30: plan written.
