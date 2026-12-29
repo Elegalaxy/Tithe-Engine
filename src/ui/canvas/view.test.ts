@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { EDGE_PX, EDGE_SPEED, edgeSpeed, gridTouchAction, midpoint, pastSlop, TAP_SLOP_PX } from './view.ts'
+import {
+  centerDelta,
+  EDGE_PX,
+  EDGE_SPEED,
+  edgeSpeed,
+  gridTouchAction,
+  middleTile,
+  midpoint,
+  pastSlop,
+  revealDelta,
+  TAP_SLOP_PX,
+} from './view.ts'
 
 describe('pastSlop', () => {
   const from = { x: 100, y: 200 }
@@ -51,5 +62,34 @@ describe('midpoint', () => {
   it('is the point between the fingers', () => {
     expect(midpoint([{ x: 10, y: 20 }])).toEqual({ x: 10, y: 20 })
     expect(midpoint([{ x: 10, y: 20 }, { x: 30, y: 60 }])).toEqual({ x: 20, y: 40 })
+  })
+})
+
+describe('revealDelta', () => {
+  it('does not move for a tile that already shows', () => {
+    expect(revealDelta(0, 0, 44, 351)).toBe(0)
+    expect(revealDelta(-44, 1, 44, 351)).toBe(0)
+  })
+
+  it('scrolls back or forward just far enough', () => {
+    expect(revealDelta(-100, 1, 44, 351)).toBe(-56)
+    expect(revealDelta(0, 11, 44, 351)).toBe(12 * 44 - 351)
+  })
+
+  it('centres a tile that is wider than the view', () => {
+    expect(revealDelta(0, 1, 44, 40)).toBe(46)
+  })
+})
+
+describe('middleTile and centerDelta', () => {
+  it('keeps the middle of the view across a change of tile size', () => {
+    const at = middleTile(3, 29, 351)
+    expect(at).toBeCloseTo(172.5 / 29)
+    const delta = centerDelta(0, at, 44, 351)
+    expect(middleTile(-delta, 44, 351)).toBeCloseTo(at)
+  })
+
+  it('brings a chosen tile to the middle', () => {
+    expect(centerDelta(0, 8.5, 44, 351)).toBe(8.5 * 44 - 175.5)
   })
 })

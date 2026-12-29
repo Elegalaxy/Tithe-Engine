@@ -47,3 +47,25 @@ export function midpoint(points: readonly Spot[]): Spot {
   }
   return { x: x / points.length, y: y / points.length }
 }
+
+// Scrolling to a target, one axis at a time. `offset` is where the canvas starts in the frame's
+// visible area (negative once scrolled), `view` the size of that area, both in CSS pixels. Each
+// result is added to the frame's scroll position; the browser clamps it at the ends.
+
+/** The least scroll that shows the whole of tile number `index`; 0 when it already shows. */
+export function revealDelta(offset: number, index: number, tile: number, view: number): number {
+  const start = offset + index * tile
+  if (tile >= view) return start + (tile - view) / 2
+  if (start < 0) return start
+  return Math.max(0, start + tile - view)
+}
+
+/** The grid position (in tiles) in the middle of the view. */
+export function middleTile(offset: number, tile: number, view: number): number {
+  return (view / 2 - offset) / tile
+}
+
+/** The scroll that puts grid position `at` (in tiles) in the middle of the view. */
+export function centerDelta(offset: number, at: number, tile: number, view: number): number {
+  return offset + at * tile - view / 2
+}

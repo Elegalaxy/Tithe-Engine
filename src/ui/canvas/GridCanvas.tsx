@@ -9,7 +9,8 @@
 // release, not on press (view.ts), so a swipe does nothing; the mouse acts on press. When the
 // fitted tile is under ZOOM_TILE the player may switch to large tiles; the frame then scrolls.
 // There, with the Belt tool, one finger lays belts (the view follows near an edge) and a second
-// finger cancels the drag and moves the view.
+// finger cancels the drag and moves the view. The frame also scrolls to keep the keyboard
+// cursor, a newly selected building and, across a tile size change, the same spot in view.
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -24,7 +25,7 @@ import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
-import { edgeSpeed, gridTouchAction, midpoint, pastSlop } from './view.ts'
+import { centerDelta, edgeSpeed, gridTouchAction, middleTile, midpoint, pastSlop, revealDelta } from './view.ts'
 import type { Spot } from './view.ts'
 import type { Point } from '../../sim/grid.ts'
 import type { Creature, PlanetId } from '../../sim/types.ts'
@@ -102,6 +103,14 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     ro.observe(wrap)
 
     let applied = { tile: 0, cols: 0, rows: 0, dpr: 0 }
+    // What the view last scrolled for (see below).
+    let seen = { cursor: ui.get().cursor, selectedId: ui.get().selectedId, request: ui.get().inspectorRequest }
+    /** Where the canvas starts inside the frame's visible area (negative once scrolled). */
+    const canvasOffset = (): Spot => {
+      const frameRect = wrap.getBoundingClientRect()
+      const rect = canvas.getBoundingClientRect()
+      return { x: rect.left - frameRect.left - wrap.clientLeft, y: rect.top - frameRect.top - wrap.clientTop }
+    }
     let raf = 0
     let last: number | null = null
     const frame = (t: number): void => {
@@ -123,6 +132,17 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       if (canvas.style.touchAction !== touchAction) canvas.style.touchAction = touchAction
       largeView.current = large
       const dpr = window.devicePixelRatio || 1
+      const chosen = ui.get().selectedId
+      const selected = chosen === null ? undefined : planet.buildings.find((b) => b.id === chosen)
+      // A new tile size keeps the selected building, or else the middle of the view, on screen.
+      let keep: Spot | null = null
+      if (applied.tile !== 0 && applied.tile !== tile && applied.cols === width && applied.rows === height) {
+        const offset = canvasOffset()
+        keep =
+          selected !== undefined
+            ? { x: selected.x + 0.5, y: selected.y + 0.5 }
+            : { x: middleTile(offset.x, applied.tile, wrap.clientWidth), y: middleTile(offset.y, applied.tile, wrap.clientHeight) }
+      }
       if (applied.tile !== tile || applied.cols !== width || applied.rows !== height || applied.dpr !== dpr) {
         applied = { tile, cols: width, rows: height, dpr }
         canvas.width = Math.round(width * tile * dpr)
@@ -132,6 +152,23 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         // The phone layout sizes the wrapper from this (styles.css aspect-ratio).
         wrap.style.setProperty('--grid-ratio', `${width} / ${height}`)
         debugLog('[canvas]', `tile=${tile} grid=${width}x${height}`)
+      }
+      if (keep !== null) {
+        const offset = canvasOffset()
+        wrap.scrollLeft += centerDelta(offset.x, keep.x, tile, wrap.clientWidth)
+        wrap.scrollTop += centerDelta(offset.y, keep.y, tile, wrap.clientHeight)
+      }
+      // Scroll to the keyboard cursor when it moves, and to a building when it is selected or
+      // shown (the Inspector opens). No scroll happens when the tile already shows.
+      const now = ui.get()
+      const targets: Point[] = []
+      if (selected !== undefined && (seen.selectedId !== chosen || seen.request !== now.inspectorRequest)) targets.push(selected)
+      if (now.cursorFromKeys && now.cursor !== null && seen.cursor !== now.cursor) targets.push(now.cursor)
+      seen = { cursor: now.cursor, selectedId: chosen, request: now.inspectorRequest }
+      for (const target of targets) {
+        const offset = canvasOffset()
+        wrap.scrollLeft += revealDelta(offset.x, target.x, tile, wrap.clientWidth)
+        wrap.scrollTop += revealDelta(offset.y, target.y, tile, wrap.clientHeight)
       }
       const finger = beltFinger.current
       if (large && finger !== null && finger.moved && ui.get().drag !== null) {
