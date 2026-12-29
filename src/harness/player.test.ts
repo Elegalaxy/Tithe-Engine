@@ -67,7 +67,7 @@ describe('runPlayer', { timeout: 30000 }, () => {
   })
 })
 
-describe('casual policy', { timeout: 20000 }, () => {
+describe('casual policy', () => {
   it('is deterministic: same seed twice gives the same result, another seed differs', () => {
     const a = runPlayer(DEFS, { seed: 'x', minutes: 40, policy: 'casual' })
     const b = runPlayer(DEFS, { seed: 'x', minutes: 40, policy: 'casual' })
@@ -89,7 +89,7 @@ describe('casual policy', { timeout: 20000 }, () => {
   })
 })
 
-describe('slow policy', { timeout: 20000 }, () => {
+describe('slow policy', () => {
   it('is deterministic: same seed twice gives the same hash, another seed differs', () => {
     const a = runPlayer(DEFS, { seed: 'x', minutes: 60, policy: 'slow' })
     const b = runPlayer(DEFS, { seed: 'x', minutes: 60, policy: 'slow' })

@@ -70,7 +70,7 @@ describe('applyOverrides', () => {
   })
 })
 
-describe('end-stock (overproduction) report', { timeout: 20000 }, () => {
+describe('end-stock (overproduction) report', () => {
   it('derives the tier 1 needs from content', () => {
     const t = DEFS.tuning
     const needs = tierNeeds(DEFS, 1)

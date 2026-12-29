@@ -56,7 +56,7 @@ export default function ShieldLedger({ store, snap, planetName }: { store: GameS
         <span className="ledger-compact-stamp">{stampShort(stage)}</span>
         <span className="num ledger-compact-shield">{points}</span>
         <span className="num ledger-compact-tribute">
-          {offered}/{needed}
+          {offered}/{needed} {goods}
         </span>
       </button>
       <div className="ledger-body" id="ledger-body">
