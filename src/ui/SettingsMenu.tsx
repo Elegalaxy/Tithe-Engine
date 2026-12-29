@@ -46,7 +46,11 @@ export default function SettingsMenu({
       d.showModal()
       guard.current.engage()
     } else if (!open && d.open) d.close()
-    if (open) d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    if (open) {
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
+      // The button sits at the end: a long dialog on a phone must still open at its title.
+      d.scrollTop = 0
+    }
     return undefined
   }, [open, view])
   useEffect(() => {

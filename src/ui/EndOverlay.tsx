@@ -29,7 +29,9 @@ export default function EndOverlay({ ctx, snap }: { ctx: Ctx; snap: Snapshot }) 
       }
     }
     d.scrollTop = 0
-    d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    d.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
+    // The button sits at the end: a long dialog on a phone must still open at its title.
+    d.scrollTop = 0
   }, [visible, receipt, store])
   if (!visible) return null
   const { defs } = store

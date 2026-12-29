@@ -23,7 +23,9 @@ export default function WelcomeBack({ store, uiStore, snap, ui }: { store: GameS
     const d = ref.current
     if (!ready || d === null) return undefined
     if (!d.open) d.showModal()
-    d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    d.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
+    // The button sits at the end: a long dialog on a phone must still open at its title.
+    d.scrollTop = 0
     const g = guard.current
     g.engage()
     // Another dialog took over (or this one closed): hand the speed back.

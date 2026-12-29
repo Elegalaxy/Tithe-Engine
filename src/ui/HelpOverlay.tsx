@@ -16,7 +16,9 @@ export default function HelpOverlay({ ctx, ui }: { ctx: Ctx; ui: UiState }) {
     if (d === null) return
     if (ui.helpOpen && !d.open) {
       d.showModal()
-      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
+      // The button sits at the end: a long dialog on a phone must still open at its title.
+      d.scrollTop = 0
     }
     else if (!ui.helpOpen && d.open) d.close()
   }, [ui.helpOpen])

@@ -27,7 +27,7 @@ First playable (`doc/plans/2026-12-05-first-playable.md`, live at https://elegal
 - Any dev URL parameter (`?layout`, `?shield`, `?planet`, `?tier`) disables load and autosave.
 
 ## Not hand-verified
-Tiers 2 and 3 by a human, reduced motion (code only), a real screen reader, save download, belt-fed trap live, small pips at 24 px tiles.
+Tiers 2 and 3 by a human, a real screen reader, a real phone. Checked 2026-12-29 in the desktop browser: phone layout at tier 3 (375 and 320 px), reduced motion on the canvas (forced flag), save export and re-import check (file download stubbed), belt-fed trap.
 
 ## Exact Next Step
 The user cold-plays the first 15 minutes (T5) and hand-plays to close Step 24. Untracked `tmp-measure.ts` and `tmp-casual-journey.json` in the main root are not ours.
