@@ -1,6 +1,6 @@
 # Zoom and pan on the phone grid
 
-**Status: proposed 2026-12-30** (waiting for the user's approval).
+**Status: approved 2026-12-30.**
 
 **Problem:** on a phone the whole grid is fitted to the screen, so a tile is 29 px at 375 px wide and 24 px at 320 px. That is below the 44 px touch target, and the badges on creatures are very small.
 
@@ -24,7 +24,7 @@ One-finger drag:
 
 | Step | Work | Status |
 |---|---|---|
-| Z1 | **Touch taps act on release.** Today `onPointerDown` places or selects at once, so a swipe would build something. For touch and pen only, act on `pointerup` if the finger moved less than 10 px; `pointercancel` (the browser started scrolling) does nothing. Mouse unchanged. The tap rule is a pure helper with tests. Check that the tile label after a tap still shows. | todo |
+| Z1 | **Touch taps act on release.** Today `onPointerDown` places or selects at once, so a swipe would build something. For touch and pen only, act on `pointerup` if the finger moved less than 10 px; `pointercancel` (the browser started scrolling) does nothing. Mouse unchanged. The tap rule is a pure helper with tests. Check that the tile label after a tap still shows. | done |
 | Z2 | **Large view.** `ZOOM_TILE = 44` in `draw.ts`; the frame loop uses it instead of `fitTile` when Large. Toggle button (44 x 44, text label, `aria-pressed`) that does not move the canvas. `touch-action: pan-x pan-y` in Large without the Belt tool, `none` otherwise. Pref with a test. | todo |
 | Z3 | **Belt tool in Large.** Second finger cancels the drag and moves the view. Edge auto-scroll during a drag (scroll amount is a pure helper with tests). | todo |
 | Z4 | **Keep the target in view.** Scroll to the keyboard cursor when it moves, to the selected tile when the Inspector opens, and to the trap when "Show" is pressed. Switching views keeps the selected tile, or else the middle of the view, on screen. | todo |
@@ -40,3 +40,4 @@ One commit and push per step.
 ## Progress
 
 - 2026-12-30: plan written.
+- 2026-12-30: approved. Z1 done: touch and pen taps act on release (`src/ui/canvas/view.ts`); a long press no longer also taps.

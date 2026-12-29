@@ -5,7 +5,8 @@
 // items jump (item positions are in tile units). Step 18 adds pointer input (hover cursor,
 // click to place or select, drag to lay belts, right-click to remove) and the overlay.
 // A touch tap with no tool keeps the cursor for TAP_NOTE_MS, so the tile-name label
-// stays readable after the finger lifts (touch has no hover).
+// stays readable after the finger lifts (touch has no hover). Touch and pen place or select on
+// release, not on press (view.ts), so a swipe does nothing; the mouse acts on press.
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -20,6 +21,9 @@ import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
+import { pastSlop } from './view.ts'
+import type { Spot } from './view.ts'
+import type { Point } from '../../sim/grid.ts'
 import type { Creature, PlanetId } from '../../sim/types.ts'
 
 const TICK_MS = 100
@@ -44,6 +48,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const tapTimer = useRef<number | null>(null)
+  /** A touch or pen press that becomes a tap if it is released near where it went down. */
+  const press = useRef<{ id: number; from: Spot; tile: Point } | null>(null)
 
   const clearTapTimer = (): void => {
     if (tapTimer.current !== null) window.clearTimeout(tapTimer.current)
@@ -145,35 +151,63 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
   }
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const p = press.current
+    if (p !== null && p.id === e.pointerId) {
+      if (pastSlop(p.from, { x: e.clientX, y: e.clientY })) press.current = null
+      return
+    }
     const t = tileOf(e)
     if (t !== null) ui.setCursor(t, false)
   }
 
-  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
-    if (e.button !== 0) return
-    const t = tileOf(e)
-    if (t === null) return
+  /** A click or tap on a tile: focus the grid, then place or select (or start a belt drag). */
+  const actAt = (t: Point, pointerId: number, pointerType: string): void => {
     clearTapTimer()
-    // Native pointer focus can take focus back from the Inspector after selection.
-    if (ui.get().tool === null) e.preventDefault()
     canvasRef.current?.focus({ preventScroll: true })
     ui.setCursor(t, false)
-    if (ui.get().tool === null) debugLog('[canvas]', `tile ${t.x},${t.y} (${e.pointerType}): ${tileInfo(store.getState(), store.defs, ui.get().activePlanet, t.x, t.y) ?? 'none'}`)
+    if (ui.get().tool === null) debugLog('[canvas]', `tile ${t.x},${t.y} (${pointerType}): ${tileInfo(store.getState(), store.defs, ui.get().activePlanet, t.x, t.y) ?? 'none'}`)
     if (ui.get().tool === 'belt') {
-      canvasRef.current?.setPointerCapture(e.pointerId)
+      canvasRef.current?.setPointerCapture(pointerId)
       beginDrag(ctx, t)
     } else primaryAt(ctx, t)
   }
 
+  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    // A second finger is never part of a tap.
+    press.current = null
+    if (e.button !== 0) return
+    const t = tileOf(e)
+    if (t === null) return
+    // Native pointer focus can take focus back from the Inspector after selection.
+    if (ui.get().tool === null) e.preventDefault()
+    // A belt drag already commits on release, so it starts at once for every pointer.
+    if (e.pointerType === 'mouse' || ui.get().tool === 'belt') actAt(t, e.pointerId, e.pointerType)
+    else if (e.isPrimary) press.current = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, tile: t }
+  }
+
   const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const p = press.current
+    if (p !== null && p.id === e.pointerId) {
+      press.current = null
+      if (!pastSlop(p.from, { x: e.clientX, y: e.clientY })) actAt(p.tile, e.pointerId, e.pointerType)
+      return
+    }
     if (ui.get().drag === null) return
     const t = tileOf(e)
     if (t !== null) ui.setCursor(t, false)
     endDrag(ctx)
   }
 
+  /** The browser took the touch over (it started scrolling): nothing is placed or selected. */
+  const onPointerCancel = (): void => {
+    press.current = null
+    ui.set({ drag: null })
+  }
+
   const onContextMenu = (e: ReactMouseEvent<HTMLCanvasElement>): void => {
     e.preventDefault()
+    // A long press has done its own thing; releasing it must not also tap.
+    press.current = null
     if (ui.get().drag !== null) {
       ui.set({ drag: null })
       return
@@ -199,7 +233,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => ui.set({ drag: null })}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={(e) => {
           if (ui.get().drag !== null || ui.get().cursorFromKeys) return
           if (e.pointerType === 'touch' && ui.get().tool === null) {
