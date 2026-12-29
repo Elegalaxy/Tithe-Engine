@@ -19,3 +19,31 @@ export function pastSlop(from: Spot, to: Spot): boolean {
 export function gridTouchAction(large: boolean, belt: boolean): 'pan-x pan-y' | 'none' {
   return large && !belt ? 'pan-x pan-y' : 'none'
 }
+
+/** How close to the frame's edge (CSS px) a belt-dragging finger starts to scroll the view. */
+export const EDGE_PX = 44
+/** Scroll speed (CSS px per second) with the finger at the very edge or past it. */
+export const EDGE_SPEED = 400
+
+/**
+ * Scroll speed along one axis for a finger at `at`, with the visible part of the frame running
+ * from `start` to `end`: zero in the middle, rising towards each edge, negative towards `start`.
+ */
+export function edgeSpeed(at: number, start: number, end: number): number {
+  const edge = Math.min(EDGE_PX, (end - start) / 2)
+  if (!(edge > 0)) return 0
+  if (at < start + edge) return -EDGE_SPEED * Math.min(1, (start + edge - at) / edge)
+  if (at > end - edge) return EDGE_SPEED * Math.min(1, (at - (end - edge)) / edge)
+  return 0
+}
+
+/** The point between all the fingers on the grid; `points` must not be empty. */
+export function midpoint(points: readonly Spot[]): Spot {
+  let x = 0
+  let y = 0
+  for (const p of points) {
+    x += p.x
+    y += p.y
+  }
+  return { x: x / points.length, y: y / points.length }
+}

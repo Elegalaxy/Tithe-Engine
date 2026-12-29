@@ -8,6 +8,8 @@
 // stays readable after the finger lifts (touch has no hover). Touch and pen place or select on
 // release, not on press (view.ts), so a swipe does nothing; the mouse acts on press. When the
 // fitted tile is under ZOOM_TILE the player may switch to large tiles; the frame then scrolls.
+// There, with the Belt tool, one finger lays belts (the view follows near an edge) and a second
+// finger cancels the drag and moves the view.
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -22,7 +24,7 @@ import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
-import { gridTouchAction, pastSlop } from './view.ts'
+import { edgeSpeed, gridTouchAction, midpoint, pastSlop } from './view.ts'
 import type { Spot } from './view.ts'
 import type { Point } from '../../sim/grid.ts'
 import type { Creature, PlanetId } from '../../sim/types.ts'
@@ -51,6 +53,13 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
   const tapTimer = useRef<number | null>(null)
   /** A touch or pen press that becomes a tap if it is released near where it went down. */
   const press = useRef<{ id: number; from: Spot; tile: Point } | null>(null)
+  /** Whether the large view is showing (set by the frame loop). */
+  const largeView = useRef(false)
+  /** A finger or pen laying a belt; `moved` once it has left the tap distance. */
+  const beltFinger = useRef<{ id: number; from: Spot; at: Spot; moved: boolean } | null>(null)
+  /** Touch pointers down on the grid, and their midpoint while two of them move the view. */
+  const fingers = useRef(new Map<number, Spot>())
+  const panFrom = useRef<Spot | null>(null)
 
   const clearTapTimer = (): void => {
     if (tapTimer.current !== null) window.clearTimeout(tapTimer.current)
@@ -112,6 +121,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       const tile = large ? ZOOM_TILE : fitted
       const touchAction = gridTouchAction(large, ui.get().tool === 'belt')
       if (canvas.style.touchAction !== touchAction) canvas.style.touchAction = touchAction
+      largeView.current = large
       const dpr = window.devicePixelRatio || 1
       if (applied.tile !== tile || applied.cols !== width || applied.rows !== height || applied.dpr !== dpr) {
         applied = { tile, cols: width, rows: height, dpr }
@@ -122,6 +132,23 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         // The phone layout sizes the wrapper from this (styles.css aspect-ratio).
         wrap.style.setProperty('--grid-ratio', `${width} / ${height}`)
         debugLog('[canvas]', `tile=${tile} grid=${width}x${height}`)
+      }
+      const finger = beltFinger.current
+      if (large && finger !== null && finger.moved && ui.get().drag !== null) {
+        // Scroll the view under a belt-dragging finger near the edge of what is on screen.
+        const frameRect = wrap.getBoundingClientRect()
+        const left = frameRect.left + wrap.clientLeft
+        const top = frameRect.top + wrap.clientTop
+        const vx = edgeSpeed(finger.at.x, Math.max(left, 0), Math.min(left + wrap.clientWidth, window.innerWidth))
+        const vy = edgeSpeed(finger.at.y, Math.max(top, 0), Math.min(top + wrap.clientHeight, window.innerHeight))
+        if (vx !== 0 || vy !== 0) {
+          // Whole pixels, so a slow scroll is not rounded away.
+          wrap.scrollLeft += Math.sign(vx) * Math.ceil((Math.abs(vx) * dt) / 1000)
+          wrap.scrollTop += Math.sign(vy) * Math.ceil((Math.abs(vy) * dt) / 1000)
+          const rect = canvas.getBoundingClientRect()
+          const under = tileAt(finger.at.x - rect.left, finger.at.y - rect.top, rect.width / width, width, height)
+          if (under !== null) ui.setCursor(under, false)
+        }
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const motion = (motions[id] ??= createItemMotion())
@@ -159,7 +186,38 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     return tileAt(e.clientX - rect.left, e.clientY - rect.top, rect.width / width, width, height)
   }
 
+  /** Two fingers move the view: scroll the frame by how far their midpoint travelled. */
+  const panView = (): void => {
+    const wrap = wrapRef.current
+    if (wrap === null || panFrom.current === null || fingers.current.size < 2) return
+    const to = midpoint([...fingers.current.values()])
+    wrap.scrollLeft -= to.x - panFrom.current.x
+    wrap.scrollTop -= to.y - panFrom.current.y
+    panFrom.current = to
+  }
+
+  /** A finger or pen left the grid; true when it was part of a two-finger move. */
+  const liftFinger = (pointerId: number): boolean => {
+    if (beltFinger.current?.id === pointerId) beltFinger.current = null
+    if (!fingers.current.delete(pointerId) || panFrom.current === null) return false
+    const left = [...fingers.current.values()]
+    if (left.length === 0) panFrom.current = null
+    else if (left.length > 1) panFrom.current = midpoint(left)
+    return true
+  }
+
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const at = { x: e.clientX, y: e.clientY }
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, at)
+    if (panFrom.current !== null && e.pointerType === 'touch') {
+      panView()
+      return
+    }
+    const finger = beltFinger.current
+    if (finger !== null && finger.id === e.pointerId) {
+      finger.at = at
+      if (pastSlop(finger.from, at)) finger.moved = true
+    }
     const p = press.current
     if (p !== null && p.id === e.pointerId) {
       if (pastSlop(p.from, { x: e.clientX, y: e.clientY })) press.current = null
@@ -185,16 +243,36 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     // A second finger is never part of a tap.
     press.current = null
     if (e.button !== 0) return
+    if (e.pointerType === 'touch') {
+      // A first finger starts a new gesture, so nothing stale can be left over.
+      if (e.isPrimary) {
+        fingers.current.clear()
+        panFrom.current = null
+      }
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.current.size > 1 && largeView.current && ui.get().tool === 'belt') {
+        beltFinger.current = null
+        ui.set({ drag: null })
+        panFrom.current = midpoint([...fingers.current.values()])
+        return
+      }
+    }
     const t = tileOf(e)
     if (t === null) return
     // Native pointer focus can take focus back from the Inspector after selection.
     if (ui.get().tool === null) e.preventDefault()
     // A belt drag already commits on release, so it starts at once for every pointer.
-    if (e.pointerType === 'mouse' || ui.get().tool === 'belt') actAt(t, e.pointerId, e.pointerType)
-    else if (e.isPrimary) press.current = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, tile: t }
+    if (e.pointerType === 'mouse' || ui.get().tool === 'belt') {
+      if (e.pointerType !== 'mouse') {
+        const from = { x: e.clientX, y: e.clientY }
+        beltFinger.current = { id: e.pointerId, from, at: from, moved: false }
+      }
+      actAt(t, e.pointerId, e.pointerType)
+    } else if (e.isPrimary) press.current = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, tile: t }
   }
 
   const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (liftFinger(e.pointerId)) return
     const p = press.current
     if (p !== null && p.id === e.pointerId) {
       press.current = null
@@ -208,7 +286,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
   }
 
   /** The browser took the touch over (it started scrolling): nothing is placed or selected. */
-  const onPointerCancel = (): void => {
+  const onPointerCancel = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    liftFinger(e.pointerId)
     press.current = null
     ui.set({ drag: null })
   }
