@@ -1248,6 +1248,7 @@ kbd {
   .wordmark {
     order: 1;
     flex: 1;
+    white-space: nowrap;
   }
 
   .clock-chip {
@@ -2770,4 +2771,15 @@ kbd {
   display: grid;
   gap: var(--sp-2);
   margin-bottom: var(--sp-2);
+}
+
+/* Narrow phones: the title must stay on one line beside the clock and two buttons. */
+@media (max-width: 374px) {
+  .wordmark {
+    font-size: var(--fs-base);
+  }
+
+  .wordmark .rivet {
+    display: none;
+  }
 }
