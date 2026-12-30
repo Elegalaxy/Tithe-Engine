@@ -10,13 +10,15 @@ import type { Snapshot } from './store.ts'
 
 const snap = (state: GameState): Snapshot => ({ state, speed: 1, undo: { canUndo: false, label: null } } as unknown as Snapshot)
 const ctx = { store: { defs: DEFS } } as Ctx
+// The visible text, with inline wrappers removed.
+const text = (markup: string) => markup.replace(/<\/?span[^>]*>/g, '').replace(/<!-- -->/g, '')
 const html = (state: GameState, hintsOff = false, planet: PlanetId = 'ember') =>
   renderToStaticMarkup(<HintBar ctx={ctx} snap={snap(state)} hintsOff={hintsOff} planet={planet} />)
 
 describe('HintBar', () => {
   it('shows the chapter, step count and the step on a fresh game', () => {
     const out = html(createGame(DEFS, 'hb'))
-    expect(out).toContain('Chapter 1: First line, step 1 of 6')
+    expect(text(out)).toContain('Chapter 1: First line, step 1 of 6')
     expect(out).toContain('Bait a trap.')
     expect(out).toContain('press Load bait once')
     expect(out).toContain('Hide hints')
@@ -49,7 +51,7 @@ describe('HintBar', () => {
     s.creatures.push({ id: 1, species: 'mole', planet: 'ember', speed: 1, yield: 1, appetite: 1, feed: 1, rig: 5, dropProgress: 0, dropIndex: 0 })
     s.planets.ember.buildings.push({ id: 5, kind: 'harness', x: 0, y: 0, dir: 1, tier: 1, creatureId: 1, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false, status: 'idle' } as never)
     const out = html(s)
-    expect(out).toContain('Chapter 3: Ship, step 1 of 3')
+    expect(text(out)).toContain('Chapter 3: Ship, step 1 of 3')
     expect(out).toContain('Optional: Retire a weak creature')
     s.essence = 8
     expect(html(s)).toContain('two unrigged creatures of the same species')

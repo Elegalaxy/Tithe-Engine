@@ -57,7 +57,10 @@ export default function HintBar({ ctx, snap, hintsOff, planet }: { ctx: Ctx; sna
       <div className="hint-main">
         <p className="hint-step">
           <span className="num">
-            Chapter {ch.number}: {ch.name}, step {ch.step} of {ch.stepCount}
+            Chapter {ch.number}: {ch.name},{' '}
+            <span className="hint-count">
+              step {ch.step} of {ch.stepCount}
+            </span>
           </span>
           <span className="hint-pips" aria-hidden="true">
             {ch.pips.map((done, i) => (
