@@ -5,7 +5,7 @@
 
 import { buildingAt, depositAt, inBounds } from '../sim/grid.ts'
 import type { Point } from '../sim/grid.ts'
-import type { BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
+import type { Building, BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
 import { planBeltDrag, stepTile } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
@@ -51,6 +51,33 @@ export function selectTool(ctx: Ctx, tool: BuildingKind | null): void {
   }
   // A tool is picked from the Build tab (or its hotkey): show that tab so the palette is visible.
   ui.set({ tool, drag: null, selectedId: null, ...(tool === null ? {} : { sideTab: 'build' as const }) })
+}
+
+/**
+ * "Build another": take the tool and facing of `b`. Settings (recipe, filter item) are not copied.
+ * Unlike `selectTool` it never toggles off; an unaffordable kind toasts the palette reason.
+ */
+export function pickBuilding(ctx: Ctx, b: Building): boolean {
+  const { ui, store } = ctx
+  const why = paletteReason(store.getState(), store.defs, planetOf(ctx), b.kind)
+  if (why !== null) {
+    ui.showToast(`${kindName(ctx, b.kind)}: ${why}`)
+    return false
+  }
+  ui.set({ tool: b.kind, dir: b.dir, drag: null, selectedId: null, sideTab: 'build' })
+  return true
+}
+
+/** Q: copy the building under the cursor, else the selected one. On an empty tile it leaves the tool. */
+export function pickAction(ctx: Ctx): void {
+  const { ui, store } = ctx
+  const p = store.getState().planets[planetOf(ctx)]
+  const { cursor, selectedId, tool } = ui.get()
+  const id = (cursor === null ? null : buildingAt(p, cursor.x, cursor.y)) ?? selectedId
+  const b = p.buildings.find((o) => o.id === id)
+  if (b !== undefined) pickBuilding(ctx, b)
+  else if (tool !== null && cursor !== null) ui.set({ tool: null, drag: null })
+  else ui.showToast('Point at or select a building to copy')
 }
 
 export function placeAt(ctx: Ctx, at: Point): boolean {
@@ -233,6 +260,9 @@ export function handleHotkey(ctx: Ctx, action: HotkeyAction, onGrid: boolean): b
     }
     case 'rotate':
       rotateAction(ctx)
+      return true
+    case 'pick':
+      pickAction(ctx)
       return true
     case 'remove':
       removeAction(ctx)

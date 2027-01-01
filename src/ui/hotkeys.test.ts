@@ -27,7 +27,11 @@ describe('hotkeys', () => {
     expect(key('ArrowLeft')).toEqual({ type: 'move', dx: -1, dy: 0 })
     expect(key('Enter')).toEqual({ type: 'confirm' })
     expect(key('?', { shiftKey: true })).toEqual({ type: 'help' })
-    expect(key('q')).toBeNull()
+    expect(key('q')).toEqual({ type: 'pick' })
+    expect(key('Q', { shiftKey: true })).toEqual({ type: 'pick' })
+    expect(key('q', { ctrlKey: true })).toBeNull()
+    expect(key('q', { metaKey: true })).toBeNull()
+    expect(key('q', { altKey: true })).toBeNull()
   })
 
   it('maps undo and redo with Ctrl or Cmd', () => {

@@ -354,7 +354,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         className="grid-canvas"
         tabIndex={0}
         role="application"
-        aria-label="Planet grid. Arrow keys move the cursor, Enter places or selects, R rotates, X removes, Escape cancels."
+        aria-label="Planet grid. Arrow keys move the cursor, Enter places or selects, R rotates, Q builds another, X removes, Escape cancels."
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}

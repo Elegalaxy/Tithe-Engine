@@ -9,10 +9,10 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { intakeItems } from '../sim/intake.ts'
 import { DEFAULT_INTAKE_LIMIT, MAX_INTAKE_LIMIT } from '../sim/constants.ts'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
-import { removeAt, report, rotateBuilding, setLimitAction } from './actions.ts'
+import { pickBuilding, removeAt, report, rotateBuilding, setLimitAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { useUi } from './uiState.ts'
-import { buildingWhy } from './blockReason.ts'
+import { buildingWhy, paletteReason } from './blockReason.ts'
 import { itemIconName } from './art/shapes.ts'
 import { itemOrder } from './knownItems.ts'
 import { parseQuota, stepQuota } from './shipView.ts'
@@ -227,6 +227,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
   const def = defs.buildings[b.kind]
   const st = STATUS[b.status] ?? { icon: 'noRecipe' as IconName, text: b.status, tone: 'muted' as const }
   const why = buildingWhy(snap.state, defs, planet, b)
+  const pickReason = paletteReason(snap.state, defs, planet, b.kind)
   const isTrap = b.kind === 'trap'
   const plainRefund = costText(defs, def?.cost[planet] ?? {})
   const bought = b.kind === 'harness' ? defs.tuning.harness.upgrades.slice(0, b.tier - 1) : []
@@ -310,6 +311,19 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
               <Icon name="remove" /> {removeArmed === b.id ? 'Confirm remove?' : 'Remove'} <kbd>X</kbd>
             </span>
             <span className="btn-sub">{refundLine}</span>
+          </button>
+          <button
+            type="button"
+            className={isTrap ? 'btn tool-btn' : 'btn tool-btn is-wide'}
+            aria-disabled={pickReason !== null}
+            onClick={() => {
+              if (pickBuilding(ctx, b)) onClose()
+            }}
+          >
+            <span className="btn-main">
+              <Icon name="plus" /> Build another <kbd>Q</kbd>
+            </span>
+            <span className="btn-sub">{pickReason ?? 'Settings are not copied'}</span>
           </button>
         </div>
       </div>

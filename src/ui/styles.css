@@ -425,6 +425,10 @@ body {
   margin-bottom: var(--sp-2);
 }
 
+.tool-row .is-wide {
+  grid-column: 1 / -1;
+}
+
 .btn {
   min-width: 0;
   display: flex;

@@ -1,6 +1,6 @@
 # Factorio-inspired quality features
 
-**Status: proposed 2027-01-01** (waiting for decisions D1-D8). Q1-Q5 change no sim, content or save code. B1-B3 (underground belts) need D5.
+**Status: approved 2027-01-01** (all eight recommendations, D1-D8). Q1-Q5 change no sim, content or save code. B1-B3 (underground belts) need D5.
 
 **Goal:** copy a building in one key press, see what every building handles, see what holds a line back, jump to problems on any planet, and let belts cross.
 
@@ -32,7 +32,7 @@ Every step ends with typecheck, tests, lint and build; UI steps also get a brows
 
 ## Steps
 
-### Q1. Build another (pipette). Status: todo
+### Q1. Build another (pipette). Status: done
 Files: `actions.ts`, `hotkeys.ts`, `Inspector.tsx`, `GridCanvas.tsx` (aria-label), tests.
 1. Hotkey `Q` and a help row.
 2. `pickAction`: building under the cursor, else the selected one; empty tile clears the tool; nothing to copy shows a toast.
@@ -111,3 +111,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 
 ## Progress
 - 2027-01-01: plan written from a planner pass (code read only, nothing run).
+- 2027-01-01: Q1 done. Checked in the built app at 375 px: a copied north belt, the next belt faces north.

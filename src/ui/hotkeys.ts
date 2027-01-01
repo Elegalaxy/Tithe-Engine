@@ -1,5 +1,5 @@
 // Keyboard mapping (plan Step 18), kept pure so it can be unit-tested without a DOM.
-// 1-9 pick palette entries 1..9 (0 = entry 10, none yet). R rotates, X or Delete or Backspace
+// 1-9 pick palette entries 1..9 (0 = entry 10, none yet). Q builds another, R rotates, X or Delete or Backspace
 // removes, Esc cancels, Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, arrows
 // move the tile cursor, Enter places or selects, Space activates focused buttons or places
 // while the grid has focus and a tool is active. Otherwise Space pauses (see App.tsx).
@@ -9,6 +9,7 @@ export type KeyInfo = { key: string; ctrlKey: boolean; metaKey: boolean; altKey:
 export type HotkeyAction =
   | { type: 'tool'; index: number }
   | { type: 'rotate' }
+  | { type: 'pick' }
   | { type: 'remove' }
   | { type: 'cancel' }
   | { type: 'undo' }
@@ -45,6 +46,9 @@ export function interpretKey(e: KeyInfo): HotkeyAction | null {
     case 'r':
     case 'R':
       return { type: 'rotate' }
+    case 'q':
+    case 'Q':
+      return { type: 'pick' }
     case 'x':
     case 'X':
     case 'Delete':
@@ -81,6 +85,7 @@ export function spaceAction(onGrid: boolean, toolActive: boolean, onButton: bool
 /** Keys listed in the help overlay (Step 22): [keys, what it does]. Keep in step with `interpretKey`. */
 export const KEY_HELP: readonly { keys: string; does: string }[] = [
   { keys: '1 - 9, 0', does: 'Pick a building from the Build tab' },
+  { keys: 'Q', does: 'Build another of the building at the cursor, or the selected one' },
   { keys: 'R', does: 'Rotate the ghost, or the selected building' },
   { keys: 'X, Delete', does: 'Remove the selected building' },
   { keys: 'Esc', does: 'Cancel a drag, leave the tool, deselect' },

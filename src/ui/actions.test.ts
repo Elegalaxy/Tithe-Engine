@@ -3,8 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
+import { depositAt } from '../sim/grid.ts'
 import type { Trap } from '../sim/types.ts'
-import { confirmAction, hintAction, loadBaitAction, placeAt, removeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
+import { confirmAction, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -174,5 +175,66 @@ describe('removing a harness mid-batch', () => {
     expect(ctx.ui.get().toast?.text).toContain('loses the batch in progress')
     expect(removeAt(ctx, { x: 2, y: 2 })).toBe(true)
     expect(there()).toBe(false)
+  })
+})
+
+describe('build another', () => {
+  function fresh(): Ctx {
+    const store = createStore(DEFS, createGame(DEFS, 'pick'), { now: () => 0, setTimer: () => undefined })
+    return { store, ui: createUiStore({ setTimer: () => 0 }) }
+  }
+
+  /** A bare tile and a north-facing belt placed on it. */
+  function withBelt(): { ctx: Ctx; at: { x: number; y: number }; empty: { x: number; y: number } } {
+    const ctx = fresh()
+    const p = ctx.store.getState().planets.ember
+    const free: { x: number; y: number }[] = []
+    for (let y = 0; y < p.size.height && free.length < 2; y += 1) {
+      for (let x = 0; x < p.size.width && free.length < 2; x += 1) {
+        if (p.tiles[y * p.size.width + x] === null && depositAt(p, x, y) === null) free.push({ x, y })
+      }
+    }
+    const [at, empty] = free
+    expect(ctx.store.dispatch({ type: 'place', planet: 'ember', kind: 'belt', ...at, dir: 0 }).ok).toBe(true)
+    return { ctx, at, empty }
+  }
+
+  it('copies the kind and facing of the building under the cursor, and stays on when repeated', () => {
+    const { ctx, at } = withBelt()
+    ctx.ui.setCursor(at, false)
+    expect(handleHotkey(ctx, { type: 'pick' }, false)).toBe(true)
+    expect(ctx.ui.get()).toMatchObject({ tool: 'belt', dir: 0, selectedId: null, sideTab: 'build' })
+    pickAction(ctx)
+    expect(ctx.ui.get().tool).toBe('belt')
+  })
+
+  it('falls back to the selected building when nothing is under the cursor', () => {
+    const { ctx, at, empty } = withBelt()
+    selectAt(ctx, at)
+    ctx.ui.setCursor(empty, false)
+    pickAction(ctx)
+    expect(ctx.ui.get()).toMatchObject({ tool: 'belt', dir: 0, selectedId: null })
+  })
+
+  it('leaves the tool on an empty tile, and toasts when there is nothing to copy', () => {
+    const { ctx, empty } = withBelt()
+    ctx.ui.set({ tool: 'belt' })
+    ctx.ui.setCursor(empty, false)
+    pickAction(ctx)
+    expect(ctx.ui.get().tool).toBeNull()
+    expect(ctx.ui.get().toast).toBeNull()
+    pickAction(ctx)
+    expect(ctx.ui.get().toast?.text).toBe('Point at or select a building to copy')
+  })
+
+  it('shows the palette reason for an unaffordable kind and keeps the tool', () => {
+    const { ctx, at } = withBelt()
+    const belt = ctx.store.getState().planets.ember.buildings.find((b) => b.x === at.x && b.y === at.y)!
+    const harness = { id: 999, x: 0, y: 0, dir: 2 as const, status: 'empty' as const, kind: 'harness' as const, tier: 1 as const, creatureId: null, recipe: null, input: {}, output: [], progress: 0, rr: 0 as const, side2: false }
+    for (const item of Object.keys(ctx.store.getState().planets.ember.stock)) ctx.store.getState().planets.ember.stock[item] = 0
+    expect(pickBuilding(ctx, harness)).toBe(false)
+    expect(ctx.ui.get().tool).toBeNull()
+    expect(ctx.ui.get().toast?.text).toMatch(/^Harness: Needs \d+ more /)
+    expect(pickBuilding(ctx, belt)).toBe(true)
   })
 })
