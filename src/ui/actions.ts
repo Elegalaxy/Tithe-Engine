@@ -264,6 +264,9 @@ export function handleHotkey(ctx: Ctx, action: HotkeyAction, onGrid: boolean): b
     case 'pick':
       pickAction(ctx)
       return true
+    case 'marks':
+      toggleItemMarksAction(ctx)
+      return true
     case 'remove':
       removeAction(ctx)
       return true
@@ -408,26 +411,36 @@ export function dismissEndAction(ctx: Ctx): boolean {
 
 // ---------------------------------------------------------------- help and hints (Step 22)
 
+/** Write every UI preference from the ui store, so no action drops another's. */
+function persistPrefs(ctx: Ctx): void {
+  const { hintsOff, tipsSeen, largeGrid, itemMarks } = ctx.ui.get()
+  savePrefs({ hintsOff, tipsSeen, largeGrid, itemMarks })
+}
+
 /** Switch the first-run hints off or on; remembered in the UI-local prefs (not the save). */
 export function setHintsOffAction(ctx: Ctx, off: boolean): void {
   ctx.ui.set({ hintsOff: off })
-  savePrefs({ hintsOff: off, tipsSeen: ctx.ui.get().tipsSeen, largeGrid: ctx.ui.get().largeGrid })
+  persistPrefs(ctx)
 }
 
 /** Mark a situational tip as seen (dismissed, or its condition cleared); remembered in the prefs. */
 export function markTipSeenAction(ctx: Ctx, id: string): void {
-  const { tipsSeen, hintsOff, largeGrid } = ctx.ui.get()
+  const { tipsSeen } = ctx.ui.get()
   if (tipsSeen.includes(id)) return
-  const next = [...tipsSeen, id]
-  ctx.ui.set({ tipsSeen: next })
-  savePrefs({ hintsOff, tipsSeen: next, largeGrid })
+  ctx.ui.set({ tipsSeen: [...tipsSeen, id] })
+  persistPrefs(ctx)
 }
 
 /** Switch the grid between fitted and large tiles; remembered in the prefs. */
 export function toggleLargeGridAction(ctx: Ctx): void {
-  const { largeGrid, hintsOff, tipsSeen } = ctx.ui.get()
-  ctx.ui.set({ largeGrid: !largeGrid })
-  savePrefs({ hintsOff, tipsSeen, largeGrid: !largeGrid })
+  ctx.ui.set({ largeGrid: !ctx.ui.get().largeGrid })
+  persistPrefs(ctx)
+}
+
+/** Show or hide the item marks on the grid; remembered in the prefs. */
+export function toggleItemMarksAction(ctx: Ctx): void {
+  ctx.ui.set({ itemMarks: !ctx.ui.get().itemMarks })
+  persistPrefs(ctx)
 }
 
 /** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */

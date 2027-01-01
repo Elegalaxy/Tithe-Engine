@@ -13,6 +13,7 @@ import TipStrip from './TipStrip.tsx'
 import { interpretKey, spaceAction } from './hotkeys.ts'
 import { spotlightTarget } from './guide.ts'
 import Inspector from './Inspector.tsx'
+import MarksToggle from './MarksToggle.tsx'
 import { startLoop } from './loop.ts'
 import PlanetTabs from './PlanetTabs.tsx'
 import ShieldLedger from './ShieldLedger.tsx'
@@ -115,6 +116,12 @@ export default function App() {
   }, [store, uiStore, session])
 
   const ctx: Ctx = { store, ui: uiStore }
+  const viewRow = (
+    <div className="view-row">
+      <ZoomToggle ctx={ctx} ui={ui} />
+      <MarksToggle ctx={ctx} ui={ui} />
+    </div>
+  )
   return (
     <main className="app" data-planet={active}>
       <a
@@ -139,7 +146,7 @@ export default function App() {
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         {/* Outside the grid frame, where showing it cannot move or resize the canvas: under
             the grid on phones, at the top of the side column otherwise. */}
-        {phone && <ZoomToggle ctx={ctx} ui={ui} />}
+        {phone && viewRow}
         <Inspector
           ctx={ctx}
           snap={snap}
@@ -150,7 +157,7 @@ export default function App() {
           onClose={focusGrid}
         />
         <aside className="side">
-          {!phone && <ZoomToggle ctx={ctx} ui={ui} />}
+          {!phone && viewRow}
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>

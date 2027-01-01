@@ -41,7 +41,7 @@ Files: `actions.ts`, `hotkeys.ts`, `Inspector.tsx`, `GridCanvas.tsx` (aria-label
 
 Verify: tests (facing, stays on, empty tile, unaffordable, Ctrl+Q ignored); 375 px: copy a north belt, next belt faces north. Settings (recipe, filter item) are not copied.
 
-### Q2. Item marks (alt mode). Status: todo
+### Q2. Item marks (alt mode). Status: done
 Files: `canvas/visual.ts`, `draw.ts`, `GridCanvas.tsx`, `uiState.ts`, `prefs.ts`, `boot.ts`, `actions.ts`, `hotkeys.ts`, new `MarksToggle.tsx`, `App.tsx`, `styles.css`.
 1. Pure `itemMark`: harvester shows the deposit item, processor the recipe output, filter its item, Intake its limit number. Dispenser and trap already show theirs.
 2. Disc in the bottom-right corner (badge is top-right, held count bottom-left), radius `max(7, tile * 0.2)`, item icon shape, drawn after belt items.
@@ -112,3 +112,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 ## Progress
 - 2027-01-01: plan written from a planner pass (code read only, nothing run).
 - 2027-01-01: Q1 done. Checked in the built app at 375 px: a copied north belt, the next belt faces north.
+- 2027-01-01: Q2 done. The toggle shares one row with Large tiles. Looked at 24, 28, 44 and 64 px tiles in the built app; no overlap also tested at 24, 29, 44 and 64.

@@ -198,6 +198,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         layers,
         flowMs: flowClock,
         beltPeriodMs: store.defs.tuning.logistics.beltStepTicks * TICK_MS,
+        marks: ui.get().itemMarks,
       })
       const uiState = ui.get()
       drawOverlay(ctx, planet, computeOverlay(state, store.defs, { ...uiState, activePlanet: id }), tile, palette, clock, reduced)
@@ -354,7 +355,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         className="grid-canvas"
         tabIndex={0}
         role="application"
-        aria-label="Planet grid. Arrow keys move the cursor, Enter places or selects, R rotates, Q builds another, X removes, Escape cancels."
+        aria-label="Planet grid. Arrow keys move the cursor, Enter places or selects, R rotates, Q builds another, M toggles item marks, X removes, Escape cancels."
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}

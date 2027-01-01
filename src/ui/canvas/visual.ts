@@ -5,9 +5,10 @@
 import { hungerState } from '../../sim/creatures.ts'
 import type { HungerState } from '../../sim/creatures.ts'
 import { FEED_UNITS_PER_ITEM } from '../../sim/constants.ts'
-import { side2Dir } from '../../sim/harness.ts'
+import { depositAt } from '../../sim/grid.ts'
+import { activeRecipe, side2Dir } from '../../sim/harness.ts'
 import { leftOf, rightOf } from '../../sim/logistics.ts'
-import type { Building, Defs, Dir, ItemId, PlanetState, Trap } from '../../sim/types.ts'
+import type { Building, Creature, Defs, Dir, ItemId, PlanetState, Trap } from '../../sim/types.ts'
 
 const DX = [0, 1, 0, -1] as const
 const DY = [-1, 0, 1, 0] as const
@@ -130,6 +131,42 @@ export function trapLook(b: Trap, cfg: { catchTicks: number; bufferCap: number }
   if (b.status === 'empty' || !b.armed) return { ...base, ring: 'track', progress: 0, badge: 'needsBait' }
   const progress = b.status === 'blocked' ? 1 : Math.max(0, Math.min(1, b.progress / cfg.catchTicks))
   return { ...base, ring: 'arc', progress, badge: b.status === 'blocked' ? 'penFull' : null }
+}
+
+/** What the "Item marks" view writes on a building: the item it handles, or an Intake's stock limit. */
+export type ItemMark = { kind: 'item'; item: ItemId } | { kind: 'limit'; limit: number }
+
+/**
+ * A harvester shows its deposit item, a processor its recipe output, a filter its item and an Intake
+ * its stock limit. Dispensers and traps already draw their item, so they get no mark.
+ */
+export function itemMark(planet: PlanetState, b: Building, creature: Creature | undefined, defs: Defs): ItemMark | null {
+  const item = (id: ItemId | null | undefined): ItemMark | null => (id === null || id === undefined ? null : { kind: 'item', item: id })
+  switch (b.kind) {
+    case 'filter':
+      return item(b.filterItem)
+    case 'intake':
+      return b.limit === null ? null : { kind: 'limit', limit: b.limit }
+    case 'harness': {
+      const species = creature === undefined ? undefined : defs.species[creature.species]
+      if (species === undefined) return null
+      return item(species.role === 'harvester' ? depositAt(planet, b.x, b.y) : activeRecipe(defs, species, b)?.output)
+    }
+    default:
+      return null
+  }
+}
+
+/** A disc drawn on a tile, in pixels from the tile's top-left corner. */
+export type Disc = { x: number; y: number; r: number }
+
+/** The three corner discs of a tile: status badge top-right, held count bottom-left, item mark bottom-right. */
+export function tileDiscs(tile: number): { badge: Disc; count: Disc; mark: Disc } {
+  return {
+    badge: { x: tile * 0.8, y: tile * 0.2, r: tile * 0.17 },
+    count: { x: tile * 0.2, y: tile * 0.82, r: tile * 0.16 },
+    mark: { x: tile * 0.75, y: tile * 0.75, r: Math.max(7, tile * 0.2) },
+  }
 }
 
 function sigOf(b: Building): string {

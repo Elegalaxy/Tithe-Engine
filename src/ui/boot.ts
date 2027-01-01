@@ -65,7 +65,7 @@ export function bootBrowser(): Boot {
   const planet = devPlanetFromUrl(search)
   if (planet !== null) ui.setPlanet(planet)
   const prefs = loadPrefs()
-  ui.set({ hintsOff: prefs.hintsOff, tipsSeen: prefs.tipsSeen, largeGrid: prefs.largeGrid })
+  ui.set({ hintsOff: prefs.hintsOff, tipsSeen: prefs.tipsSeen, largeGrid: prefs.largeGrid, itemMarks: prefs.itemMarks })
   const session = createSession(
     {
       store,

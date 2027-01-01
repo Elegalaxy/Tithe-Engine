@@ -381,9 +381,15 @@ body {
   outline-offset: 3px;
 }
 
-/* ---- Grid view switch (large tiles) ---- */
-.btn.zoom-toggle {
+/* ---- Grid view switches (large tiles, item marks): one row, equal widths ---- */
+.view-row {
   flex: none;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.btn.view-toggle {
+  flex: 1;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;

@@ -5,8 +5,10 @@ import { DEFS } from '../../content/index.ts'
 import { applyCommand } from '../../sim/commands.ts'
 import { runTicks } from '../../sim/tick.ts'
 import { newGameState } from '../store.ts'
-import type { Building, Trap } from '../../sim/types.ts'
-import { beltBend, beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature, trapLook } from './visual.ts'
+import type { Building, Creature, Trap } from '../../sim/types.ts'
+import { createGame } from '../../sim/game.ts'
+import { beltBend, beltPhase, feedSegments, hungerVisual, hungerVisualFor, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
+import type { Disc } from './visual.ts'
 
 describe('feedSegments', () => {
   it('lights 4/4/3/2/1/0 arcs at 120000/90001/90000/60000/1/0 units', () => {
@@ -158,5 +160,38 @@ describe('trapLook', () => {
     const a = structureSignature({ id: 'ember', buildings: [] })
     const b = structureSignature({ id: 'ember', buildings: [trap({})] })
     expect(a).not.toBe(b)
+  })
+})
+
+describe('item marks', () => {
+  const planet = createGame(DEFS, 'marks').planets.ember
+  const deposit = DEFS.planets.ember.deposits[0]
+  const base = { id: 1, x: deposit.x, y: deposit.y, dir: 0 as const, status: 'ok' as const }
+  const harness = { ...base, kind: 'harness' as const, tier: 1 as const, creatureId: 1, recipe: null, input: {}, output: [], progress: 0, rr: 0 as const, side2: false }
+  const creature = (species: string) => ({ species }) as Creature
+  const speciesOf = (role: string, one: boolean) => Object.values(DEFS.species).find((s) => s.role === role && (!one || s.recipes.length === 1))!
+
+  it('shows a harvester its deposit item and a processor its recipe output', () => {
+    expect(itemMark(planet, harness, creature(speciesOf('harvester', false).id), DEFS)).toEqual({ kind: 'item', item: deposit.item })
+    const processor = speciesOf('processor', true)
+    expect(itemMark(planet, harness, creature(processor.id), DEFS)).toEqual({ kind: 'item', item: DEFS.recipes[processor.recipes[0]].output })
+    expect(itemMark(planet, harness, undefined, DEFS)).toBeNull()
+  })
+
+  it('shows a filter its item and an Intake its limit, and nothing when unset', () => {
+    const filter = { ...base, kind: 'filter' as const, filterItem: 'coal', buf: null }
+    expect(itemMark(planet, filter, undefined, DEFS)).toEqual({ kind: 'item', item: 'coal' })
+    expect(itemMark(planet, { ...filter, filterItem: null }, undefined, DEFS)).toBeNull()
+    expect(itemMark(planet, { ...base, kind: 'intake', limit: 40 }, undefined, DEFS)).toEqual({ kind: 'limit', limit: 40 })
+    expect(itemMark(planet, { ...base, kind: 'intake', limit: null }, undefined, DEFS)).toBeNull()
+    expect(itemMark(planet, { ...base, kind: 'dispenser', item: 'coal', cooldown: 0 }, undefined, DEFS)).toBeNull()
+  })
+
+  it.each([24, 29, 44, 64])('keeps badge, count and mark apart at %i px', (tile) => {
+    const { badge, count, mark } = tileDiscs(tile)
+    const apart = (a: Disc, b: Disc) => Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r
+    expect(apart(badge, count)).toBe(true)
+    expect(apart(badge, mark)).toBe(true)
+    expect(apart(count, mark)).toBe(true)
   })
 })

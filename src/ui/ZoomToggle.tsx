@@ -8,7 +8,7 @@ import type { UiState } from './uiState.ts'
 export default function ZoomToggle({ ctx, ui }: { ctx: Ctx; ui: UiState }) {
   if (!ui.zoomOffered) return null
   return (
-    <button type="button" className="btn zoom-toggle" aria-pressed={ui.largeGrid} onClick={() => toggleLargeGridAction(ctx)}>
+    <button type="button" className="btn view-toggle" aria-pressed={ui.largeGrid} onClick={() => toggleLargeGridAction(ctx)}>
       <span>Large tiles</span>
       <span className="btn-sub" aria-hidden="true">
         {ui.largeGrid ? 'On' : 'Off'}

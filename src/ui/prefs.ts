@@ -1,14 +1,14 @@
 // UI-local preferences (plan Steps 22 and T4): whether the first-run hints are switched off, and
-// which situational tips were already seen, and (phone zoom plan) whether the grid shows large
-// tiles. Older files without `tipsSeen` or `largeGrid` load fine. Kept under its own localStorage key, never in the game save (`persist` owns that), so it cannot affect the
+// which situational tips were already seen, whether the grid shows large tiles (phone zoom plan)
+// and whether it shows item marks. Older files without `tipsSeen`, `largeGrid` or `itemMarks` load fine. Kept under its own localStorage key, never in the game save (`persist` owns that), so it cannot affect the
 // save format or the state hash. Storage is injected so the parsing is testable without a DOM;
 // every failure (blocked storage, bad JSON) falls back to the defaults.
 
 export const PREFS_KEY = 'tithe-engine.ui.v1'
 
-export type Prefs = { hintsOff: boolean; tipsSeen: string[]; largeGrid: boolean }
+export type Prefs = { hintsOff: boolean; tipsSeen: string[]; largeGrid: boolean; itemMarks: boolean }
 
-export const DEFAULT_PREFS: Prefs = { hintsOff: false, tipsSeen: [], largeGrid: false }
+export const DEFAULT_PREFS: Prefs = { hintsOff: false, tipsSeen: [], largeGrid: false, itemMarks: true }
 
 export type PrefsStorage = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -19,7 +19,8 @@ export function parsePrefs(raw: string | null): Prefs {
     if (typeof v === 'object' && v !== null && 'hintsOff' in v && typeof v.hintsOff === 'boolean') {
       const raw = 'tipsSeen' in v && Array.isArray(v.tipsSeen) ? v.tipsSeen : []
       const largeGrid = 'largeGrid' in v && v.largeGrid === true
-      return { hintsOff: v.hintsOff, tipsSeen: raw.filter((x): x is string => typeof x === 'string'), largeGrid }
+      const itemMarks = !('itemMarks' in v) || v.itemMarks !== false
+      return { hintsOff: v.hintsOff, tipsSeen: raw.filter((x): x is string => typeof x === 'string'), largeGrid, itemMarks }
     }
   } catch {
     // fall through to the defaults

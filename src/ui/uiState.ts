@@ -58,6 +58,8 @@ export type UiState = {
   largeGrid: boolean
   /** The fitted tile is under the large size, so the grid offers it (set by the grid canvas). */
   zoomOffered: boolean
+  /** Item marks on the grid (loaded from `prefs`, never saved with the game). */
+  itemMarks: boolean
   /** Settings and save dialog open (Step 21). */
   settingsOpen: boolean
   /** A welcome-back report waiting to be shown (deferred while another dialog is open). */
@@ -105,6 +107,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     tipsSeen: [],
     largeGrid: false,
     zoomOffered: false,
+    itemMarks: true,
     settingsOpen: false,
     welcome: null,
     problem: null,

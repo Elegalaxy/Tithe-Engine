@@ -20,8 +20,8 @@ import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 import { LayerCache, withAlpha } from './layers.ts'
-import { FEED_SEGMENTS, RIBS_PER_TILE, beltBend, beltPhase, feedSegments, hungerVisual, structureSignature, trapLook } from './visual.ts'
-import type { HungerVisual } from './visual.ts'
+import { FEED_SEGMENTS, RIBS_PER_TILE, beltBend, beltPhase, feedSegments, hungerVisual, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
+import type { HungerVisual, ItemMark } from './visual.ts'
 
 export const MIN_TILE = 24
 export const MAX_TILE = 64
@@ -215,7 +215,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, icon: IconName, color: string,
   ctx.strokeStyle = color
   ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.arc(cx, cy, tile * 0.17, 0, TAU)
+  ctx.arc(cx, cy, tileDiscs(tile).badge.r, 0, TAU)
   ctx.fill()
   ctx.stroke()
   drawIcon(ctx, icon, cx, cy, tile * 0.24, color)
@@ -1666,7 +1666,7 @@ function countBadge(ctx: CanvasRenderingContext2D, n: number, x: number, y: numb
   ctx.strokeStyle = p.text
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.arc(x, y, tile * 0.16, 0, TAU)
+  ctx.arc(x, y, tileDiscs(tile).count.r, 0, TAU)
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = p.text
@@ -1683,6 +1683,8 @@ export type SceneOptions = {
   flowMs: number
   /** Duration of one belt step in ms (`beltStepTicks` x tick length). */
   beltPeriodMs: number
+  /** Draw the item marks (the "Item marks" view). */
+  marks: boolean
 }
 
 /** Draw the whole scene for one planet and one frame. `t` is the decorative clock in ms. */
@@ -1761,6 +1763,41 @@ export function drawScene(
     if (count > 0) countBadge(ctx, count, b.x * tile + tile * 0.2, b.y * tile + tile * 0.82, tile, p)
   }
   for (const it of items) drawItem(ctx, it.type, it.pos.x * tile, it.pos.y * tile, tile, p)
+  if (!opts.marks) return
+  // After the belt items, so nothing passing by hides a mark.
+  for (const b of planet.buildings) {
+    const creature = b.kind === 'harness' && b.creatureId !== null ? creatures.get(b.creatureId) : undefined
+    const mark = itemMark(planet, b, creature, opts.defs)
+    if (mark !== null) drawMark(ctx, mark, b.x * tile, b.y * tile, tile, p)
+  }
+}
+
+/** Item mark (bottom-right): the item's icon shape in a disc; an Intake limit is a number, widened leftwards to fit. */
+function drawMark(ctx: CanvasRenderingContext2D, mark: ItemMark, left: number, top: number, tile: number, p: Palette): void {
+  const { x, y, r } = tileDiscs(tile).mark
+  const cx = left + x
+  const cy = top + y
+  ctx.fillStyle = p.surface0
+  ctx.strokeStyle = p.textMuted
+  ctx.lineWidth = 1
+  if (mark.kind === 'item') {
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, TAU)
+    ctx.fill()
+    ctx.stroke()
+    drawIcon(ctx, itemIconName(mark.item), cx, cy, r * 1.4, itemColor(mark.item, p))
+    return
+  }
+  ctx.font = `bold ${Math.max(9, Math.round(tile * 0.22))}px system-ui, sans-serif`
+  const text = String(mark.limit)
+  const w = Math.max(2 * r, ctx.measureText(text).width + 6)
+  roundRect(ctx, cx + r - w, cy - r, w, 2 * r, r)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = p.text
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, cx + r - w / 2, cy + 0.5)
 }
 
 // ------------------------------------------------------------------ overlay

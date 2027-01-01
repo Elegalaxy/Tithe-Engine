@@ -32,6 +32,9 @@ describe('hotkeys', () => {
     expect(key('q', { ctrlKey: true })).toBeNull()
     expect(key('q', { metaKey: true })).toBeNull()
     expect(key('q', { altKey: true })).toBeNull()
+    expect(key('m')).toEqual({ type: 'marks' })
+    expect(key('M', { shiftKey: true })).toEqual({ type: 'marks' })
+    expect(key('m', { ctrlKey: true })).toBeNull()
   })
 
   it('maps undo and redo with Ctrl or Cmd', () => {
