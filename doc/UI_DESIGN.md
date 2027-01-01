@@ -258,6 +258,8 @@ Borrowed ideas only; names and art are Tithe Engine's own. Plan: `doc/plans/2027
 
 **Item marks (`M`, or the On/Off toggle beside Large tiles; on by default, a UI pref).** A disc bottom-right on a tile (radius `max(7, 0.2 tile)`): a harvester shows its deposit item, a processor its recipe output, a filter its item, an Intake its limit as a number. Dispensers and traps already draw their item. Drawn after belt items. The badge stays top-right and the held count bottom-left.
 
+**Turn.** A third button in the same row rotates the ghost while a build tool is picked (the touch equivalent of `R`) and shows its facing; without a tool it stays, disabled, reading "No tool". The three buttons stack the label over the state so they fit at 320 px.
+
 **Problems and alerts.** A harness waiting for inputs gets the clock badge with a `--warn` ring. One fixed 44px "Alerts" button with a count sits in the side column and expands to rows grouped by planet (name, tile, reason); a row jumps to the building and opens the Inspector; past 8 rows the list scrolls. Unlocked planet tabs keep a second line for a warning icon and count, so they never change size. Nothing is toasted or announced. A problem shows after 10 s of game time and clears after 3 s.
 
 **Made and used (Stock tab).** A two-way switch, "Stock" and "Made and used". The table has made and used per minute over the last 10 minutes (a dash until there is a minute of history) and "Waiting", the harnesses starved of that item. The caption says what is counted; items belted straight between harnesses are not.

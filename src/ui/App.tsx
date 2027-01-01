@@ -26,6 +26,7 @@ import { useSnapshot } from './store.ts'
 import Toast from './Toast.tsx'
 import { pickToast } from './toasts.ts'
 import TopBar from './TopBar.tsx'
+import TurnButton from './TurnButton.tsx'
 import { useUi } from './uiState.ts'
 import { useMediaQuery } from './useMediaQuery.ts'
 import WelcomeBack from './WelcomeBack.tsx'
@@ -123,6 +124,7 @@ export default function App() {
       <div className="view-row">
         <ZoomToggle ctx={ctx} ui={ui} />
         <MarksToggle ctx={ctx} ui={ui} />
+        <TurnButton ctx={ctx} ui={ui} />
       </div>
       <AlertsPanel ctx={ctx} snap={snap} ui={ui} />
     </>
