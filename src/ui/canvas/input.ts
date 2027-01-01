@@ -2,7 +2,8 @@
 // and the overlay (ghost, drag preview, selection, hover, keyboard cursor) that draw.ts paints
 // each frame. Validity always comes from the sim (`canPlace`), so the preview and the sim
 // agree. No DOM and no React in here. All footprints are 1 x 1. With no tool picked, the
-// label names the tile under the cursor (`tileInfo`), so deposits and open ground are readable.
+// label names the tile under the cursor (`tileInfo`): deposits, open ground, and a building's
+// recipe, facing and why it is waiting, so a line can be read without opening the Inspector.
 
 import { burrowKindFor, burrowPartner, isBurrowEnd } from '../../sim/burrow.ts'
 import { buildingAt, canPlace, depositAt, inBounds, neighbor, placeCost, tileIndex } from '../../sim/grid.ts'
@@ -10,7 +11,8 @@ import type { PlaceCommand, Point } from '../../sim/grid.ts'
 import { TICKS_PER_SECOND } from '../../sim/constants.ts'
 import type { Building, BuildingKind, Defs, Dir, GameState, ItemId, PlanetId, Trap } from '../../sim/types.ts'
 import { trapStatus } from '../../sim/traps.ts'
-import { reasonText } from '../blockReason.ts'
+import { buildingWhy, reasonText } from '../blockReason.ts'
+import { dirName } from '../format.ts'
 import { guideGhosts, spotTile } from '../guide.ts'
 import type { GuideGhost } from '../guide.ts'
 import type { UiState } from '../uiState.ts'
@@ -231,19 +233,48 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
   }
   const b = planet.buildings.find((v) => v.id === id)
   if (b === undefined) return null
-  let text = defs.buildings[b.kind]?.name ?? b.kind
-  if (b.kind === 'harness' && b.creatureId !== null) {
-    const c = state.creatures.find((v) => v.id === b.creatureId)
-    if (c !== undefined) text += `: ${defs.species[c.species]?.name ?? c.species}`
-  }
   if (b.kind === 'trap') return trapInfo(state, defs, planetId, b)
+  const bits = [buildingLabel(state, defs, planet, b)]
+  bits.push(`facing ${dirName(b.dir)}`)
+  if (deposit !== null) {
+    const on = depositName(defs, deposit).toLowerCase()
+    bits.push(`on ${/^[aeiou]/.test(on) ? 'an' : 'a'} ${on}`)
+  }
+  const why = buildingWhy(state, defs, planetId, b)
+  const head = bits.join(', ')
+  return why === null ? head : `${head}. ${why}`
+}
+
+/** Name plus the setting a hover should show: creature and recipe, filter, dispenser item, or Burrow pair. */
+function buildingLabel(
+  state: GameState,
+  defs: Defs,
+  planet: GameState['planets'][PlanetId],
+  b: Building,
+): string {
+  const name = defs.buildings[b.kind]?.name ?? b.kind
+  if (b.kind === 'harness') {
+    const creature = b.creatureId === null ? undefined : state.creatures.find((c) => c.id === b.creatureId)
+    const who = creature === undefined ? null : defs.species[creature.species]?.name ?? creature.species
+    const recipe = b.recipe === null ? null : defs.recipes[b.recipe]?.name ?? b.recipe
+    const detail = [who, recipe].filter((part) => part !== null).join(', ')
+    return detail === '' ? name : `${name}: ${detail}`
+  }
+  if (b.kind === 'filter') {
+    const item = b.filterItem === null ? null : defs.items[b.filterItem]?.name ?? b.filterItem
+    return item === null ? `${name}, all items go forward` : `${name}, sends ${item.toLowerCase()} left`
+  }
+  if (b.kind === 'dispenser') {
+    const item = b.item === null ? null : defs.items[b.item]?.name ?? b.item
+    return item === null ? `${name}, nothing chosen` : `${name}, ${item.toLowerCase()}`
+  }
   if (isBurrowEnd(b)) {
     const other = burrowPartner(planet, b, defs.tuning.logistics.burrowMaxHidden)
+    if (other === null) return name
     const word = b.kind === 'burrow' ? 'exit' : 'mouth'
-    return other === null ? `${text}: no ${word} yet` : `${text}: ${word} at ${other.x}, ${other.y}`
+    return `${name}, ${word} at ${other.x}, ${other.y}`
   }
-  if (deposit !== null) text += ` on a ${depositName(defs, deposit).toLowerCase()}`
-  return text
+  return name
 }
 
 /**

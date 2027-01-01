@@ -5,6 +5,7 @@ import type { GameState } from '../../sim/types.ts'
 import { createUiStore } from '../uiState.ts'
 import type { UiState } from '../uiState.ts'
 import { applyCommand } from '../../sim/commands.ts'
+import { newGameState } from '../store.ts'
 import { computeOverlay, costText, cursorAnnouncement, lPath, planBeltDrag, tileAt, tileInfo } from './input.ts'
 
 const game = (): GameState => createGame(DEFS, 'input-test')
@@ -115,7 +116,18 @@ describe('tileInfo', () => {
     expect(tileInfo(s, DEFS, 'mire', 5, 5)).toBe('Open ground: belts, or a harness for a Spinner moth')
     expect(tileInfo(s, DEFS, 'ember', 99, 0)).toBeNull()
     const placed = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind: 'harness', x: 1, y: 2, dir: 1 }).state
-    expect(tileInfo(placed, DEFS, 'ember', 1, 2)).toBe(`${DEFS.buildings.harness.name} on a coal seam`)
+    expect(tileInfo(placed, DEFS, 'ember', 1, 2)).toBe(`${DEFS.buildings.harness.name}, facing east, on a coal seam`)
+  })
+
+  it('names the recipe, facing and why a working line is waiting', () => {
+    const s = newGameState(DEFS, 'ingotLine')
+    expect(tileInfo(s, DEFS, 'ember', 5, 5)).toBe('Harness: Furnace beetle, Smelt, facing east. Smelt needs 2 ore.')
+    expect(tileInfo(s, DEFS, 'ember', 1, 5)).toBe('Harness: Cinder mole, facing east, on an ore vein')
+    const route = newGameState(DEFS, 'routingDemo')
+    expect(tileInfo(route, DEFS, 'ember', 6, 3)).toBe('Filter, sends ore left, facing east')
+    expect(tileInfo(route, DEFS, 'ember', 7, 3)).toBe('Splitter, facing east')
+    const burrow = newGameState(DEFS, 'burrowDemo')
+    expect(tileInfo(burrow, DEFS, 'ember', 4, 3)).toBe('Burrow, exit at 8, 3, facing east')
   })
 })
 
