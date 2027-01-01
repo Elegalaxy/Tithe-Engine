@@ -31,7 +31,7 @@ describe('runMinutes', () => {
       const total = (s: typeof start) =>
         Object.values(s.planets.ember.stock).reduce((n, v) => n + v, 0) +
         s.planets.ember.buildings.reduce((n, b) => {
-          if (b.kind === 'belt') return n + b.slots.filter((x) => x !== null).length
+          if ('slots' in b) return n + b.slots.filter((x) => x !== null).length
           if (b.kind === 'splitter' || b.kind === 'merger' || b.kind === 'filter') return n + (b.buf === null ? 0 : 1)
           return n
         }, 0)

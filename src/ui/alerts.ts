@@ -6,6 +6,7 @@
 //                break, and a shown one is dropped after ALERT_CLEAR_TICKS clear (a removed building at once).
 // The tracker lives in the ui store, never in the save; a load resets it.
 
+import { burrowPartner } from '../sim/burrow.ts'
 import { buildingAt, neighbor } from '../sim/grid.ts'
 import { side2Dir } from '../sim/harness.ts'
 import { riggedOn, waitingItem } from '../sim/intake.ts'
@@ -40,7 +41,7 @@ export const NO_ALERTS: AlertState = { tick: 0, entries: [] }
  * True when every way the waiting output could leave ends at an Intake that is at its stock limit for it,
  * following belts, splitters, mergers and filters.
  */
-function heldByLimit(state: GameState, planet: PlanetId, b: Extract<Building, { kind: 'harness' }>): boolean {
+function heldByLimit(state: GameState, defs: Defs, planet: PlanetId, b: Extract<Building, { kind: 'harness' }>): boolean {
   const first = b.output[0]?.type
   if (first === undefined) return false
   const p = state.planets[planet]
@@ -60,8 +61,15 @@ function heldByLimit(state: GameState, planet: PlanetId, b: Extract<Building, { 
         limited = true
         continue
       }
+      // A tunnel takes items only into its mouth, from behind, and passes them to its exit.
+      if (t.kind === 'burrowExit' || (t.kind === 'burrow' && t.dir !== dir)) return false
       if (seen.has(t.id)) continue
       seen.add(t.id)
+      if (t.kind === 'burrow') {
+        const exit = burrowPartner(p, t, defs.tuning.logistics.burrowMaxHidden)
+        if (exit === null || !walk(exit, waitingItem(exit) ?? waitingItem(t) ?? item, [exit.dir])) return false
+        continue
+      }
       const next = waitingItem(t) ?? item
       const exits =
         t.kind === 'belt' || t.kind === 'merger'
@@ -95,7 +103,7 @@ function problemOf(state: GameState, defs: Defs, planet: PlanetId, b: Building):
     case 'noRecipe':
       return { kind: 'noRecipe', missing: [] }
     case 'blocked':
-      return heldByLimit(state, planet, b) ? null : { kind: 'blocked', missing: [] }
+      return heldByLimit(state, defs, planet, b) ? null : { kind: 'blocked', missing: [] }
     case 'idle': {
       const waiting = missingInputs(defs, creature, b)
       return waiting === null ? null : { kind: 'starved', missing: waiting.missing.map((m) => m.item) }

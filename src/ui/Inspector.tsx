@@ -41,6 +41,8 @@ const STATUS: Record<BuildingStatus, { icon: IconName; text: string; tone: 'good
 function heldItems(b: Building): ItemId[] {
   switch (b.kind) {
     case 'belt':
+    case 'burrow':
+    case 'burrowExit':
       return b.slots.flatMap((s) => (s === null ? [] : [s.type]))
     case 'splitter':
     case 'merger':

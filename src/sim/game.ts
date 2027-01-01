@@ -61,7 +61,7 @@ export function createGame(defs: Defs, seed: string): GameState {
     nextId = made.nextId
   }
   return {
-    version: 5,
+    version: 6,
     seed,
     rng: createRng(seed),
     tick: 0,

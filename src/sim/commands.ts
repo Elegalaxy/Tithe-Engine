@@ -8,6 +8,7 @@
 
 import { FEED_UNITS_PER_ITEM, MAX_INTAKE_LIMIT } from './constants.ts'
 import { breedTraits } from './breeding.ts'
+import { isBurrowEnd } from './burrow.ts'
 import { essenceOf } from './creatures.ts'
 import { tierCompleted, unlockedRecipes } from './harness.ts'
 import { freeSlots } from './pen.ts'
@@ -49,6 +50,8 @@ function addStock(planet: PlanetState, item: ItemId, qty: number): void {
 function heldItems(b: Building, defs: Defs): ItemId[] {
   switch (b.kind) {
     case 'belt':
+    case 'burrow':
+    case 'burrowExit':
       return b.slots.flatMap((s) => (s === null ? [] : [s.type]))
     case 'splitter':
     case 'merger':
@@ -73,6 +76,8 @@ function newBuilding(kind: PlaceCommand['kind'], id: number, x: number, y: numbe
   const base = { id, x, y, dir, status: 'idle' as const }
   switch (kind) {
     case 'belt':
+    case 'burrow':
+    case 'burrowExit':
       return {
         ...base,
         kind,
@@ -162,12 +167,19 @@ function remove(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'rem
   return { state: next, result: { ok: true } }
 }
 
-function rotate(state: GameState, cmd: Extract<Command, { type: 'rotate' }>): ApplyOutcome {
+/** rotate: turning one end of a Burrow breaks or remakes its tunnel, so that end's items go to stock. */
+function rotate(state: GameState, defs: Defs, cmd: Extract<Command, { type: 'rotate' }>): ApplyOutcome {
   const found = locate(state, cmd)
   if (typeof found === 'string') return reject(state, cmd, found)
   const next = structuredClone(state)
-  const b = next.planets[cmd.planet].buildings.find((x) => x.id === found.id)
+  const planet = next.planets[cmd.planet]
+  const b = planet.buildings.find((x) => x.id === found.id)
   if (b === undefined) return reject(state, cmd, 'nothing there')
+  if (isBurrowEnd(b)) {
+    for (const item of heldItems(b, defs)) addStock(planet, item, 1)
+    b.slots.fill(null)
+    b.stalled = false
+  }
   b.dir = ((b.dir + 1) % 4) as Dir
   return { state: next, result: { ok: true } }
 }
@@ -515,7 +527,7 @@ export function applyCommand(state: GameState, defs: Defs, cmd: Command): ApplyO
     case 'remove':
       return remove(state, defs, cmd)
     case 'rotate':
-      return rotate(state, cmd)
+      return rotate(state, defs, cmd)
     case 'configure':
       return configure(state, defs, cmd)
     case 'rig':

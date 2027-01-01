@@ -261,7 +261,7 @@ describe('versions', () => {
 
   it('rejects a save from a future version with a clear reason', () => {
     const env = good()
-    env.version = 6
+    env.version = 7
     const r = parseSave(JSON.stringify(env))
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toMatch(/newer version/)
@@ -286,8 +286,8 @@ describe('versions', () => {
   })
 
   it('has a migration hook that runs for older versions', () => {
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4'])
-    expect(SAVE_VERSION).toBe(5)
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4', '5'])
+    expect(SAVE_VERSION).toBe(6)
     // Version 0 is below the supported floor, so it is refused rather than migrated.
     const env = good()
     env.version = 0
@@ -602,7 +602,7 @@ describe('migration v1 to v2', () => {
     ]))
     if (!r.ok) throw new Error(r.reason)
     expect(r.savedAtMs).toBe(99)
-    expect(r.state.version).toBe(5)
+    expect(r.state.version).toBe(6)
     expect(r.state.tribute).toEqual({ tier: 1, given: {} })
     expect(r.state.flags.receiptSeen).toBe(0)
     expect('traps' in r.state.planets.ember).toBe(false)
@@ -695,7 +695,7 @@ describe('migration v2 to v3', () => {
       const r = parseSave(text)
       if (!r.ok) throw new Error(r.reason)
       expect(r.savedAtMs).toBe(7)
-      expect(r.state.version).toBe(5)
+      expect(r.state.version).toBe(6)
       expect(r.state.tribute).toEqual(state.tribute)
       expect(r.state.flags).toEqual(state.flags)
       expect(r.state.planets.ember.flow.map((f) => f.offered)).toEqual(state.planets.ember.flow.map((f) => f.offered))
@@ -711,7 +711,7 @@ describe('migration v2 to v3', () => {
       s.flags = { landedOnMire: true, tier1Complete: true, endSeen: true }
     }))
     if (!r.ok) throw new Error(r.reason)
-    expect(r.state.version).toBe(5)
+    expect(r.state.version).toBe(6)
     expect(r.state.tribute).toEqual({ tier: 2, given: { seal: 28 } })
     expect(r.state.flags).toEqual({ landedOnMire: true, tier1Complete: true, receiptSeen: 1 })
   })

@@ -116,7 +116,7 @@ function run(): GameState {
 }
 
 /** Hash of the run at tick 3000. Update only on purpose (see the file header). */
-const GOLDEN_HASH = 'f60c028c08d5bd24'
+const GOLDEN_HASH = '1fa4436dfc997f3d'
 
 describe('golden determinism', () => {
   it('fixed script ends in the golden stateHash', () => {

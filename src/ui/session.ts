@@ -72,7 +72,9 @@ export function unknownIds(state: GameState, defs: Defs): string | null {
       let bad: string | null = null
       switch (b.kind) {
         case 'belt':
-          for (const s of b.slots) bad = bad ?? item(s?.type ?? null, 'belt')
+        case 'burrow':
+        case 'burrowExit':
+          for (const s of b.slots) bad = bad ?? item(s?.type ?? null, b.kind)
           break
         case 'splitter':
         case 'merger':

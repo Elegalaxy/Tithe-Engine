@@ -73,6 +73,8 @@ export const TUNING: Tuning = {
     beltCapacity: 2,
     beltStepTicks: 3,
     dispenserIntervalTicks: 3,
+    // QoL plan D6 [PROVISIONAL]: hidden tiles between a Burrow mouth and its exit.
+    burrowMaxHidden: 4,
   },
   // GAME_DESIGN 10 and D5: repair 40 ingot + 20 coal; 40 cargo; 120 s each way; leaves after 60 s; 4 fuel per trip.
   ship: {

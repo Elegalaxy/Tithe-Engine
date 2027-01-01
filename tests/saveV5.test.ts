@@ -41,7 +41,7 @@ describe('real v4 saves', () => {
       const old = JSON.parse(read(name)).state
       const s = load(read(name))
       expect(old.version).toBe(4)
-      expect(s.version).toBe(5)
+      expect(s.version).toBe(6)
       expect(s.tribute).toEqual(old.tribute)
       expect(s.ship).toEqual(old.ship)
       for (const id of PLANET_IDS) {

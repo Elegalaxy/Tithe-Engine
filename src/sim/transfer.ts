@@ -4,6 +4,8 @@
 // the direction from the receiving building towards the sender. Rules so far:
 //   belt: accepts into slot 0 from its back, left or right, only if slot 0 is empty.
 //         Never from its front.
+//   burrow (mouth): accepts into slot 0 from its back only, if empty. burrowExit refuses everything; only
+//         its mouth fills it (tick.ts).
 //   intake, altar: see depot.ts (never from the front).
 //   splitter, merger, filter: see logistics.ts (acceptRouting).
 //   harness: see harness.ts (acceptHarness). Dispenser refuses everything.
@@ -31,6 +33,11 @@ export function tryInsert(
     case 'belt': {
       if (fromDir === building.dir) return false
       if (building.slots[0] !== null) return false
+      building.slots[0] = item
+      return true
+    }
+    case 'burrow': {
+      if (fromDir !== opposite(building.dir) || building.slots[0] !== null) return false
       building.slots[0] = item
       return true
     }

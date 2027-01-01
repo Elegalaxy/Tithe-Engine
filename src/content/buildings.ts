@@ -8,6 +8,8 @@ const FREE = { ember: {}, mire: {}, rime: {} }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   belt: { kind: 'belt', name: 'Belt', cost: FREE },
+  burrow: { kind: 'burrow', name: 'Burrow', cost: FREE },
+  burrowExit: { kind: 'burrowExit', name: 'Burrow exit', cost: FREE },
   splitter: { kind: 'splitter', name: 'Splitter', cost: FREE },
   merger: { kind: 'merger', name: 'Merger', cost: FREE },
   filter: { kind: 'filter', name: 'Filter', cost: FREE },

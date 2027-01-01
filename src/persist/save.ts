@@ -17,7 +17,7 @@ import type { GameState } from '../sim/types.ts'
 export const SAVE_KEY = 'tithe-engine.save.v1'
 /** The raw text of a save that failed to load is kept here so it is not lost. */
 export const CORRUPT_KEY = 'tithe-engine.save.v1.corrupt'
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 export type ParseResult = { ok: true; state: GameState; savedAtMs: number } | { ok: false; reason: string }
 
@@ -33,7 +33,7 @@ const MAX_DEPTH = 24
 const MAX_TRAIT = 10
 const MAX_NUM = Number.MAX_SAFE_INTEGER
 
-const KINDS = ['belt', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness', 'trap']
+const KINDS = ['belt', 'burrow', 'burrowExit', 'splitter', 'merger', 'filter', 'intake', 'altar', 'dispenser', 'harness', 'trap']
 const STATUSES = ['ok', 'idle', 'blocked', 'dormant', 'noRecipe', 'empty']
 const SHIP_AT = [...PLANET_IDS, 'toMire', 'toEmber', 'toRime']
 const ROUTES = ['short', 'long']
@@ -173,6 +173,8 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
   const kind = oneOf(kindOf, `${path}.kind`, KINDS)
   const extra: Record<string, string[]> = {
     belt: ['slots', 'stalled'],
+    burrow: ['slots', 'stalled'],
+    burrowExit: ['slots', 'stalled'],
     splitter: ['buf', 'rr'],
     merger: ['buf', 'rr'],
     filter: ['filterItem', 'buf'],
@@ -190,7 +192,9 @@ function building(v: unknown, path: string, width: number, height: number, ctx: 
   oneOf(o.status, `${path}.status`, STATUSES)
   let creatureId: number | null = null
   switch (kind) {
-    case 'belt': {
+    case 'belt':
+    case 'burrow':
+    case 'burrowExit': {
       bool(o.stalled, `${path}.stalled`)
       const slots = arr(o.slots, `${path}.slots`)
       if (slots.length !== 2) bad(`${path}.slots`, 'expected 2 slots')
@@ -641,7 +645,23 @@ function isV4Planet(p: unknown): p is V4Planet {
   )
 }
 
-export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 }
+/**
+ * v5 -> v6 (the Burrow). Two new building kinds and nothing else, so a v5 state only takes the new number. One that
+ * already names a Burrow is not a real v5 save: it is left at v5 for the validator to reject.
+ */
+function migrateV5(env: Obj): Obj {
+  const state = env.state
+  if (isObj(state) && state.version === 5 && isObj(state.planets) && !Object.values(state.planets).some(holdsBurrow)) {
+    state.version = 6
+  }
+  return { ...env, version: 6 }
+}
+
+function holdsBurrow(p: unknown): boolean {
+  return isObj(p) && Array.isArray(p.buildings) && p.buildings.some((b) => isObj(b) && (b.kind === 'burrow' || b.kind === 'burrowExit'))
+}
+
+export const MIGRATIONS: Record<number, (env: Obj) => Obj> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5 }
 
 /** The JSON text to store. `savedAtMs` is supplied by the caller (epoch ms); this module never reads a clock. */
 export function serialize(state: GameState, savedAtMs = 0): string {

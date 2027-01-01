@@ -147,6 +147,8 @@ export type Tuning = {
     beltCapacity: number
     beltStepTicks: number
     dispenserIntervalTicks: number
+    /** Most hidden tiles between the two ends of a Burrow. */
+    burrowMaxHidden: number
   }
   /** GAME_DESIGN 10 (ship and transport) and 15 D5. */
   ship: {
@@ -249,6 +251,9 @@ export type HarnessTier = 1 | 2 | 3
 
 export type Building =
   | (BuildingBase & { kind: 'belt'; slots: (Item | null)[]; stalled: boolean })
+  /** The two ends of an underground tunnel (burrow.ts); each moves items like a belt. */
+  | (BuildingBase & { kind: 'burrow'; slots: (Item | null)[]; stalled: boolean })
+  | (BuildingBase & { kind: 'burrowExit'; slots: (Item | null)[]; stalled: boolean })
   | (BuildingBase & { kind: 'splitter'; buf: Item | null; rr: 0 | 1 })
   | (BuildingBase & { kind: 'merger'; buf: Item | null; rr: 0 | 1 | 2 })
   | (BuildingBase & { kind: 'filter'; filterItem: ItemId | null; buf: Item | null })
@@ -355,7 +360,7 @@ export type SimEvent =
   | { type: 'milestone'; tick: number; id: string }
 
 export type GameState = {
-  version: 5
+  version: 6
   seed: string
   rng: RngState
   tick: number

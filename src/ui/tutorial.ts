@@ -71,7 +71,7 @@ const inFlight = (s: GameState, item: string): boolean =>
   s.planets.ember.buildings.some(
     (b) =>
       (b.kind === 'harness' && b.output.some((i) => i.type === item)) ||
-      (b.kind === 'belt' && b.slots.some((i) => i?.type === item)) ||
+      ('slots' in b && b.slots.some((i) => i?.type === item)) ||
       ('buf' in b && b.buf?.type === item),
   )
 const resinOnEmber = (s: GameState): boolean =>
@@ -82,7 +82,7 @@ const resinOnEmber = (s: GameState): boolean =>
   castHarnesses(s).some((b) => (b.input.resin ?? 0) > 0 || b.progress > 0) ||
   // Resin on the move: dispensed out of stock but not yet taken by the beetle.
   s.planets.ember.buildings.some(
-    (b) => (b.kind === 'belt' && b.slots.some((i) => i?.type === 'resin')) || ('buf' in b && b.buf?.type === 'resin'),
+    (b) => ('slots' in b && b.slots.some((i) => i?.type === 'resin')) || ('buf' in b && b.buf?.type === 'resin'),
   )
 
 /** Tier 3 evidence, from the latest backwards: each also proves the steps before it. */
@@ -97,7 +97,7 @@ const shroudOnEmber = (s: GameState): boolean =>
   (s.planets.ember.stock.shroud ?? 0) > 0 ||
   enshrineHarnesses(s).some((b) => (b.input.shroud ?? 0) > 0 || b.progress > 0) ||
   s.planets.ember.buildings.some(
-    (b) => (b.kind === 'belt' && b.slots.some((i) => i?.type === 'shroud')) || ('buf' in b && b.buf?.type === 'shroud'),
+    (b) => ('slots' in b && b.slots.some((i) => i?.type === 'shroud')) || ('buf' in b && b.buf?.type === 'shroud'),
   )
 const wrapped = (s: GameState): boolean =>
   shroudOnEmber(s) || has(s, 'firstShroud') || (s.planets.rime.stock.shroud ?? 0) > 0 || (s.ship.cargo.shroud ?? 0) > 0

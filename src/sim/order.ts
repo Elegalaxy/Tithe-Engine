@@ -2,18 +2,31 @@
 // moves twice and a full belt frees its slot before the belt behind it tries to push.
 // Non-belt buildings come first (by id), then belts by distance to the end of their chain
 // (belt steps until a non-belt tile or the grid edge), smallest first, ties by id. Belts on
-// a cycle have no end; they go last, ordered by id. Recomputed every tick.
+// a cycle have no end; they go last, ordered by id. Burrow ends count as belts: a mouth's
+// chain goes on at its exit. Recomputed every tick.
 
+import { burrowPartner, isBurrowEnd } from './burrow.ts'
 import { buildingAt, neighbor } from './grid.ts'
 import type { Building, PlanetState } from './types.ts'
 
-export function updateOrder(planet: PlanetState): number[] {
+/** The belt or burrow end that `b` pushes into, or null where its chain ends. */
+function nextInChain(planet: PlanetState, b: Building, byId: ReadonlyMap<number, Building>, maxHidden: number): number | null {
+  if (b.kind === 'burrow') return burrowPartner(planet, b, maxHidden, byId)?.id ?? null
+  const n = neighbor(b.x, b.y, b.dir)
+  const next = buildingAt(planet, n.x, n.y)
+  const nb = next === null ? undefined : byId.get(next)
+  if (nb === undefined) return null
+  // An exit takes nothing from the surface, and a mouth only from behind.
+  return nb.kind === 'belt' || (nb.kind === 'burrow' && nb.dir === b.dir) ? nb.id : null
+}
+
+export function updateOrder(planet: PlanetState, maxHidden: number): number[] {
   const byId = new Map<number, Building>()
   const nonBelts: number[] = []
   const belts: number[] = []
   for (const b of planet.buildings) {
     byId.set(b.id, b)
-    if (b.kind === 'belt') belts.push(b.id)
+    if (b.kind === 'belt' || isBurrowEnd(b)) belts.push(b.id)
     else nonBelts.push(b.id)
   }
   nonBelts.sort((a, b) => a - b)
@@ -38,13 +51,10 @@ export function updateOrder(planet: PlanetState): number[] {
         break
       }
       const b = byId.get(cur)
-      if (b === undefined || b.kind !== 'belt') break
+      if (b === undefined) break
       path.push(cur)
       onPath.add(cur)
-      const n = neighbor(b.x, b.y, b.dir)
-      const next = buildingAt(planet, n.x, n.y)
-      const nb = next === null ? undefined : byId.get(next)
-      cur = nb !== undefined && nb.kind === 'belt' ? next : null
+      cur = nextInChain(planet, b, byId, maxHidden)
       if (cur === null) base = 0
     }
     for (let i = path.length - 1; i >= 0; i -= 1) {

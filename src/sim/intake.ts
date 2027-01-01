@@ -4,6 +4,7 @@
 //                reach. An item with an unlimited Intake, or with none, has no entry. Offline catch-up reads it
 //                (offline.ts); online the limit is applied item by item in depot.ts.
 
+import { burrowPartner, isBurrowEnd } from './burrow.ts'
 import { buildingAt, depositAt, neighbor } from './grid.ts'
 import { activeRecipe, side2Dir } from './harness.ts'
 import { leftOf, rightOf } from './logistics.ts'
@@ -18,6 +19,7 @@ export function riggedOn(state: GameState, b: Building) {
 function outputDirs(b: Building): Dir[] {
   switch (b.kind) {
     case 'belt':
+    case 'burrowExit':
     case 'merger':
     case 'dispenser':
       return [b.dir]
@@ -36,6 +38,8 @@ function outputDirs(b: Building): Dir[] {
 export function waitingItem(b: Building): ItemId | null {
   switch (b.kind) {
     case 'belt':
+    case 'burrow':
+    case 'burrowExit':
       return b.slots[b.slots.length - 1]?.type ?? null
     case 'splitter':
     case 'merger':
@@ -83,16 +87,27 @@ export function intakeItems(state: GameState, defs: Defs, planet: PlanetId, b: B
     const add = (item: ItemId | null): void => {
       if (item !== null && pass(item)) found.add(item)
     }
-    for (const dir of [0, 1, 2, 3] as const) {
-      const n = neighbor(to.x, to.y, dir)
-      const id = buildingAt(p, n.x, n.y)
-      const s = id === null ? undefined : p.buildings.find((o) => o.id === id)
-      if (s === undefined) continue
-      const out = outputDirs(s).find((d) => {
-        const t = neighbor(s.x, s.y, d)
-        return t.x === to.x && t.y === to.y
-      })
-      if (out === undefined) continue
+    /** What pushes into `to`, and the direction it pushes. An exit is fed by its mouth alone. */
+    const feeders: { s: Building; out: Dir }[] = []
+    if (to.kind === 'burrowExit') {
+      const mouth = burrowPartner(p, to, defs.tuning.logistics.burrowMaxHidden)
+      if (mouth !== null) feeders.push({ s: mouth, out: mouth.dir })
+    } else {
+      for (const dir of [0, 1, 2, 3] as const) {
+        // A mouth takes items from its back only.
+        if (to.kind === 'burrow' && dir !== (to.dir + 2) % 4) continue
+        const n = neighbor(to.x, to.y, dir)
+        const id = buildingAt(p, n.x, n.y)
+        const s = id === null ? undefined : p.buildings.find((o) => o.id === id)
+        if (s === undefined) continue
+        const out = outputDirs(s).find((d) => {
+          const t = neighbor(s.x, s.y, d)
+          return t.x === to.x && t.y === to.y
+        })
+        if (out !== undefined) feeders.push({ s, out })
+      }
+    }
+    for (const { s, out } of feeders) {
       let through = pass
       if (s.kind === 'filter' && s.filterItem !== null) {
         const filtered = s.filterItem
@@ -102,7 +117,7 @@ export function intakeItems(state: GameState, defs: Defs, planet: PlanetId, b: B
       const key = `${s.id}>${to.id}`
       if (seen.has(key) || seen.size > p.buildings.length * 4) continue
       seen.add(key)
-      if (s.kind === 'belt') for (const slot of s.slots) add(slot?.type ?? null)
+      if (s.kind === 'belt' || isBurrowEnd(s)) for (const slot of s.slots) add(slot?.type ?? null)
       else if (s.kind === 'dispenser') {
         if (s.item !== null && through(s.item)) found.add(s.item)
       } else if (s.kind === 'harness') {

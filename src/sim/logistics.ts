@@ -49,6 +49,7 @@ function senderWaiting(planet: PlanetState, b: MergerBuilding, side: Dir): boole
   if (s === undefined || s.dir !== opposite(side)) return false
   switch (s.kind) {
     case 'belt':
+    case 'burrowExit':
       return s.slots[1] !== null
     case 'splitter':
     case 'merger':

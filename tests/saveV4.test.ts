@@ -41,7 +41,7 @@ describe('real v3 saves', () => {
       const old = JSON.parse(read(name)).state
       const s = load(read(name))
       expect(old.version).toBe(3)
-      expect(s.version).toBe(5)
+      expect(s.version).toBe(6)
       expect(s.tribute).toEqual(old.tribute)
       expect(s.tribute.tier).toBe(tier)
       expect(s.ship.route).toBe('short')
@@ -75,7 +75,7 @@ describe('real v3 saves', () => {
     s.version = 1
     for (const p of Object.values(s.planets) as Record<string, unknown>[]) p.traps = []
     const v1 = load(JSON.stringify({ ...env, version: 1 }))
-    expect(v1.version).toBe(5)
+    expect(v1.version).toBe(6)
     expect(v1.planets.rime.buildings).toHaveLength(1)
   })
 

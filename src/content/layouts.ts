@@ -17,6 +17,10 @@
 //   input; the meter fills first) -> belt (6,4) -> intake (7,4).
 // emberStarter: the coalLine plus a repaired ship (repairShip command) with fuel, ingots and coal in stock, and
 //   cloth waiting in Mire's stock, so the first round trip delivers cloth to Ember (plan Step 12).
+// burrowDemo: coal dispenser (2,3) -> belt (3,3) -> Burrow mouth (4,3), under the ore line, to the exit (8,3)
+//   -> belt (9,3) -> intake (10,3). Ore line: dispenser (6,1) facing south -> belts (6,2..4) -> intake (6,5).
+//   A second pair, both facing south and fed by a dispenser (5,0), crosses the coal tunnel: mouth (5,1) ->
+//   exit (5,5) -> intake (5,6).
 // LAYOUT_SETUP gives extra start stock so the lines keep running for minutes.
 
 import type { LayoutSetup } from '../sim/layout.ts'
@@ -97,10 +101,30 @@ export const LAYOUTS: Record<string, Command[]> = {
   ],
 }
 
+LAYOUTS.burrowDemo = [
+  put('dispenser', 2, 3),
+  item(2, 3, 'coal'),
+  put('belt', 3, 3),
+  put('burrow', 4, 3),
+  put('burrowExit', 8, 3),
+  put('belt', 9, 3),
+  put('intake', 10, 3),
+  put('dispenser', 6, 1, S),
+  item(6, 1, 'ore'),
+  ...[2, 3, 4].map((y) => put('belt', 6, y, S)),
+  put('intake', 6, 5, S),
+  put('dispenser', 5, 0, S),
+  item(5, 0, 'ore'),
+  put('burrow', 5, 1, S),
+  put('burrowExit', 5, 5, S),
+  put('intake', 5, 6, S),
+]
+
 LAYOUTS.emberStarter = [...(LAYOUTS.coalLine ?? []), { type: 'repairShip' }]
 
 export const LAYOUT_SETUP: Record<string, LayoutSetup> = {
   beltDemo: { stock: { ember: { coal: 30 } } },
+  burrowDemo: { stock: { ember: { coal: 30, ore: 60 } } },
   routingDemo: { stock: { ember: { coal: 30, ore: 30 } } },
   coalLine: {
     stock: { ember: { coal: 30, ore: 30 } },

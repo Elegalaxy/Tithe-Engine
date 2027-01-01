@@ -76,7 +76,7 @@ Files: new `productionView.ts`, `StockPanel.tsx`, `SidePanel.tsx`.
 
 Verify: tests for rates and the empty state; a run of `?layout=ingotLine`; 320 px without sideways scroll.
 
-### B1. Burrow: sim, content, save v6. Status: todo (blocked on D5-D8)
+### B1. Burrow: sim, content, save v6. Status: done
 Two kinds, `burrow` (mouth) and `burrowExit`; no way to build them until B2.
 - Pairing is derived: the nearest same-facing end ahead within range; an exit pairs, another mouth means none. Other facings are ignored, so tunnels cross. Ends cannot stand on deposits.
 - Mouth accepts only from behind; exit refuses surface input. Rotate or remove affects one end; its items go to stock.
@@ -116,3 +116,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: Q3 done. A beetle with its ore belt removed got the clock badge in the built app. The stock limit check follows belts, splitters, mergers and filters. A problem not yet shown starts over if it clears; `persistence.ts` clears the tracker on load.
 - 2027-01-01: Q4 done. The alert count sits on a reserved second line of each planet tab. Jumped from Ember to a Mire trap in the built app at 320 px; tabs did not wrap. The list scrolling past eight rows is not checked in a browser.
 - 2027-01-01: Q5 done. A rate needs a flow sample at least 1 minute old, so the first minute or two shows dashes. Run on `?layout=ingotLine` in the built app at 320 px with no sideways scroll.
+- 2027-01-01: B1 done. Behaviour built at save v5 first: golden hash, the 8 h offline results of the new v5 fixtures and both 20-seed bot runs were unchanged; then v6 (golden hash moved because `version` is in the state; bot output and offline results still the same). Rotating one end sends that end's items to stock. Dev layout `?layout=burrowDemo`; no way to build one before B2.
