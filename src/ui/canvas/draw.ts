@@ -20,7 +20,7 @@ import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 import { LayerCache, withAlpha } from './layers.ts'
-import { FEED_SEGMENTS, RIBS_PER_TILE, beltPhase, feedSegments, hungerVisual, structureSignature, trapLook } from './visual.ts'
+import { FEED_SEGMENTS, RIBS_PER_TILE, beltBend, beltPhase, feedSegments, hungerVisual, structureSignature, trapLook } from './visual.ts'
 import type { HungerVisual } from './visual.ts'
 
 export const MIN_TILE = 24
@@ -492,19 +492,6 @@ function paintStatic(ctx: CanvasRenderingContext2D, planet: PlanetState, tile: n
 }
 
 // ------------------------------------------------------------------ belts (tendons)
-
-/** -1 / +1 when this belt turns a corner (fed only from its left / right), else 0. */
-function beltBend(at: (x: number, y: number) => Building | undefined, x: number, y: number, dir: Dir): -1 | 0 | 1 {
-  const feeds = (side: Dir): boolean => {
-    const nb = at(x + DX[side], y + DY[side])
-    return nb !== undefined && nb.kind === 'belt' && nb.dir === (((side + 2) % 4) as Dir)
-  }
-  if (feeds(((dir + 2) % 4) as Dir)) return 0
-  const left = feeds(((dir + 3) % 4) as Dir)
-  const right = feeds(((dir + 1) % 4) as Dir)
-  if (left === right) return 0
-  return left ? -1 : 1
-}
 
 /** Tube segment in a frame where the tube points toward -y: from `top` to `bottom` (in tiles). */
 function tubeSegment(ctx: CanvasRenderingContext2D, tile: number, p: Palette, top: number, bottom: number): void {

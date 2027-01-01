@@ -1,12 +1,12 @@
-// Tests for the canvas visual rules: feed arcs, hunger looks, rib phase, structure signature.
+// Tests for the canvas visual rules: feed arcs, hunger looks, rib phase, belt curves, structure signature.
 
 import { describe, expect, it } from 'vitest'
 import { DEFS } from '../../content/index.ts'
 import { applyCommand } from '../../sim/commands.ts'
 import { runTicks } from '../../sim/tick.ts'
 import { newGameState } from '../store.ts'
-import type { Trap } from '../../sim/types.ts'
-import { beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature, trapLook } from './visual.ts'
+import type { Building, Trap } from '../../sim/types.ts'
+import { beltBend, beltPhase, feedSegments, hungerVisual, hungerVisualFor, structureSignature, trapLook } from './visual.ts'
 
 describe('feedSegments', () => {
   it('lights 4/4/3/2/1/0 arcs at 120000/90001/90000/60000/1/0 units', () => {
@@ -49,6 +49,52 @@ describe('beltPhase', () => {
       expect(v).toBeGreaterThanOrEqual(0)
       expect(v).toBeLessThan(1)
     }
+  })
+})
+
+describe('beltBend', () => {
+  const atOf = (buildings: Building[]) => (x: number, y: number) => buildings.find((b) => b.x === x && b.y === y)
+
+  it('curves a belt-to-belt corner and stays straight when fed from the back', () => {
+    const s = newGameState(DEFS, 'routingDemo')
+    const at = atOf(s.planets.ember.buildings)
+    expect(beltBend(at, 8, 2, 2)).toBe(1)
+    expect(beltBend(at, 4, 3, 1)).toBe(0)
+  })
+
+  it('curves the first belt leaving a splitter side', () => {
+    const s = newGameState(DEFS, 'routingDemo')
+    const at = atOf(s.planets.ember.buildings)
+    expect(beltBend(at, 7, 2, 1)).toBe(1)
+    expect(beltBend(at, 7, 4, 1)).toBe(-1)
+  })
+
+  it('stays straight when a splitter feeds the belt from the back', () => {
+    const buildings: Building[] = [
+      { id: 1, kind: 'splitter', x: 3, y: 3, dir: 1, status: 'idle', buf: null, rr: 0 },
+      { id: 2, kind: 'belt', x: 3, y: 2, dir: 0, status: 'idle', slots: [null, null], stalled: false },
+    ]
+    expect(beltBend(atOf(buildings), 3, 2, 0)).toBe(0)
+  })
+
+  it('curves a belt fed from the side by a filter, dispenser or harness spout', () => {
+    const filter: Building[] = [
+      { id: 1, kind: 'filter', x: 4, y: 4, dir: 1, status: 'idle', filterItem: 'ore', buf: null },
+      { id: 2, kind: 'belt', x: 4, y: 3, dir: 1, status: 'idle', slots: [null, null], stalled: false },
+    ]
+    expect(beltBend(atOf(filter), 4, 3, 1)).toBe(1)
+
+    const dispenser: Building[] = [
+      { id: 1, kind: 'dispenser', x: 2, y: 2, dir: 1, status: 'idle', item: 'coal', cooldown: 0 },
+      { id: 2, kind: 'belt', x: 3, y: 2, dir: 0, status: 'idle', slots: [null, null], stalled: false },
+    ]
+    expect(beltBend(atOf(dispenser), 3, 2, 0)).toBe(-1)
+
+    const harness: Building[] = [
+      { id: 1, kind: 'harness', x: 5, y: 5, dir: 1, status: 'idle', tier: 2, creatureId: null, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: true },
+      { id: 2, kind: 'belt', x: 5, y: 6, dir: 1, status: 'idle', slots: [null, null], stalled: false },
+    ]
+    expect(beltBend(atOf(harness), 5, 6, 1)).toBe(-1)
   })
 })
 

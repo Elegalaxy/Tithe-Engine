@@ -1,16 +1,60 @@
 // Pure visual rules for the canvas (UI_DESIGN section 3): how many feed arcs are lit, how a
-// hunger state looks, where the belt ribs are, and when the cached structure layer is stale.
-// No DOM, no canvas: unit-tested in visual.test.ts.
+// hunger state looks, where the belt ribs are, when a belt curves, and when the cached
+// structure layer is stale. No DOM, no canvas: unit-tested in visual.test.ts.
 
 import { hungerState } from '../../sim/creatures.ts'
 import type { HungerState } from '../../sim/creatures.ts'
 import { FEED_UNITS_PER_ITEM } from '../../sim/constants.ts'
-import type { Building, Defs, ItemId, PlanetState, Trap } from '../../sim/types.ts'
+import { side2Dir } from '../../sim/harness.ts'
+import { leftOf, rightOf } from '../../sim/logistics.ts'
+import type { Building, Defs, Dir, ItemId, PlanetState, Trap } from '../../sim/types.ts'
+
+const DX = [0, 1, 0, -1] as const
+const DY = [-1, 0, 1, 0] as const
 
 /** Feed ring arcs. */
 export const FEED_SEGMENTS = 4
 /** Chevron ribs per belt tile. */
 export const RIBS_PER_TILE = 3
+
+function opposite(dir: Dir): Dir {
+  return ((dir + 2) % 4) as Dir
+}
+
+/** True when `b` can push an item out in direction `out`. */
+export function outputsToward(b: Building, out: Dir): boolean {
+  switch (b.kind) {
+    case 'belt':
+    case 'merger':
+    case 'dispenser':
+      return b.dir === out
+    case 'harness':
+      return b.dir === out || (b.side2 && side2Dir(b.dir) === out)
+    case 'splitter':
+      return leftOf(b.dir) === out || rightOf(b.dir) === out
+    case 'filter':
+      return b.dir === out || leftOf(b.dir) === out
+    default:
+      return false
+  }
+}
+
+/**
+ * -1 / +1 when this belt turns a corner (fed only from its left / right), else 0.
+ * A feeder is any neighbour that outputs into this tile: a belt, or a node such as a
+ * splitter side, filter left, merger front, harness spout or dispenser.
+ */
+export function beltBend(at: (x: number, y: number) => Building | undefined, x: number, y: number, dir: Dir): -1 | 0 | 1 {
+  const feeds = (side: Dir): boolean => {
+    const nb = at(x + DX[side], y + DY[side])
+    return nb !== undefined && outputsToward(nb, opposite(side))
+  }
+  if (feeds(((dir + 2) % 4) as Dir)) return 0
+  const left = feeds(((dir + 3) % 4) as Dir)
+  const right = feeds(((dir + 1) % 4) as Dir)
+  if (left === right) return 0
+  return left ? -1 : 1
+}
 
 /** Lit feed arcs (UI_DESIGN 3): ceil of diet items held, 0..4, so an arc stays lit until its item is fully eaten. */
 export function feedSegments(feed: number, _defs?: Defs): number {
