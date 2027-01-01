@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import type { PlanetId } from '../sim/types.ts'
 import { hintAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
+import { shownAlerts } from './alerts.ts'
 import BuildPalette from './BuildPalette.tsx'
 import { spotlightTarget } from './guide.ts'
 import Icon from './Icon.tsx'
@@ -89,7 +90,7 @@ export default function SidePanel({ ctx, snap, ui, planet }: { ctx: Ctx; snap: S
         {ui.sideTab === 'build' && <BuildPalette ctx={ctx} snap={snap} ui={ui} planet={planet} spot={spot} />}
         {ui.sideTab === 'pen' && <PenPanel ctx={ctx} snap={snap} planet={planet} selectedId={ui.selectedId} spot={spot} />}
         {ui.sideTab === 'ship' && <ShipPanel ctx={ctx} snap={snap} />}
-        {ui.sideTab === 'stock' && <StockPanel store={ctx.store} snap={snap} planet={planet} />}
+        {ui.sideTab === 'stock' && <StockPanel store={ctx.store} snap={snap} planet={planet} alerts={shownAlerts(ui.alerts)} />}
       </div>
     </div>
   )

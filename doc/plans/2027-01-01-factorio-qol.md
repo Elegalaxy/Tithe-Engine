@@ -67,7 +67,7 @@ Files: new `AlertsPanel.tsx`, `App.tsx`, `PlanetTabs.tsx`, `actions.ts`, `styles
 
 Verify: jump across planets; 320 px with three planets, tabs do not wrap.
 
-### Q5. Made and used per minute. Status: todo
+### Q5. Made and used per minute. Status: done
 Files: new `productionView.ts`, `StockPanel.tsx`, `SidePanel.tsx`.
 1. Rate = (live counter - oldest flow sample) / elapsed minutes, up to 10 minutes.
 2. "Waiting" column: harnesses starved of that item (from Q3), so direct belt lines are covered.
@@ -115,3 +115,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: Q2 done. The toggle shares one row with Large tiles. Looked at 24, 28, 44 and 64 px tiles in the built app; no overlap also tested at 24, 29, 44 and 64.
 - 2027-01-01: Q3 done. A beetle with its ore belt removed got the clock badge in the built app. The stock limit check follows belts, splitters, mergers and filters. A problem not yet shown starts over if it clears; `persistence.ts` clears the tracker on load.
 - 2027-01-01: Q4 done. The alert count sits on a reserved second line of each planet tab. Jumped from Ember to a Mire trap in the built app at 320 px; tabs did not wrap. The list scrolling past eight rows is not checked in a browser.
+- 2027-01-01: Q5 done. A rate needs a flow sample at least 1 minute old, so the first minute or two shows dashes. Run on `?layout=ingotLine` in the built app at 320 px with no sideways scroll.
