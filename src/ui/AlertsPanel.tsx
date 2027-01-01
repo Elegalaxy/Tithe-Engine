@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { showBuildingAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
-import { shownAlerts } from './alerts.ts'
+import { alertDetail, shownAlerts } from './alerts.ts'
 import type { ProblemKind } from './alerts.ts'
 import type { IconName } from './art/shapes.ts'
 import { buildingWhy } from './blockReason.ts'
@@ -68,8 +68,7 @@ export default function AlertsPanel({ ctx, snap, ui }: { ctx: Ctx; snap: Snapsho
                         </span>
                       </span>
                       <span className="btn-sub alert-why">
-                        {KIND[alert.kind].word}
-                        {why === null ? '' : `: ${why}`}
+                        {alertDetail(alert.kind, KIND[alert.kind].word, why)}
                       </span>
                     </button>
                   </li>

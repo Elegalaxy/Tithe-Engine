@@ -22,6 +22,12 @@ export const ALERT_CLEAR_TICKS = 30
 
 export type ProblemKind = 'dormant' | 'starved' | 'blocked' | 'noRecipe' | 'penFull' | 'needsBait' | 'unpaired'
 
+/** A row's second line. An unpaired end's why-text already names the problem, so it stands alone. */
+export function alertDetail(kind: ProblemKind, word: string, why: string | null): string {
+  if (why === null) return word
+  return kind === 'unpaired' ? why : `${word}: ${why}`
+}
+
 export type Problem = {
   planet: PlanetId
   /** Building id. */

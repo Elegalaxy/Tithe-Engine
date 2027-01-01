@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { Building, Creature, GameState, Trap } from '../sim/types.ts'
-import { ALERT_CLEAR_TICKS, ALERT_SHOW_TICKS, NO_ALERTS, problemsNow, shownAlerts, trackAlerts } from './alerts.ts'
+import { ALERT_CLEAR_TICKS, ALERT_SHOW_TICKS, NO_ALERTS, alertDetail, problemsNow, shownAlerts, trackAlerts } from './alerts.ts'
 import type { AlertState, Problem } from './alerts.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
@@ -107,5 +107,13 @@ describe('trackAlerts', () => {
   it('starts over when the tick goes backwards (a load)', () => {
     const shown = at(at(NO_ALERTS, 0, true), ALERT_SHOW_TICKS, true)
     expect(shownAlerts(at(shown, 5, true))).toEqual([])
+  })
+})
+
+describe('alertDetail', () => {
+  it('drops the kind word only where the why-text already names the problem', () => {
+    expect(alertDetail('unpaired', 'Not paired', 'No exit: place one.')).toBe('No exit: place one.')
+    expect(alertDetail('unpaired', 'Not paired', null)).toBe('Not paired')
+    expect(alertDetail('blocked', 'Blocked', 'The Intake is full.')).toBe('Blocked: The Intake is full.')
   })
 })
