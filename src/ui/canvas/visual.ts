@@ -163,7 +163,7 @@ export type Disc = { x: number; y: number; r: number }
 /** The three corner discs of a tile: status badge top-right, held count bottom-left, item mark bottom-right. */
 export function tileDiscs(tile: number): { badge: Disc; count: Disc; mark: Disc } {
   return {
-    badge: { x: tile * 0.8, y: tile * 0.2, r: tile * 0.17 },
+    badge: { x: tile * 0.8, y: tile * 0.2, r: Math.max(6, tile * 0.17) },
     count: { x: tile * 0.2, y: tile * 0.82, r: tile * 0.16 },
     mark: { x: tile * 0.75, y: tile * 0.75, r: Math.max(7, tile * 0.2) },
   }

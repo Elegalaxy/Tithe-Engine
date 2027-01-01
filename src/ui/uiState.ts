@@ -7,6 +7,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Point } from '../sim/grid.ts'
 import type { BuildingKind, Dir, PlanetId } from '../sim/types.ts'
+import { NO_ALERTS } from './alerts.ts'
+import type { AlertState } from './alerts.ts'
 import type { WelcomeView } from './offlineView.ts'
 import type { LoadProblem } from './session.ts'
 
@@ -60,6 +62,8 @@ export type UiState = {
   zoomOffered: boolean
   /** Item marks on the grid (loaded from `prefs`, never saved with the game). */
   itemMarks: boolean
+  /** Tracked problems on every planet (alerts.ts), updated as the game is published. */
+  alerts: AlertState
   /** Settings and save dialog open (Step 21). */
   settingsOpen: boolean
   /** A welcome-back report waiting to be shown (deferred while another dialog is open). */
@@ -108,6 +112,7 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     largeGrid: false,
     zoomOffered: false,
     itemMarks: true,
+    alerts: NO_ALERTS,
     settingsOpen: false,
     welcome: null,
     problem: null,

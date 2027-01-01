@@ -7,7 +7,7 @@
 import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
 import { activeRecipe } from '../sim/harness.ts'
 import { intakeItems, riggedOn, waitingItem } from '../sim/intake.ts'
-import type { Building, BuildingKind, Defs, GameState, ItemId, PlanetId } from '../sim/types.ts'
+import type { Building, BuildingKind, Creature, Defs, GameState, ItemId, PlanetId, RecipeDef } from '../sim/types.ts'
 import { dirName } from './format.ts'
 import { trapView } from './penView.ts'
 
@@ -39,27 +39,34 @@ function dormantWhy(state: GameState, defs: Defs, b: Building): string {
 }
 
 /**
- * Idle processor at a batch boundary: name the missing quantity for one recipe batch.
+ * The inputs an idle processor still lacks for one batch, or null when it is not waiting on inputs.
  * Buffer capacity is not the batch size. A running cycle (progress > 0) has already spent its inputs.
  */
-function idleProcessorWhy(state: GameState, defs: Defs, b: Building): string | null {
-  if (b.kind !== 'harness' || b.progress !== 0) return null
-  const creature = riggedOn(state, b)
-  if (creature === undefined) return null
+export function missingInputs(
+  defs: Defs,
+  creature: Creature,
+  b: Extract<Building, { kind: 'harness' }>,
+): { recipe: RecipeDef; missing: { item: ItemId; need: number; have: number }[] } | null {
+  if (b.progress !== 0) return null
   const species = defs.species[creature.species]
   if (species === undefined) return null
   const recipe = activeRecipe(defs, species, b)
   if (recipe === null) return null
-  const missing: string[] = []
-  for (const [item, qty] of Object.entries(recipe.inputs)) {
+  const missing = Object.entries(recipe.inputs).flatMap(([item, qty]) => {
     const have = b.input[item] ?? 0
-    const need = qty - have
-    if (need <= 0) continue
-    const name = itemName(defs, item)
-    missing.push(have === 0 ? `${need} ${name}` : `${need} more ${name}`)
-  }
-  if (missing.length === 0) return null
-  return `${recipe.name} needs ${joinNeeds(missing)}.`
+    return qty > have ? [{ item, need: qty - have, have }] : []
+  })
+  return missing.length === 0 ? null : { recipe, missing }
+}
+
+/** Idle processor at a batch boundary: name the missing quantity for one recipe batch. */
+function idleProcessorWhy(state: GameState, defs: Defs, b: Building): string | null {
+  if (b.kind !== 'harness') return null
+  const creature = riggedOn(state, b)
+  const waiting = creature === undefined ? null : missingInputs(defs, creature, b)
+  if (waiting === null) return null
+  const parts = waiting.missing.map(({ item, need, have }) => `${need} ${have === 0 ? '' : 'more '}${itemName(defs, item)}`)
+  return `${waiting.recipe.name} needs ${joinNeeds(parts)}.`
 }
 
 /** Short player-facing text for a sim reject reason. Unknown reasons are shown capitalised. */

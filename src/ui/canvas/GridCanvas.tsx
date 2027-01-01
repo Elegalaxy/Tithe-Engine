@@ -93,6 +93,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     // One motion map per planet, so switching tabs never eases items across planets.
     const motions: Partial<Record<PlanetId, ItemMotion>> = {}
     const creatures = new Map<number, Creature>()
+    const starved = new Set<number>()
     // The room inside the frame's border, scrollbars included, so that the large view's own
     // scrollbars cannot change what the fitted size would be.
     const measure = () => ({ w: wrap.offsetWidth - 2 * wrap.clientLeft, h: wrap.offsetHeight - 2 * wrap.clientTop })
@@ -193,12 +194,15 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       const palette = palettes[id]
       creatures.clear()
       for (const c of state.creatures) if (c.planet === id && c.rig !== null) creatures.set(c.id, c)
+      starved.clear()
+      for (const a of ui.get().alerts.entries) if (a.planet === id && a.kind === 'starved' && a.shown) starved.add(a.id)
       drawScene(ctx, planet, creatures, items, tile, palette, clock, reduced, {
         defs: store.defs,
         layers,
         flowMs: flowClock,
         beltPeriodMs: store.defs.tuning.logistics.beltStepTicks * TICK_MS,
         marks: ui.get().itemMarks,
+        starved,
       })
       const uiState = ui.get()
       drawOverlay(ctx, planet, computeOverlay(state, store.defs, { ...uiState, activePlanet: id }), tile, palette, clock, reduced)

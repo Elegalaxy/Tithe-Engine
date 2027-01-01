@@ -6,6 +6,7 @@
 import { DEFS } from '../content/index.ts'
 import { CORRUPT_KEY, createSaveStore, SAVE_KEY } from '../persist/save.ts'
 import type { StorageLike } from '../persist/save.ts'
+import { problemsNow, trackAlerts } from './alerts.ts'
 import { createSession, type Session } from './persistence.ts'
 import { loadPrefs } from './prefs.ts'
 import { decideStartup, isDevSession } from './session.ts'
@@ -66,6 +67,10 @@ export function bootBrowser(): Boot {
   if (planet !== null) ui.setPlanet(planet)
   const prefs = loadPrefs()
   ui.set({ hintsOff: prefs.hintsOff, tipsSeen: prefs.tipsSeen, largeGrid: prefs.largeGrid, itemMarks: prefs.itemMarks })
+  store.subscribe(() => {
+    const state = store.getState()
+    ui.set({ alerts: trackAlerts(ui.get().alerts, state, problemsNow(state, store.defs)) })
+  })
   const session = createSession(
     {
       store,

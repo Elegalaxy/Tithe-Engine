@@ -50,7 +50,7 @@ Files: `canvas/visual.ts`, `draw.ts`, `GridCanvas.tsx`, `uiState.ts`, `prefs.ts`
 
 Verify: tests per kind and old prefs; 24, 29, 44, 64 px tiles with no overlap of mark, badge and count.
 
-### Q3. Problem tracking and grid badges. Status: todo
+### Q3. Problem tracking and grid badges. Status: done
 Exists already: badges (blocked, dormant, no recipe, empty, hungry, trap), belt hatch, Inspector "Why", tips, toasts. Missing: a starved processor has no badge, nothing tracks other planets.
 Files: new `alerts.ts`, `uiState.ts`, `boot.ts`, `blockReason.ts`, `draw.ts`, `GridCanvas.tsx`.
 1. Extract `missingInputs` from the "Why" text code.
@@ -113,3 +113,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: plan written from a planner pass (code read only, nothing run).
 - 2027-01-01: Q1 done. Checked in the built app at 375 px: a copied north belt, the next belt faces north.
 - 2027-01-01: Q2 done. The toggle shares one row with Large tiles. Looked at 24, 28, 44 and 64 px tiles in the built app; no overlap also tested at 24, 29, 44 and 64.
+- 2027-01-01: Q3 done. A beetle with its ore belt removed got the clock badge in the built app. The stock limit check follows belts, splitters, mergers and filters. A problem not yet shown starts over if it clears; `persistence.ts` clears the tracker on load.

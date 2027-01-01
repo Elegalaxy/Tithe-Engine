@@ -215,10 +215,11 @@ function drawBadge(ctx: CanvasRenderingContext2D, icon: IconName, color: string,
   ctx.strokeStyle = color
   ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.arc(cx, cy, tileDiscs(tile).badge.r, 0, TAU)
+  const r = tileDiscs(tile).badge.r
+  ctx.arc(cx, cy, r, 0, TAU)
   ctx.fill()
   ctx.stroke()
-  drawIcon(ctx, icon, cx, cy, tile * 0.24, color)
+  drawIcon(ctx, icon, cx, cy, r * 1.4, color)
 }
 
 /** Status badges (icon plus ring colour, never colour alone). `ok` and `idle` draw nothing. */
@@ -1685,6 +1686,8 @@ export type SceneOptions = {
   beltPeriodMs: number
   /** Draw the item marks (the "Item marks" view). */
   marks: boolean
+  /** Harnesses that have waited for inputs long enough to be flagged (alerts.ts). */
+  starved: ReadonlySet<number>
 }
 
 /** Draw the whole scene for one planet and one frame. `t` is the decorative clock in ms. */
@@ -1750,6 +1753,8 @@ export function drawScene(
     }
     if (b.kind === 'harness') {
       const c = b.creatureId === null ? undefined : creatures.get(b.creatureId)
+      // A wait for inputs outranks hunger: it has stopped the work, hunger only slows it.
+      if (badge === null && opts.starved.has(b.id)) badge = { icon: 'clock', color: p.warn }
       if (c !== undefined) {
         const hv = hungerVisual(hungerState(c.feed, opts.defs))
         drawCreature(ctx, b, c, hv, feedSegments(c.feed, opts.defs), env, reducedMotion)

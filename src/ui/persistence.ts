@@ -17,6 +17,7 @@
 
 import { DEFS } from '../content/index.ts'
 import { exportSave, importSave, SAVE_KEY } from '../persist/save.ts'
+import { NO_ALERTS } from './alerts.ts'
 import type { SaveStore, StorageLike } from '../persist/save.ts'
 import { applyOffline } from '../sim/offline.ts'
 import { SHIELD_UNITS_PER_POINT } from '../sim/constants.ts'
@@ -128,7 +129,7 @@ export function createSession(deps: SessionDeps, startup: Startup): Session {
 
   const resetUi = (): void => {
     ui.setPlanet('ember')
-    ui.set({ selectedId: null, tool: null, drag: null, sideTab: 'build', welcome: null, problem: null })
+    ui.set({ selectedId: null, tool: null, drag: null, sideTab: 'build', welcome: null, problem: null, alerts: NO_ALERTS })
   }
 
   const enableAutosave = (): void => {
