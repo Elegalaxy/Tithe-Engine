@@ -49,6 +49,9 @@ export default function HelpOverlay({ ctx, ui }: { ctx: Ctx; ui: UiState }) {
           </div>
         ))}
       </dl>
+      <p className="help-text">
+        A Burrow carries items under other tiles, so lines can cross: drag from its mouth to its exit, with at most {ctx.store.defs.tuning.logistics.burrowMaxHidden} tiles between.
+      </p>
       <p className="help-text">On a touch screen, tap a tool then tap or drag on the grid. Tap a building to select it.</p>
       <div className="help-actions">
         <button type="button" className="btn" aria-pressed={!ui.hintsOff} onClick={() => setHintsOffAction(ctx, !ui.hintsOff)}>

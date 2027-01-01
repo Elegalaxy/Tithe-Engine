@@ -250,6 +250,26 @@ Tier-2 goods are hidden from stock rows, top-bar chips, dispenser and filter sel
 
 **Reliquary chapter (tutorial).** Chapter 7, shown once tier 2 is complete: route, land on Rime, rig a snail, wrap a shroud, ship it home, enshrine, offer. The offer step uses the ledger voice. The Mire manifest warns when the loop would reach Rime with no creatures and no snail bait. Milestone labels: Landed on Rime, First shroud, First reliquary, Third tithe received.
 
+## 6d. Factorio-inspired quality features (2027-01-01)
+
+Borrowed ideas only; names and art are Tithe Engine's own. Plan: `doc/plans/2027-01-01-factorio-qol.md`.
+
+**Build another (`Q`, or the Inspector button).** Takes the tool and facing of the building under the cursor, else of the selected one. Settings (recipe, filter item) are not copied, and the button says so. On an empty tile it leaves the tool; an unaffordable kind toasts the palette reason. It never toggles a tool off. An exit of a Burrow picks the Burrow tool.
+
+**Item marks (`M`, or the On/Off toggle beside Large tiles; on by default, a UI pref).** A disc bottom-right on a tile (radius `max(7, 0.2 tile)`): a harvester shows its deposit item, a processor its recipe output, a filter its item, an Intake its limit as a number. Dispensers and traps already draw their item. Drawn after belt items. The badge stays top-right and the held count bottom-left.
+
+**Problems and alerts.** A harness waiting for inputs gets the clock badge with a `--warn` ring. One fixed 44px "Alerts" button with a count sits in the side column and expands to rows grouped by planet (name, tile, reason); a row jumps to the building and opens the Inspector; past 8 rows the list scrolls. Unlocked planet tabs keep a second line for a warning icon and count, so they never change size. Nothing is toasted or announced. A problem shows after 10 s of game time and clears after 3 s.
+
+**Made and used (Stock tab).** A two-way switch, "Stock" and "Made and used". The table has made and used per minute over the last 10 minutes (a dash until there is a minute of history) and "Waiting", the harnesses starved of that item. The caption says what is counted; items belted straight between harnesses are not.
+
+**Burrow (key `0`, one palette entry).**
+
+- **Building:** drag from the mouth to the exit (one undo entry); a slanted drag is brought into line along its longer axis. A tap or Enter places one end, the exit when the tile is ahead of a mouth that has none, else a mouth. The cursor label says which ("Mouth · Free", "Exit · Free") or why not. In the Large view one finger drags it and two move the view, as for belts.
+- **Shapes (not colour only):** half a belt tube that goes underground. The mouth is a round arch over the front half; the exit a flat-sided mound over the back half; each has a dark opening toward its tube. Ribs run on the visible half and freeze with belt ribs.
+- **Items** show going into a mouth's back and out of an exit's front, never underground.
+- **Pairing line:** a dashed `--brass-hi` line on a `--surface-0` underlay joins the pair when an end is hovered or selected, and while placing an exit or dragging. It does not animate.
+- **Unpaired:** warning badge at once, a "Why" line, and a "Not paired" alert after 10 s. The Inspector has a "Tunnel" row: the other end and the hidden tile count, or "Not paired".
+
 ## 7. Risks and open points
 
 1. Mire accent is yellow-green (`#b5e655`) so it is not confused with `--good` (`#7fd98f`).

@@ -19,7 +19,7 @@ Old planets keep running; bloodlines and blueprints travel with you (soft presti
 
 ## 2. Pillars
 
-1. **Every production machine is a creature.** No plain production buildings; belts, splitters, mergers and the depot tiles in 8.3 only move or store things. **[CONFIRMED]**
+1. **Every production machine is a creature.** No plain production buildings; belts, splitters, mergers, the Burrow pair (8.1) and the depot tiles in 8.3 only move or store things. **[CONFIRMED]** (the Burrow added by user decision 2027-01-01)
 2. **From farm to factory.** Catch, feed, rig, breed, launch, tribute: each step adds one layer. **[CONFIRMED]**
 3. **Planets need each other.** Each planet has its own ores, species and diets; tribute needs goods from more than one world. **[CONFIRMED]**
 4. **Pressure without game over.** The shield drains slowly; shortfalls escalate in steps. **[CONFIRMED]**
@@ -118,6 +118,12 @@ Tier 3 is the reward for completing tribute tier 3 **[CONFIRMED 2026-12-28]** (n
 - Top-down square grid with belts, splitter and merger. **[CONFIRMED]** 12 × 8 per planet to start. A belt tile holds at most 2 items. **[PROVISIONAL]**
 - Completing tier 2 grows both worlds to 12 × 12, with new rows at the bottom and two new deposits each (Ember: coal (1,9), ore (1,10); Mire: spore beds (1,9), (1,10)). **[CONFIRMED 2026-12-28]** (numbers **[PROVISIONAL]**)
 - Grid, belt, build UI, filter tile and save code are copied from Kitchen Line as new files. **[CONFIRMED]**
+- **Burrow** (underground belt pair): a mouth and an exit, two non-creature tiles that only move items, so that lines can cross. **[CONFIRMED 2027-01-01]**
+  - At most 4 hidden tiles between the two ends. **[PROVISIONAL]**
+  - Pairing follows from the grid and is not stored: the nearest end ahead of a mouth that has the same facing decides (an exit pairs, another mouth means no exit). Ends facing other ways are ignored, so tunnels cross. Neither end can stand on a deposit.
+  - The mouth takes items from behind only; the exit takes nothing from the surface. An unpaired mouth keeps its items and stalls. Rotating or removing an end returns the items in that end to stock.
+  - Each end holds 2 items like a belt tile and nothing is held in between, so crossing takes one belt step at any length and throughput equals a belt. **[PROVISIONAL]**
+  - Free, available from the start. **[PROVISIONAL]**
 
 ### 8.2 Harness connections
 
@@ -299,7 +305,7 @@ Gaps the design left open, accepted with the first-playable plan. All **[PROVISI
 
 - **D1** Essence is a single global counter, not a stock item.
 - **D2** A penned mole drops coal and ore alternately (content list `penDrops`); a grub drops spores.
-- **D3** Splitter, merger, filter, intake, dispenser and altar are free. Removing a harness refunds 100% (a tier 2 harness also gives back its upgrade items and essence) and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
+- **D3** Splitter, merger, filter, Burrow, intake, dispenser and altar are free. Removing a harness refunds 100% (a tier 2 harness also gives back its upgrade items and essence) and its buffers go to planet stock. Traps: the first free-allowance traps per planet are free, further ones cost 5 ingots; removal refunds the price only for the bought ones, and the bait held goes back to stock.
 - **D4** Replaced 2026-12-18: traps are grid buildings (section 6). Until then they lived in the pen panel as slots. The pen panel keeps creatures, eggs, breeding, the trough and essence, and shows the traps as a read-only summary with a "Show" button.
 - **D5** The ship runs its route by itself once repaired. Default manifest Ember to Mire: coal 10 + ingot 8 (a Mire harness costs 4 shipped ingots); Mire to Ember: cloth 40. Rime's default manifest: resin 15, cloth 15, shroud 15 **[CONFIRMED 2026-12-28]** (number **[PROVISIONAL]**); goods left off it stay on Rime. The ship leaves early once every quota is loaded (so the default Ember trip goes with 18 cargo, not after 60 s) **[PROVISIONAL, 2026-12-06]**.
 - **D6** Away 2 hours or less: feed meters stay as saved. Seals offered offline count toward tier progress. The Assessors' cut does not run offline. Lockdown is checked on return.
