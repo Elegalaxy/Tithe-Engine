@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { linesReceived } from '../content/assessors.ts'
 import { handleHotkey, confirmAction } from './actions.ts'
+import AlertsPanel from './AlertsPanel.tsx'
+import { shownAlerts } from './alerts.ts'
 import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { bootBrowser } from './boot.ts'
@@ -116,11 +118,14 @@ export default function App() {
   }, [store, uiStore, session])
 
   const ctx: Ctx = { store, ui: uiStore }
-  const viewRow = (
-    <div className="view-row">
-      <ZoomToggle ctx={ctx} ui={ui} />
-      <MarksToggle ctx={ctx} ui={ui} />
-    </div>
+  const gridTools = (
+    <>
+      <div className="view-row">
+        <ZoomToggle ctx={ctx} ui={ui} />
+        <MarksToggle ctx={ctx} ui={ui} />
+      </div>
+      <AlertsPanel ctx={ctx} snap={snap} ui={ui} />
+    </>
   )
   return (
     <main className="app" data-planet={active}>
@@ -138,7 +143,7 @@ export default function App() {
         onSettings={() => uiStore.set({ settingsOpen: true })}
         saveFailure={ui.save.failure}
       >
-        <PlanetTabs snap={snap} active={active} ui={uiStore} />
+        <PlanetTabs snap={snap} active={active} ui={uiStore} alerts={shownAlerts(ui.alerts)} />
       </TopBar>
       <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} planet={active} />
       <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />
@@ -146,7 +151,7 @@ export default function App() {
         <GridCanvas store={store} ui={uiStore} className={snap.state.shield.lockdown ? 'is-lockdown' : undefined} />
         {/* Outside the grid frame, where showing it cannot move or resize the canvas: under
             the grid on phones, at the top of the side column otherwise. */}
-        {phone && viewRow}
+        {phone && gridTools}
         <Inspector
           ctx={ctx}
           snap={snap}
@@ -157,7 +162,7 @@ export default function App() {
           onClose={focusGrid}
         />
         <aside className="side">
-          {!phone && viewRow}
+          {!phone && gridTools}
           <ShieldLedger store={store} snap={snap} planetName={store.defs.planets[active].name} />
           <SidePanel ctx={ctx} snap={snap} ui={ui} planet={active} />
         </aside>

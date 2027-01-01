@@ -312,6 +312,26 @@ body {
   font-size: var(--fs-xs);
 }
 
+/* Its line is reserved even with no alerts. */
+.planet-tab-alerts {
+  position: relative; /* anchors the visually hidden word */
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.planet-tab-alerts .icon {
+  color: var(--warn);
+}
+
+.planet-tab-alerts.is-none {
+  visibility: hidden;
+}
+
 .planet-tab:hover:not([aria-selected='true']):not([aria-disabled='true']) {
   background: var(--surface-2);
 }
@@ -395,6 +415,62 @@ body {
   justify-content: space-between;
   gap: var(--sp-3);
   min-width: 44px;
+}
+
+/* ---- Alerts: one button, and on demand a list that scrolls past eight rows ---- */
+.alerts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.btn.alerts-btn {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sp-2);
+}
+
+.alerts-count {
+  min-width: 3ch;
+  font-weight: 700;
+}
+
+.alerts-btn .btn-sub {
+  margin-left: auto;
+}
+
+.alerts-list {
+  max-height: calc(8 * 64px);
+  overflow-y: auto;
+}
+
+.alerts-list ul {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.btn.alert-row {
+  width: 100%;
+  height: 60px;
+}
+
+.alert-at {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.alert-why {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* ---- Panels, buttons, chips, key-value rows ---- */

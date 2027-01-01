@@ -314,7 +314,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
           </button>
           <button
             type="button"
-            className={isTrap ? 'btn tool-btn' : 'btn tool-btn is-wide'}
+            className="btn tool-btn is-wide"
             aria-disabled={pickReason !== null}
             onClick={() => {
               if (pickBuilding(ctx, b)) onClose()

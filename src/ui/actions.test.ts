@@ -5,7 +5,7 @@ import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import { depositAt } from '../sim/grid.ts'
 import type { Trap } from '../sim/types.ts'
-import { confirmAction, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showTrapAction } from './actions.ts'
+import { confirmAction, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showBuildingAction, showTrapAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -236,5 +236,22 @@ describe('build another', () => {
     expect(ctx.ui.get().tool).toBeNull()
     expect(ctx.ui.get().toast?.text).toMatch(/^Harness: Needs \d+ more /)
     expect(pickBuilding(ctx, belt)).toBe(true)
+  })
+})
+
+describe('jump to a building', () => {
+  it('switches planet, selects it and asks for the Inspector; ignores a locked planet', () => {
+    const state = createGame(DEFS, 'jump')
+    const store = createStore(DEFS, state, { now: () => 0, setTimer: () => undefined })
+    const ctx: Ctx = { store, ui: createUiStore({ setTimer: () => 0 }) }
+    const ember = store.getState().planets.ember.buildings[0]
+    ctx.ui.set({ tool: 'belt' })
+    store.getState().planets.mire.unlocked = true
+    ctx.ui.setPlanet('mire')
+    showBuildingAction(ctx, 'ember', ember.id)
+    expect(ctx.ui.get()).toMatchObject({ activePlanet: 'ember', selectedId: ember.id, inspectorRequest: { id: ember.id }, tool: null })
+    store.getState().planets.mire.unlocked = false
+    showBuildingAction(ctx, 'mire', ember.id)
+    expect(ctx.ui.get().activePlanet).toBe('ember')
   })
 })

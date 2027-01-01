@@ -59,7 +59,7 @@ Files: new `alerts.ts`, `uiState.ts`, `boot.ts`, `blockReason.ts`, `draw.ts`, `G
 
 Verify: tests per kind and timing; an unfed beetle shows the badge after 10 s. A slow line may flicker in the list; tune the two constants.
 
-### Q4. Alerts list and jump. Status: todo
+### Q4. Alerts list and jump. Status: done
 Files: new `AlertsPanel.tsx`, `App.tsx`, `PlanetTabs.tsx`, `actions.ts`, `styles.css`.
 1. Generalise `showTrapAction` to `showBuildingAction(planet, id)`.
 2. One fixed 44 px "Alerts" button with count in the side column; expands to rows by planet (name and reason), each jumps. Scrolls past 8 rows.
@@ -114,3 +114,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: Q1 done. Checked in the built app at 375 px: a copied north belt, the next belt faces north.
 - 2027-01-01: Q2 done. The toggle shares one row with Large tiles. Looked at 24, 28, 44 and 64 px tiles in the built app; no overlap also tested at 24, 29, 44 and 64.
 - 2027-01-01: Q3 done. A beetle with its ore belt removed got the clock badge in the built app. The stock limit check follows belts, splitters, mergers and filters. A problem not yet shown starts over if it clears; `persistence.ts` clears the tracker on load.
+- 2027-01-01: Q4 done. The alert count sits on a reserved second line of each planet tab. Jumped from Ember to a Mire trap in the built app at 320 px; tabs did not wrap. The list scrolling past eight rows is not checked in a browser.

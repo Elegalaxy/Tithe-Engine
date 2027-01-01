@@ -331,13 +331,24 @@ export function loadBaitAction(ctx: Ctx, at: Point): boolean {
   return ok
 }
 
+/** Go to a building on any unlocked planet, select it and bring up the Inspector. */
+export function showBuildingAction(ctx: Ctx, planet: PlanetId, id: number): void {
+  const p = ctx.store.getState().planets[planet]
+  if (!p.unlocked || !p.buildings.some((b) => b.id === id)) {
+    debugLog('[ui] inspector', 'ignored missing building', planet, id)
+    return
+  }
+  ctx.ui.setPlanet(planet)
+  ctx.ui.set({ selectedId: id, inspectorRequest: { id }, tool: null, drag: null })
+}
+
 /** Select a trap from the Pen or tutorial, and bring up its controls in the Inspector. */
 export function showTrapAction(ctx: Ctx, id: number): void {
   if (!ctx.store.getState().planets[planetOf(ctx)].buildings.some((b) => b.id === id && b.kind === 'trap')) {
     debugLog('[ui] inspector', 'ignored missing trap', planetOf(ctx), id)
     return
   }
-  ctx.ui.set({ selectedId: id, inspectorRequest: { id }, tool: null, drag: null })
+  showBuildingAction(ctx, planetOf(ctx), id)
 }
 
 export function breedAction(ctx: Ctx, a: number, b: number): boolean {
