@@ -4,6 +4,8 @@
 //   buildingWhy     the Inspector "Why" row: what is wrong with a building, or null
 // The sim's own `canPlace` / `missingItem` stay the single source of truth for the rules.
 
+import { burrowPartner, isBurrowEnd } from '../sim/burrow.ts'
+import type { BurrowEnd } from '../sim/burrow.ts'
 import { buildingAt, inBounds, missingItem, neighbor, placeCost } from '../sim/grid.ts'
 import { activeRecipe } from '../sim/harness.ts'
 import { intakeItems, riggedOn, waitingItem } from '../sim/intake.ts'
@@ -83,6 +85,10 @@ export function reasonText(reason: string, defs: Defs): string {
   const noStock = /^no (.+) in stock$/.exec(reason)
   if (noStock !== null) return `No ${itemName(defs, noStock[1])} in stock`
   switch (reason) {
+    case 'burrow too long':
+      return `Too long: a Burrow hides at most ${defs.tuning.logistics.burrowMaxHidden} tiles`
+    case 'burrow interrupted':
+      return 'Another Burrow end facing that way is in between'
     case 'ship not repaired':
       return 'Repair the ship first'
     case 'rime not charted':
@@ -149,6 +155,18 @@ export function paletteReason(state: GameState, defs: Defs, planet: PlanetId, ki
   return null
 }
 
+/** What is wrong with a Burrow end: no other end, or (a mouth) an exit with no room. */
+function burrowWhy(state: GameState, defs: Defs, planet: PlanetId, b: BurrowEnd): string | null {
+  const max = defs.tuning.logistics.burrowMaxHidden
+  const other = burrowPartner(state.planets[planet], b, max)
+  if (other === null) {
+    const facing = `facing ${dirName(b.dir)}, with at most ${max} tiles between`
+    return b.kind === 'burrow' ? `No exit: place a Burrow ahead of it, ${facing}.` : `No mouth: place a Burrow behind it, ${facing}.`
+  }
+  if (b.kind === 'burrow' && b.status === 'blocked') return `The exit at ${other.x}, ${other.y} is full: clear what is ahead of it.`
+  return null
+}
+
 /** The Inspector "Why" row for a building, or null when there is nothing to explain. */
 export function buildingWhy(state: GameState, defs: Defs, planet: PlanetId, b: Building): string | null {
   if (b.kind === 'trap') {
@@ -161,6 +179,11 @@ export function buildingWhy(state: GameState, defs: Defs, planet: PlanetId, b: B
       if (why !== null) return why
     }
     return null
+  }
+  if (isBurrowEnd(b)) {
+    const why = burrowWhy(state, defs, planet, b)
+    // A blocked exit is explained like a belt, by what it faces.
+    if (why !== null || b.kind === 'burrow' || b.status !== 'blocked') return why
   }
   switch (b.status) {
     case 'noRecipe':

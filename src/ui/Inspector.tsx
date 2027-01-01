@@ -6,6 +6,8 @@
 
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { burrowPartner, isBurrowEnd } from '../sim/burrow.ts'
+import type { BurrowEnd } from '../sim/burrow.ts'
 import { intakeItems } from '../sim/intake.ts'
 import { DEFAULT_INTAKE_LIMIT, MAX_INTAKE_LIMIT } from '../sim/constants.ts'
 import type { Building, BuildingStatus, Defs, ItemId, PlanetId } from '../sim/types.ts'
@@ -81,6 +83,23 @@ function Row({ k, children }: { k: string; children: ReactNode }) {
       <dt>{k}</dt>
       <dd>{children}</dd>
     </div>
+  )
+}
+
+/** Where the other end of this Burrow is. */
+function Tunnel({ defs, snap, b, planet }: { defs: Defs; snap: Snapshot; b: BurrowEnd; planet: PlanetId }) {
+  const other = burrowPartner(snap.state.planets[planet], b, defs.tuning.logistics.burrowMaxHidden)
+  if (other === null) return <>Not paired</>
+  const hidden = Math.abs(other.x - b.x) + Math.abs(other.y - b.y) - 1
+  return (
+    <>
+      {b.kind === 'burrow' ? 'Exit' : 'Mouth'} at{' '}
+      <span className="num">
+        {other.x}, {other.y}
+      </span>
+      {' · '}
+      <span className="num">{hidden}</span> hidden
+    </>
   )
 }
 
@@ -229,7 +248,7 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
   const def = defs.buildings[b.kind]
   const st = STATUS[b.status] ?? { icon: 'noRecipe' as IconName, text: b.status, tone: 'muted' as const }
   const why = buildingWhy(snap.state, defs, planet, b)
-  const pickReason = paletteReason(snap.state, defs, planet, b.kind)
+  const pickReason = paletteReason(snap.state, defs, planet, b.kind === 'burrowExit' ? 'burrow' : b.kind)
   const isTrap = b.kind === 'trap'
   const plainRefund = costText(defs, def?.cost[planet] ?? {})
   const bought = b.kind === 'harness' ? defs.tuning.harness.upgrades.slice(0, b.tier - 1) : []
@@ -274,6 +293,11 @@ export default function Inspector({ ctx, snap, selectedId, focusRequest, planet,
               <span aria-hidden="true">{DIR_ARROW[b.dir]} </span>
               {dirName(b.dir)}
             </Row>
+            {isBurrowEnd(b) && (
+              <Row k="Tunnel">
+                <Tunnel defs={defs} snap={snap} b={b} planet={planet} />
+              </Row>
+            )}
             <Row k="Holding">
               <Held defs={defs} items={heldItems(b)} />
             </Row>

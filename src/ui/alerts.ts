@@ -1,12 +1,12 @@
-// Problem tracking (QoL plan Q3): which creatures and traps are stuck, on every unlocked planet. Pure.
+// Problem tracking (QoL plan Q3): which creatures, traps and Burrow ends are stuck, on every unlocked planet. Pure.
 //   problemsNow  what is wrong this instant: a dormant, starved, blocked or recipe-less harness, and a trap
-//                that is out of bait or holds a catch with the pen full. A harness held back only by an
+//                that is out of bait or holds a catch with the pen full, and a Burrow end with no other end. A harness held back only by an
 //                Intake stock limit is doing what it was told, so it is not a problem.
 //   trackAlerts  debounces that list: a problem is shown after ALERT_SHOW_TICKS of game time without a
 //                break, and a shown one is dropped after ALERT_CLEAR_TICKS clear (a removed building at once).
 // The tracker lives in the ui store, never in the save; a load resets it.
 
-import { burrowPartner } from '../sim/burrow.ts'
+import { burrowPartner, isBurrowEnd } from '../sim/burrow.ts'
 import { buildingAt, neighbor } from '../sim/grid.ts'
 import { side2Dir } from '../sim/harness.ts'
 import { riggedOn, waitingItem } from '../sim/intake.ts'
@@ -20,7 +20,7 @@ export const ALERT_SHOW_TICKS = 100
 /** Game ticks a shown problem must stay clear before it is dropped (3 s). */
 export const ALERT_CLEAR_TICKS = 30
 
-export type ProblemKind = 'dormant' | 'starved' | 'blocked' | 'noRecipe' | 'penFull' | 'needsBait'
+export type ProblemKind = 'dormant' | 'starved' | 'blocked' | 'noRecipe' | 'penFull' | 'needsBait' | 'unpaired'
 
 export type Problem = {
   planet: PlanetId
@@ -93,6 +93,10 @@ function problemOf(state: GameState, defs: Defs, planet: PlanetId, b: Building):
     if (status === 'penFull') return { kind: 'penFull', missing: [] }
     // Bait loaded but not ticked yet (a paused game) is not short of bait.
     return status === 'waitingBait' && b.buffer < defs.tuning.trap.baitCost ? { kind: 'needsBait', missing: [] } : null
+  }
+  if (isBurrowEnd(b)) {
+    const other = burrowPartner(state.planets[planet], b, defs.tuning.logistics.burrowMaxHidden)
+    return other === null ? { kind: 'unpaired', missing: [] } : null
   }
   if (b.kind !== 'harness') return null
   const creature = riggedOn(state, b)

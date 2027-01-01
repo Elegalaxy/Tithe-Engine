@@ -66,8 +66,8 @@ describe('reasonText', () => {
 })
 
 describe('paletteReason', () => {
-  it('lists the nine placeable kinds in order (trap is hotkey 9)', () => {
-    expect(paletteKinds(DEFS)).toEqual(['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap'])
+  it('lists the ten placeable kinds in order (trap is hotkey 9, the Burrow 0)', () => {
+    expect(paletteKinds(DEFS)).toEqual(['belt', 'splitter', 'merger', 'filter', 'intake', 'dispenser', 'altar', 'harness', 'trap', 'burrow'])
   })
 
   it('is null for affordable entries and names the shortfall otherwise', () => {

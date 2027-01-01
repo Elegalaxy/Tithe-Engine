@@ -26,6 +26,7 @@ function opposite(dir: Dir): Dir {
 export function outputsToward(b: Building, out: Dir): boolean {
   switch (b.kind) {
     case 'belt':
+    case 'burrowExit':
     case 'merger':
     case 'dispenser':
       return b.dir === out

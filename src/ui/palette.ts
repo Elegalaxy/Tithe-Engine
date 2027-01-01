@@ -1,5 +1,5 @@
 // Palette order (plan Step 18): the buildings the player can place, in hotkey order
-// (1 = belt ... 8 = harness, 9 = trap). Kinds the content does not define are skipped, so the
+// (1 = belt ... 8 = harness, 9 = trap, 0 = Burrow; the Burrow exit has no entry, the tool chooses it). Kinds the content does not define are skipped, so the
 // list keeps working as the sim's building set grows.
 
 import { placeCost, trapCount } from '../sim/grid.ts'
@@ -16,6 +16,7 @@ export const PALETTE_ORDER: readonly BuildingKind[] = [
   'altar',
   'harness',
   'trap',
+  'burrow',
 ]
 
 export function paletteKinds(defs: Defs): BuildingKind[] {
@@ -33,6 +34,8 @@ export const KIND_ICON: Record<string, IconName> = {
   altar: 'altar',
   harness: 'harness',
   trap: 'trap',
+  burrow: 'burrow',
+  burrowExit: 'burrow',
 }
 
 export type PaletteCost = {

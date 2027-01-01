@@ -1,4 +1,4 @@
-// The Alerts button (QoL plan Q4): how many creatures and traps are stuck on any planet, and on
+// The Alerts button (QoL plan Q4): how many creatures, traps and Burrow ends are stuck on any planet, and on
 // demand one row per problem, grouped by planet, that jumps to the building. The button keeps one
 // size whatever the count; nothing is toasted or announced.
 
@@ -20,6 +20,7 @@ const KIND: Record<ProblemKind, { icon: IconName; word: string }> = {
   noRecipe: { icon: 'noRecipe', word: 'No recipe' },
   penFull: { icon: 'warning', word: 'Pen full' },
   needsBait: { icon: 'clock', word: 'Needs bait' },
+  unpaired: { icon: 'warning', word: 'Not paired' },
 }
 
 export default function AlertsPanel({ ctx, snap, ui }: { ctx: Ctx; snap: Snapshot; ui: UiState }) {

@@ -14,7 +14,7 @@ export function pastSlop(from: Spot, to: Spot): boolean {
 
 /**
  * CSS `touch-action` of the grid canvas. In the large view one finger moves the view, except
- * with the Belt tool, where it lays belts. It has to be in place before a touch begins.
+ * with the Belt or Burrow tool, where it drags them out. It has to be in place before a touch begins.
  */
 export function gridTouchAction(large: boolean, belt: boolean): 'pan-x pan-y' | 'none' {
   return large && !belt ? 'pan-x pan-y' : 'none'

@@ -4,10 +4,11 @@
 // agree. No DOM and no React in here. All footprints are 1 x 1. With no tool picked, the
 // label names the tile under the cursor (`tileInfo`), so deposits and open ground are readable.
 
+import { burrowKindFor, burrowPartner, isBurrowEnd } from '../../sim/burrow.ts'
 import { buildingAt, canPlace, depositAt, inBounds, neighbor, placeCost, tileIndex } from '../../sim/grid.ts'
 import type { PlaceCommand, Point } from '../../sim/grid.ts'
 import { TICKS_PER_SECOND } from '../../sim/constants.ts'
-import type { BuildingKind, Defs, Dir, GameState, ItemId, PlanetId, Trap } from '../../sim/types.ts'
+import type { Building, BuildingKind, Defs, Dir, GameState, ItemId, PlanetId, Trap } from '../../sim/types.ts'
 import { trapStatus } from '../../sim/traps.ts'
 import { reasonText } from '../blockReason.ts'
 import { guideGhosts, spotTile } from '../guide.ts'
@@ -105,6 +106,50 @@ export function planBeltDrag(
   return { path, place, skipped, cost, reason }
 }
 
+/** The tools that lay by dragging: the drag starts on press and commits on release. */
+export function isDragTool(tool: BuildingKind | null): boolean {
+  return tool === 'belt' || tool === 'burrow'
+}
+
+export type BurrowPlan = {
+  /** The exit tile: `to` brought into line with the mouth. */
+  end: Point
+  dir: Dir
+  /** Mouth then exit. */
+  place: PlaceCommand[]
+  /** Tiles between the two ends. */
+  hidden: number
+  /** Why the pair cannot be placed, or null. */
+  reason: string | null
+}
+
+/**
+ * Plan a Burrow drag: a mouth at `from` and its exit toward `to`, in a straight line along the longer axis
+ * (horizontal on a tie), both facing that way. All-or-nothing. Null when the drag never left its tile.
+ */
+export function planBurrowDrag(state: GameState, defs: Defs, planet: PlanetId, from: Point, to: Point): BurrowPlan | null {
+  const across = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
+  const end = across ? { x: to.x, y: from.y } : { x: from.x, y: to.y }
+  const length = Math.abs(end.x - from.x) + Math.abs(end.y - from.y)
+  if (length === 0) return null
+  const dir = dirBetween(from, end)
+  const place: PlaceCommand[] = [
+    { type: 'place', planet, kind: 'burrow', x: from.x, y: from.y, dir },
+    { type: 'place', planet, kind: 'burrowExit', x: end.x, y: end.y, dir },
+  ]
+  const p = state.planets[planet]
+  let reason: string | null = null
+  if (length - 1 > defs.tuning.logistics.burrowMaxHidden) reason = 'burrow too long'
+  else reason = canPlace(state, defs, place[0]) ?? canPlace(state, defs, place[1])
+  if (reason === null) {
+    // A same-facing end between the two would take the pairing.
+    const between = lPath(from, end).slice(1, -1)
+    const inTheWay = p.buildings.some((b) => isBurrowEnd(b) && b.dir === dir && between.some((t) => t.x === b.x && t.y === b.y))
+    if (inTheWay) reason = 'burrow interrupted'
+  }
+  return { end, dir, place, hidden: length - 1, reason }
+}
+
 export type GhostPiece = {
   kind: BuildingKind
   x: number
@@ -124,6 +169,8 @@ export type Overlay = {
   label: { text: string; ok: boolean; info?: boolean; at: Point } | null
   /** Selected building tile. */
   selection: Point | null
+  /** Burrow pairs to join with a dashed line: the selected or hovered end, and the one being placed. */
+  tunnels: { from: Point; to: Point }[]
   /** Tile of the building under the cursor (select mode), drawn as a hover outline. */
   hover: Point | null
   /** Keyboard cursor tile (drawn so it can be seen). */
@@ -190,6 +237,11 @@ export function tileInfo(state: GameState, defs: Defs, planetId: PlanetId, x: nu
     if (c !== undefined) text += `: ${defs.species[c.species]?.name ?? c.species}`
   }
   if (b.kind === 'trap') return trapInfo(state, defs, planetId, b)
+  if (isBurrowEnd(b)) {
+    const other = burrowPartner(planet, b, defs.tuning.logistics.burrowMaxHidden)
+    const word = b.kind === 'burrow' ? 'exit' : 'mouth'
+    return other === null ? `${text}: no ${word} yet` : `${text}: ${word} at ${other.x}, ${other.y}`
+  }
   if (deposit !== null) text += ` on a ${depositName(defs, deposit).toLowerCase()}`
   return text
 }
@@ -206,11 +258,21 @@ export function cursorAnnouncement(state: GameState, defs: Defs, ui: UiState): s
 }
 
 export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overlay {
-  const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), spotTile: spotTile(state, ui), label: null, selection: null, hover: null, keyCursor: null, clickable: false }
+  const o: Overlay = { ghosts: [], guides: guideGhosts(state, ui), spotTile: spotTile(state, ui), label: null, selection: null, tunnels: [], hover: null, keyCursor: null, clickable: false }
   const planet = state.planets[ui.activePlanet]
+  const maxHidden = defs.tuning.logistics.burrowMaxHidden
+  /** Join a Burrow end to the other one, if `b` is an end and has one. */
+  const join = (b: Building | undefined): void => {
+    if (b === undefined || !isBurrowEnd(b)) return
+    const other = burrowPartner(planet, b, maxHidden)
+    if (other === null) return
+    const [mouth, exit] = b.kind === 'burrow' ? [b, other] : [other, b]
+    o.tunnels.push({ from: { x: mouth.x, y: mouth.y }, to: { x: exit.x, y: exit.y } })
+  }
   if (ui.selectedId !== null) {
     const sel = planet.buildings.find((b) => b.id === ui.selectedId)
     if (sel !== undefined) o.selection = { x: sel.x, y: sel.y }
+    join(sel)
   }
   const c = ui.cursor
   if (c === null || !inBounds(planet, c.x, c.y)) return o
@@ -221,6 +283,7 @@ export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overl
     if (underId !== null) {
       o.hover = { x: c.x, y: c.y }
       o.clickable = true
+      if (underId !== ui.selectedId) join(planet.buildings.find((b) => b.id === underId))
     }
     if (ui.drag === null) {
       const text = tileInfo(state, defs, ui.activePlanet, c.x, c.y)
@@ -250,12 +313,33 @@ export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overl
     return o
   }
 
-  const cmd: PlaceCommand = { type: 'place', planet: ui.activePlanet, kind, x: c.x, y: c.y, dir: ui.dir }
+  if (kind === 'burrow' && ui.drag !== null) {
+    const plan = planBurrowDrag(state, defs, ui.activePlanet, ui.drag.from, c)
+    if (plan !== null) {
+      const status = plan.reason === null ? 'ok' : 'bad'
+      for (const q of plan.place) o.ghosts.push({ kind: q.kind, x: q.x, y: q.y, dir: q.dir, status })
+      o.tunnels.push({ from: ui.drag.from, to: plan.end })
+      o.label =
+        plan.reason === null
+          ? { text: `✓ Burrow · ${plan.hidden} hidden · ${costText(defs, {})}`, ok: true, at: c }
+          : { text: `✕ ${reasonText(plan.reason, defs)}`, ok: false, at: c }
+      return o
+    }
+  }
+
+  // The Burrow tool places whichever end the tile calls for.
+  const placed = kind === 'burrow' ? burrowKindFor(planet, c.x, c.y, ui.dir, maxHidden) : kind
+  const cmd: PlaceCommand = { type: 'place', planet: ui.activePlanet, kind: placed, x: c.x, y: c.y, dir: ui.dir }
   const reason = canPlace(state, defs, cmd)
-  o.ghosts.push({ kind, x: c.x, y: c.y, dir: ui.dir, status: reason === null ? 'ok' : 'bad' })
+  o.ghosts.push({ kind: placed, x: c.x, y: c.y, dir: ui.dir, status: reason === null ? 'ok' : 'bad' })
+  const end = placed === 'burrow' ? 'Mouth · ' : placed === 'burrowExit' ? 'Exit · ' : ''
+  if (placed === 'burrowExit') {
+    const mouth = burrowPartner(planet, { kind: 'burrowExit', x: c.x, y: c.y, dir: ui.dir }, maxHidden)
+    if (mouth !== null) o.tunnels.push({ from: { x: mouth.x, y: mouth.y }, to: c })
+  }
   o.label =
     reason === null
-      ? { text: `✓ ${costText(defs, placeCost(state, defs, ui.activePlanet, kind))}`, ok: true, at: c }
+      ? { text: `✓ ${end}${costText(defs, placeCost(state, defs, ui.activePlanet, placed))}`, ok: true, at: c }
       : { text: `✕ ${reasonText(reason, defs)}`, ok: false, at: c }
   return o
 }

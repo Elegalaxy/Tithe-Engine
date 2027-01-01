@@ -1,5 +1,5 @@
 // Keyboard mapping (plan Step 18), kept pure so it can be unit-tested without a DOM.
-// 1-9 pick palette entries 1..9 (0 = entry 10, none yet). Q builds another, M toggles item marks, R rotates, X or Delete or Backspace
+// 1-9 pick palette entries 1..9 (0 = entry 10, the Burrow). Q builds another, M toggles item marks, R rotates, X or Delete or Backspace
 // removes, Esc cancels, Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, arrows
 // move the tile cursor, Enter places or selects, Space activates focused buttons or places
 // while the grid has focus and a tool is active. Otherwise Space pauses (see App.tsx).

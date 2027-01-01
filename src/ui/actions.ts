@@ -3,11 +3,12 @@
 // it refuses, or short feedback (placed, removed, undone). No DOM in here, so it is tested with
 // a plain game store and ui store.
 
+import { burrowKindFor } from '../sim/burrow.ts'
 import { buildingAt, depositAt, inBounds } from '../sim/grid.ts'
 import type { Point } from '../sim/grid.ts'
 import type { Building, BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
-import { planBeltDrag, stepTile } from './canvas/input.ts'
+import { planBeltDrag, planBurrowDrag, stepTile } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
 import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
@@ -59,12 +60,14 @@ export function selectTool(ctx: Ctx, tool: BuildingKind | null): void {
  */
 export function pickBuilding(ctx: Ctx, b: Building): boolean {
   const { ui, store } = ctx
-  const why = paletteReason(store.getState(), store.defs, planetOf(ctx), b.kind)
+  // An exit has no palette entry: the Burrow tool places both ends.
+  const kind = b.kind === 'burrowExit' ? 'burrow' : b.kind
+  const why = paletteReason(store.getState(), store.defs, planetOf(ctx), kind)
   if (why !== null) {
-    ui.showToast(`${kindName(ctx, b.kind)}: ${why}`)
+    ui.showToast(`${kindName(ctx, kind)}: ${why}`)
     return false
   }
-  ui.set({ tool: b.kind, dir: b.dir, drag: null, selectedId: null, sideTab: 'build' })
+  ui.set({ tool: kind, dir: b.dir, drag: null, selectedId: null, sideTab: 'build' })
   return true
 }
 
@@ -84,9 +87,13 @@ export function placeAt(ctx: Ctx, at: Point): boolean {
   const { ui, store } = ctx
   const { tool, dir } = ui.get()
   if (tool === null) return false
-  const ok = report(ctx, store.dispatch({ type: 'place', planet: planetOf(ctx), kind: tool, x: at.x, y: at.y, dir }))
+  const planet = planetOf(ctx)
+  // The Burrow tool places the exit when the tile is ahead of a mouth that is looking for one.
+  const max = store.defs.tuning.logistics.burrowMaxHidden
+  const kind = tool === 'burrow' ? burrowKindFor(store.getState().planets[planet], at.x, at.y, dir, max) : tool
+  const ok = report(ctx, store.dispatch({ type: 'place', planet, kind, x: at.x, y: at.y, dir }))
   // Belts are laid in runs (the canvas is the feedback) and repeats of one message are noise.
-  const text = `Placed ${kindName(ctx, tool)}`
+  const text = `Placed ${kindName(ctx, kind)}`
   if (ok && tool !== 'belt' && ui.get().toast?.text !== text) ui.showToast(text, 'info')
   return ok
 }
@@ -140,13 +147,23 @@ export function beginDrag(ctx: Ctx, from: Point): void {
   ctx.ui.set({ drag: { from } })
 }
 
-/** Commit the belt drag as ONE action (one undo entry); all-or-nothing. */
+/** Commit a belt or Burrow drag as ONE action (one undo entry); all-or-nothing. */
 export function endDrag(ctx: Ctx): boolean {
   const { ui, store } = ctx
   const drag = ui.get().drag
   const to = ui.get().cursor
   ui.set({ drag: null })
   if (drag === null || to === null) return false
+  if (ui.get().tool === 'burrow') {
+    const pair = planBurrowDrag(store.getState(), store.defs, planetOf(ctx), drag.from, to)
+    // A tap places one end.
+    if (pair === null) return placeAt(ctx, drag.from)
+    if (pair.reason !== null) {
+      ui.showToast(reasonText(pair.reason, store.defs))
+      return false
+    }
+    return report(ctx, store.dispatchGroup(pair.place, 'Place Burrow'))
+  }
   const plan = planBeltDrag(store.getState(), store.defs, planetOf(ctx), drag.from, to, ui.get().dir)
   if (plan.reason !== null) {
     ui.showToast(reasonText(plan.reason, store.defs))

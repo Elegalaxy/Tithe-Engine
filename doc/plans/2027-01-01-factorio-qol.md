@@ -89,7 +89,7 @@ Files: `sim/types.ts`, new `sim/burrow.ts`, `tick.ts`, `order.ts`, `transfer.ts`
 
 Verify: pairing in 4 facings, at and over max length, crossing; items conserved; throughput equals a belt; undo restores the hash; old saves load; bot output unchanged except hashes.
 
-### B2. Burrow: build, draw, touch. Status: todo
+### B2. Burrow: build, draw, touch. Status: done
 1. One palette entry on key `0` (the last free digit); the exit is chosen automatically behind a mouth.
 2. Drag places mouth and exit as one undo entry (the main touch gesture); the Large view drag handling covers it. Belt drag is unchanged.
 3. Mouth and exit have different shapes; items are hidden underground; a dashed line shows the pair on hover or selection.
@@ -117,3 +117,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: Q4 done. The alert count sits on a reserved second line of each planet tab. Jumped from Ember to a Mire trap in the built app at 320 px; tabs did not wrap. The list scrolling past eight rows is not checked in a browser.
 - 2027-01-01: Q5 done. A rate needs a flow sample at least 1 minute old, so the first minute or two shows dashes. Run on `?layout=ingotLine` in the built app at 320 px with no sideways scroll.
 - 2027-01-01: B1 done. Behaviour built at save v5 first: golden hash, the 8 h offline results of the new v5 fixtures and both 20-seed bot runs were unchanged; then v6 (golden hash moved because `version` is in the state; bot output and offline results still the same). Rotating one end sends that end's items to stock. Dev layout `?layout=burrowDemo`; no way to build one before B2.
+- 2027-01-01: B2 done. Key 0 picks the Burrow; a slanted drag is brought into line along its longer axis; an unpaired end shows a warning badge at once and an alert after 10 s. In the built app at 375 px, synthetic touch events: drag in Fit and Large, tap for a single mouth, two fingers move the Large view and place nothing; pairing line, Tunnel row and the alert seen; no sideways scroll at 375 or 320 px. Reduced motion was not checked in the browser (the burrow ribs use the same frozen clock as belt ribs), nor was a real phone.

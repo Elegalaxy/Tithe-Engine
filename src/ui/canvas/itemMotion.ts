@@ -56,8 +56,10 @@ export function createItemMotion(): ItemMotion {
       const seen = new Set<number>()
       const step = maxTravel(dtMs, speed, beltPeriodTicks)
       for (const b of planet.buildings) {
-        if (b.kind !== 'belt') continue
-        for (const slot of [0, 1] as const) {
+        // In a Burrow only the half above ground shows: into the mouth's back, out of the exit's front.
+        const shown: readonly (0 | 1)[] = b.kind === 'belt' ? [0, 1] : b.kind === 'burrow' ? [0] : b.kind === 'burrowExit' ? [1] : []
+        if (b.kind !== 'belt' && b.kind !== 'burrow' && b.kind !== 'burrowExit') continue
+        for (const slot of shown) {
           const item = b.slots[slot]
           if (item === null || item === undefined) continue
           const target = slotTarget(b.x, b.y, b.dir, slot)

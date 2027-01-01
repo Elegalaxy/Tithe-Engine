@@ -13,6 +13,8 @@
 
 import { SHAPES, itemIconName } from '../art/shapes.ts'
 import type { IconName } from '../art/shapes.ts'
+import { burrowPartner, isBurrowEnd } from '../../sim/burrow.ts'
+import type { BurrowEnd } from '../../sim/burrow.ts'
 import { hungerState } from '../../sim/creatures.ts'
 import { PLANET_IDS } from '../../sim/types.ts'
 import type { Building, BuildingKind, BuildingStatus, Creature, Defs, Dir, PlanetId, PlanetState } from '../../sim/types.ts'
@@ -528,6 +530,11 @@ function clampBand(ctx: CanvasRenderingContext2D, tile: number, p: Palette, y: n
   ctx.strokeRect(x + 0.5, tile * y - h / 2 + 0.5, w - 1, h - 1)
 }
 
+/** A belt is clamped where it meets a node; running on into a belt or a mouth's back is the same tube. */
+function clampsFront(front: Building | undefined, dir: Dir): boolean {
+  return front !== undefined && front.kind !== 'belt' && !(front.kind === 'burrow' && front.dir === dir)
+}
+
 /** Belt tube without ribs (ribs and stall overlays are per-frame). Also used for ghosts. */
 function drawBeltBody(ctx: CanvasRenderingContext2D, at: (x: number, y: number) => Building | undefined, b: Extract<Building, { kind: 'belt' }>, tile: number, p: Palette): void {
   const cx = b.x * tile + tile / 2
@@ -562,11 +569,12 @@ function drawBeltBody(ctx: CanvasRenderingContext2D, at: (x: number, y: number) 
     ctx.beginPath()
     ctx.arc(-tile / 2, -tile / 2, rIn, 0, Math.PI / 2)
     ctx.stroke()
-    if (front !== undefined && front.kind !== 'belt') clampBand(ctx, tile, p, -0.46)
+    if (clampsFront(front, b.dir)) clampBand(ctx, tile, p, -0.46)
   } else {
     tubeSegment(ctx, tile, p, -0.5, 0.5)
-    if (front !== undefined && front.kind !== 'belt') clampBand(ctx, tile, p, -0.46)
-    if (back !== undefined && back.kind !== 'belt') clampBand(ctx, tile, p, 0.46)
+    if (clampsFront(front, b.dir)) clampBand(ctx, tile, p, -0.46)
+    // An exit that runs on into this belt is the same tube.
+    if (back !== undefined && back.kind !== 'belt' && !(back.kind === 'burrowExit' && back.dir === b.dir)) clampBand(ctx, tile, p, 0.46)
   }
   ctx.restore()
 }
@@ -611,6 +619,65 @@ function drawRibs(ctx: CanvasRenderingContext2D, at: (x: number, y: number) => B
       ctx.restore()
     }
   }
+  ctx.restore()
+}
+
+/** Ribs on the half of a Burrow end that is above ground (back of a mouth, front of an exit). */
+function drawBurrowRibs(ctx: CanvasRenderingContext2D, b: BurrowEnd, tile: number, p: Palette, phase: number): void {
+  ctx.save()
+  ctx.translate(b.x * tile + tile / 2, b.y * tile + tile / 2)
+  ctx.rotate((b.dir * Math.PI) / 2)
+  ctx.beginPath()
+  ctx.rect(-tile / 2, b.kind === 'burrow' ? tile * 0.04 : -tile / 2, tile, tile * 0.46)
+  ctx.clip()
+  ctx.strokeStyle = p.beltRib
+  ctx.lineWidth = Math.max(1.5, tile / 20)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (let k = 0; k < RIBS_PER_TILE; k += 1) {
+    ctx.save()
+    ctx.translate(0, tile * (0.5 - (k + phase) / RIBS_PER_TILE))
+    chevron(ctx, tile)
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+/**
+ * A Burrow end: half a belt tube that goes underground. The shapes differ, not just the colour: a mouth is a
+ * round arch over its front half, an exit a flat-sided mound over its back half, each with a dark opening
+ * toward the tube.
+ */
+function drawBurrow(ctx: CanvasRenderingContext2D, b: BurrowEnd, tile: number, p: Palette): void {
+  ctx.save()
+  ctx.translate(b.x * tile + tile / 2, b.y * tile + tile / 2)
+  ctx.rotate((b.dir * Math.PI) / 2)
+  const mouth = b.kind === 'burrow'
+  tubeSegment(ctx, tile, p, mouth ? 0 : -0.5, mouth ? 0.5 : 0)
+  ctx.fillStyle = p.beltSheath
+  ctx.strokeStyle = p.brass
+  ctx.lineWidth = Math.max(2, tile / 16)
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  if (mouth) {
+    ctx.arc(0, tile * 0.04, tile * 0.4, Math.PI, TAU)
+  } else {
+    ctx.moveTo(-tile * 0.4, -tile * 0.04)
+    ctx.lineTo(tile * 0.4, -tile * 0.04)
+    ctx.lineTo(tile * 0.4, tile * 0.16)
+    ctx.lineTo(tile * 0.16, tile * 0.4)
+    ctx.lineTo(-tile * 0.16, tile * 0.4)
+    ctx.lineTo(-tile * 0.4, tile * 0.16)
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = p.itemOutline
+  ctx.beginPath()
+  if (mouth) ctx.arc(0, tile * 0.04, tile * 0.22, Math.PI, TAU)
+  else ctx.rect(-tile * 0.22, -tile * 0.04, tile * 0.44, tile * 0.16)
+  ctx.closePath()
+  ctx.fill()
   ctx.restore()
 }
 
@@ -1124,6 +1191,10 @@ function drawBuildingBody(ctx: CanvasRenderingContext2D, b: Building, tile: numb
       break
     case 'trap':
       drawTrapBody(ctx, b, tile, p)
+      break
+    case 'burrow':
+    case 'burrowExit':
+      drawBurrow(ctx, b, tile, p)
       break
     default:
       drawPlaceholder(ctx, b, tile, p)
@@ -1723,6 +1794,7 @@ export function drawScene(
 
   const env: Env = { tile, p, t: tt, layers: opts.layers, dpr }
   for (const b of planet.buildings) {
+    if (isBurrowEnd(b)) drawBurrowRibs(ctx, b, tile, p, beltPhase(flow, opts.beltPeriodMs, b.stalled))
     if (b.kind !== 'belt') continue
     drawRibs(ctx, at, b, tile, p, beltPhase(flow, opts.beltPeriodMs, b.stalled))
     if (b.stalled) drawStall(ctx, at, b, tile, p)
@@ -1746,6 +1818,9 @@ export function drawScene(
       ctx.restore()
     }
     let badge = statusBadge(b.status, p)
+    if (isBurrowEnd(b) && burrowPartner(planet, b, opts.defs.tuning.logistics.burrowMaxHidden) === null) {
+      badge = { icon: 'warning', color: p.warn }
+    }
     if (b.kind === 'trap') {
       drawTrapState(ctx, b, tile, p, opts.defs)
       const tb = trapLook(b, opts.defs.tuning.trap).badge
@@ -1826,6 +1901,9 @@ function ghostBuilding(kind: BuildingKind, x: number, y: number, dir: Dir): Buil
       return { ...base, kind, item: null, cooldown: 0 }
     case 'trap':
       return { ...base, kind, bait: null, buffer: 0, progress: 0, armed: false }
+    case 'burrow':
+    case 'burrowExit':
+      return { ...base, kind, slots: [null, null], stalled: false }
     case 'harness':
       return { ...base, kind, tier: 1, creatureId: null, recipe: null, input: {}, output: [], progress: 0, rr: 0, side2: false }
     default:
@@ -1839,6 +1917,22 @@ function outline(ctx: CanvasRenderingContext2D, x: number, y: number, tile: numb
   ctx.lineWidth = width
   ctx.setLineDash(dash)
   roundRect(ctx, x * tile + inset, y * tile + inset, tile - inset * 2, tile - inset * 2, tile * 0.12)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** The dashed line between the two ends of a Burrow, on a dark underlay so it reads over anything. */
+function drawTunnel(ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, tile: number, p: Palette): void {
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo((from.x + 0.5) * tile, (from.y + 0.5) * tile)
+  ctx.lineTo((to.x + 0.5) * tile, (to.y + 0.5) * tile)
+  ctx.strokeStyle = p.surface0
+  ctx.lineWidth = 5
+  ctx.stroke()
+  ctx.strokeStyle = p.brassHi
+  ctx.lineWidth = 2
+  ctx.setLineDash([5, 4])
   ctx.stroke()
   ctx.restore()
 }
@@ -2004,6 +2098,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, 
       drawBadge(ctx, g.status === 'ok' ? 'ok' : 'remove', color, g.x * tile + tile * 0.8, g.y * tile + tile * 0.2, tile, p)
     }
   }
+  for (const line of o.tunnels) drawTunnel(ctx, line.from, line.to, tile, p)
   if (o.selection !== null) {
     const breathe = reducedMotion ? 0 : Math.sin((t * TAU) / 2400)
     outline(ctx, o.selection.x, o.selection.y, tile, p.focus, 1.5, [], 5 + breathe)

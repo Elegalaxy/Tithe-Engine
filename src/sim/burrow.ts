@@ -20,7 +20,7 @@ export function isBurrowEnd(b: Building): b is BurrowEnd {
 /** The other end of `b`'s tunnel, or null. `byId` saves a scan per tile for callers that already have it. */
 export function burrowPartner(
   planet: PlanetState,
-  b: BurrowEnd,
+  b: Pick<BurrowEnd, 'kind' | 'x' | 'y' | 'dir'>,
   maxHidden: number,
   byId?: ReadonlyMap<number, Building>,
 ): BurrowEnd | null {
@@ -38,4 +38,13 @@ export function burrowPartner(
     return t.kind === other ? t : null
   }
   return null
+}
+
+/**
+ * What the Burrow tool places at (x, y) facing `dir`: the exit when the nearest same-facing end behind it is a
+ * mouth still looking for one, else a mouth.
+ */
+export function burrowKindFor(planet: PlanetState, x: number, y: number, dir: BurrowEnd['dir'], maxHidden: number): BurrowEnd['kind'] {
+  const mouth = burrowPartner(planet, { kind: 'burrowExit', x, y, dir }, maxHidden)
+  return mouth !== null && burrowPartner(planet, mouth, maxHidden) === null ? 'burrowExit' : 'burrow'
 }

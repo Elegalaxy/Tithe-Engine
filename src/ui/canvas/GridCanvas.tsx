@@ -8,7 +8,7 @@
 // stays readable after the finger lifts (touch has no hover). Touch and pen place or select on
 // release, not on press (view.ts), so a swipe does nothing; the mouse acts on press. When the
 // fitted tile is under ZOOM_TILE the player may switch to large tiles; the frame then scrolls.
-// There, with the Belt tool, one finger lays belts (the view follows near an edge) and a second
+// There, with the Belt or Burrow tool, one finger drags (the view follows near an edge) and a second
 // finger cancels the drag and moves the view. The frame also scrolls to keep the keyboard
 // cursor, a newly selected building and, across a tile size change, the same spot in view.
 
@@ -21,7 +21,7 @@ import type { GameStore } from '../store.ts'
 import { useUi } from '../uiState.ts'
 import type { UiStore } from '../uiState.ts'
 import { drawOverlay, drawScene, fitTile, readPalettes, ZOOM_TILE } from './draw.ts'
-import { computeOverlay, cursorAnnouncement, tileAt, tileInfo } from './input.ts'
+import { computeOverlay, cursorAnnouncement, isDragTool, tileAt, tileInfo } from './input.ts'
 import { createItemMotion } from './itemMotion.ts'
 import { LayerCache } from './layers.ts'
 import type { ItemMotion } from './itemMotion.ts'
@@ -129,7 +129,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
       ui.set({ zoomOffered: offered })
       const large = offered && ui.get().largeGrid
       const tile = large ? ZOOM_TILE : fitted
-      const touchAction = gridTouchAction(large, ui.get().tool === 'belt')
+      const touchAction = gridTouchAction(large, isDragTool(ui.get().tool))
       if (canvas.style.touchAction !== touchAction) canvas.style.touchAction = touchAction
       largeView.current = large
       const dpr = window.devicePixelRatio || 1
@@ -275,7 +275,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     canvasRef.current?.focus({ preventScroll: true })
     ui.setCursor(t, false)
     if (ui.get().tool === null) debugLog('[canvas]', `tile ${t.x},${t.y} (${pointerType}): ${tileInfo(store.getState(), store.defs, ui.get().activePlanet, t.x, t.y) ?? 'none'}`)
-    if (ui.get().tool === 'belt') {
+    if (isDragTool(ui.get().tool)) {
       canvasRef.current?.setPointerCapture(pointerId)
       beginDrag(ctx, t)
     } else primaryAt(ctx, t)
@@ -292,7 +292,7 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
         panFrom.current = null
       }
       fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (fingers.current.size > 1 && largeView.current && ui.get().tool === 'belt') {
+      if (fingers.current.size > 1 && largeView.current && isDragTool(ui.get().tool)) {
         beltFinger.current = null
         ui.set({ drag: null })
         panFrom.current = midpoint([...fingers.current.values()])
@@ -303,8 +303,8 @@ export default function GridCanvas({ store, ui, className }: { store: GameStore;
     if (t === null) return
     // Native pointer focus can take focus back from the Inspector after selection.
     if (ui.get().tool === null) e.preventDefault()
-    // A belt drag already commits on release, so it starts at once for every pointer.
-    if (e.pointerType === 'mouse' || ui.get().tool === 'belt') {
+    // A belt or Burrow drag already commits on release, so it starts at once for every pointer.
+    if (e.pointerType === 'mouse' || isDragTool(ui.get().tool)) {
       if (e.pointerType !== 'mouse') {
         const from = { x: e.clientX, y: e.clientY }
         beltFinger.current = { id: e.pointerId, from, at: from, moved: false }
