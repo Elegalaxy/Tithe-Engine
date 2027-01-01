@@ -97,7 +97,7 @@ Verify: pairing in 4 facings, at and over max length, crossing; items conserved;
 
 Verify: drag tests in 4 directions and errors; simulated touch at 375 px in Fit and Large; reduced motion.
 
-### B3. Docs and help. Status: done (except the CLAUDE.md line)
+### B3. Docs and help. Status: done
 `CLAUDE.md` tile list, `GAME_DESIGN.md`, `UI_DESIGN.md`, help overlay, `HANDOFF.md`. No tutorial step.
 
 ## Risks
@@ -119,3 +119,4 @@ Copy settings with "Build another", a touch "Turn" button, muting an alert, a no
 - 2027-01-01: B1 done. Behaviour built at save v5 first: golden hash, the 8 h offline results of the new v5 fixtures and both 20-seed bot runs were unchanged; then v6 (golden hash moved because `version` is in the state; bot output and offline results still the same). Rotating one end sends that end's items to stock. Dev layout `?layout=burrowDemo`; no way to build one before B2.
 - 2027-01-01: B2 done. Key 0 picks the Burrow; a slanted drag is brought into line along its longer axis; an unpaired end shows a warning badge at once and an alert after 10 s. In the built app at 375 px, synthetic touch events: drag in Fit and Large, tap for a single mouth, two fingers move the Large view and place nothing; pairing line, Tunnel row and the alert seen; no sideways scroll at 375 or 320 px. Reduced motion was not checked in the browser (the burrow ribs use the same frozen clock as belt ribs), nor was a real phone.
 - 2027-01-01: B3 done: `GAME_DESIGN.md`, `UI_DESIGN.md` 6d (Q1-Q5 and the Burrow), help dialog, `HANDOFF.md`. `CLAUDE.md` is not edited yet: the implementing agent may not change it on a relayed approval; the Burrow pair still has to be added to its non-creature tile list.
+- 2027-01-01: `CLAUDE.md` tile list updated. Alert rows made taller so two-line reasons show.

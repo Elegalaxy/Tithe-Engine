@@ -9,7 +9,6 @@ First playable (`doc/plans/2026-12-05-first-playable.md`, live at https://elegal
 ## Recent Changes
 - Factorio-inspired features (`doc/plans/2027-01-01-factorio-qol.md`, all built): Build another (Q), item marks (M), problem badges and the Alerts list, made and used per minute, and the Burrow (key 0).
 - Burrow: kinds `burrow` / `burrowExit`, pairing derived in `src/sim/burrow.ts`, `tuning.logistics.burrowMaxHidden` 4, save v6 (`migrateV5`; v6 will not open in an older build). Dev layout `?layout=burrowDemo`. UI notes in `doc/UI_DESIGN.md` 6d.
-- **Open:** `CLAUDE.md` still lists the non-creature tiles without the Burrow pair (approved 2027-01-01, D5); add it.
 - Earlier: Rime and tier 3, save v5 offline counters, Large tiles view, phone polish. Tests have a 90 s limit.
 
 ## Pacing (20 seeds, median minutes; all tier 3 numbers are bot-measured only, not hand-played)
