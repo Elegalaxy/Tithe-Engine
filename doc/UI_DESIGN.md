@@ -171,7 +171,7 @@ Feed ring: 4 arc segments with 10-degree gaps, r 0.46 tile, 2.5px; filled in `--
 
 **Items** (radius 0.18 tile, 1.5px `--item-outline`): coal = irregular pentagon lump with a rim arc; ore = hexagon with 2 facet lines; spores = cluster of 3 circles; ingot = trapezoid bar with a gradient; cloth = rounded square with 2 weave lines; fuel = teardrop; seal = diamond with inner hairline diamond in ledger ink; unknown = square with "?".
 
-**Overlays.** Hover: 1px `--text-muted` outline, plus a bone-tag pill that names the building, its recipe or setting, facing, and the same Why line the Inspector shows when it is stuck. Selection: four brass L-corner brackets (3px) plus a 1.5px `--focus` inner outline (breathing +-1px, static under reduced motion). Ghost placeable: alpha .6, solid `--good` outline, check icon. Ghost rejected: alpha .35, dashed `--bad` outline, cross icon. Label pill shaped like a bone tag with a leading check or cross. Keyboard cursor unchanged.
+**Overlays.** Hover: 1px `--text-muted` outline, plus a bone-tag pill that names the building, its recipe or setting, facing, and the same Why line the Inspector shows when it is stuck. Selection: four brass L-corner brackets (3px) plus a 1.5px `--focus` inner outline (breathing +-1px, static under reduced motion). Ghost placeable: alpha .6, solid `--good` outline, check icon. Ghost rejected: alpha .35, dashed `--bad` outline, cross icon. A splitter, filter or harness ghost also draws a brass triangle on each port: pointing in for an input, out for an output. Label pill shaped like a bone tag with a leading check or cross. Keyboard cursor unchanged.
 
 ## 4. Component styling rules
 

@@ -22,7 +22,7 @@ import { guideLabel } from '../guide.ts'
 import type { Overlay } from './input.ts'
 import type { MotionItem } from './itemMotion.ts'
 import { LayerCache, withAlpha } from './layers.ts'
-import { FEED_SEGMENTS, RIBS_PER_TILE, beltBend, beltPhase, feedSegments, hungerVisual, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
+import { FEED_SEGMENTS, RIBS_PER_TILE, beltBend, beltPhase, feedSegments, ghostPorts, hungerVisual, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
 import type { HungerVisual, ItemMark } from './visual.ts'
 
 export const MIN_TILE = 24
@@ -1921,6 +1921,39 @@ function outline(ctx: CanvasRenderingContext2D, x: number, y: number, tile: numb
   ctx.restore()
 }
 
+/** Filled triangle on a ghost port: pointing out for an output, in for an input. Drawn at full alpha so it stays readable. */
+function drawGhostPorts(ctx: CanvasRenderingContext2D, kind: BuildingKind, x: number, y: number, dir: Dir, tile: number, p: Palette): void {
+  const ports = ghostPorts(kind, dir)
+  if (ports.length === 0) return
+  const cx = x * tile + tile / 2
+  const cy = y * tile + tile / 2
+  const reach = tile * 0.52
+  const len = Math.max(5, tile * 0.14)
+  const half = Math.max(3.5, tile * 0.09)
+  ctx.save()
+  ctx.lineJoin = 'round'
+  for (const port of ports) {
+    const px = cx + DX[port.dir] * reach
+    const py = cy + DY[port.dir] * reach
+    const point = port.flow === 'out' ? port.dir : (((port.dir + 2) % 4) as Dir)
+    const fx = DX[point]
+    const fy = DY[point]
+    const sx = -fy
+    const sy = fx
+    ctx.beginPath()
+    ctx.moveTo(px + fx * len, py + fy * len)
+    ctx.lineTo(px - fx * len * 0.45 + sx * half, py - fy * len * 0.45 + sy * half)
+    ctx.lineTo(px - fx * len * 0.45 - sx * half, py - fy * len * 0.45 - sy * half)
+    ctx.closePath()
+    ctx.fillStyle = p.brassHi
+    ctx.fill()
+    ctx.strokeStyle = p.surface0
+    ctx.lineWidth = Math.max(1.5, tile / 28)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 /** The dashed line between the two ends of a Burrow, on a dark underlay so it reads over anything. */
 function drawTunnel(ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, tile: number, p: Palette): void {
   ctx.save()
@@ -2092,6 +2125,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, planet: PlanetState, 
         if (gb.kind === 'harness') drawClamps(ctx, gb, tile, p, true)
       }
       ctx.restore()
+      if (gb !== null) drawGhostPorts(ctx, gb.kind, g.x, g.y, g.dir, tile, p)
       const color = g.status === 'ok' ? p.good : p.bad
       outline(ctx, g.x, g.y, tile, color, 2.5, g.status === 'ok' ? [] : [5, 3])
       // Corner mark: shape differs (check vs cross), so the state is not colour-only.

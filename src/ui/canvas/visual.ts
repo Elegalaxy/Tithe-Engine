@@ -1,6 +1,7 @@
 // Pure visual rules for the canvas (UI_DESIGN section 3): how many feed arcs are lit, how a
-// hunger state looks, where the belt ribs are, when a belt curves, and when the cached
-// structure layer is stale. No DOM, no canvas: unit-tested in visual.test.ts.
+// hunger state looks, where the belt ribs are, when a belt curves, which ports a placement
+// ghost marks, and when the cached structure layer is stale. No DOM, no canvas: unit-tested
+// in visual.test.ts.
 
 import { hungerState } from '../../sim/creatures.ts'
 import type { HungerState } from '../../sim/creatures.ts'
@@ -8,7 +9,7 @@ import { FEED_UNITS_PER_ITEM } from '../../sim/constants.ts'
 import { depositAt } from '../../sim/grid.ts'
 import { activeRecipe, side2Dir } from '../../sim/harness.ts'
 import { leftOf, rightOf } from '../../sim/logistics.ts'
-import type { Building, Creature, Defs, Dir, ItemId, PlanetState, Trap } from '../../sim/types.ts'
+import type { Building, BuildingKind, Creature, Defs, Dir, ItemId, PlanetState, Trap } from '../../sim/types.ts'
 
 const DX = [0, 1, 0, -1] as const
 const DY = [-1, 0, 1, 0] as const
@@ -167,6 +168,39 @@ export function tileDiscs(tile: number): { badge: Disc; count: Disc; mark: Disc 
     badge: { x: tile * 0.8, y: tile * 0.2, r: Math.max(6, tile * 0.17) },
     count: { x: tile * 0.2, y: tile * 0.82, r: tile * 0.16 },
     mark: { x: tile * 0.75, y: tile * 0.75, r: Math.max(7, tile * 0.2) },
+  }
+}
+
+export type GhostPort = { dir: Dir; flow: 'in' | 'out' }
+
+/**
+ * Ports a placement ghost marks for a splitter, filter or harness, in world directions.
+ * Other kinds already read from their body, so they return none.
+ */
+export function ghostPorts(kind: BuildingKind, dir: Dir, side2 = false): GhostPort[] {
+  const back = opposite(dir)
+  switch (kind) {
+    case 'splitter':
+      return [
+        { dir: back, flow: 'in' },
+        { dir: leftOf(dir), flow: 'out' },
+        { dir: rightOf(dir), flow: 'out' },
+      ]
+    case 'filter':
+      return [
+        { dir: back, flow: 'in' },
+        { dir, flow: 'out' },
+        { dir: leftOf(dir), flow: 'out' },
+      ]
+    case 'harness':
+      return [
+        { dir, flow: 'out' },
+        { dir: back, flow: 'in' },
+        { dir: leftOf(dir), flow: 'in' },
+        { dir: rightOf(dir), flow: side2 ? 'out' : 'in' },
+      ]
+    default:
+      return []
   }
 }
 

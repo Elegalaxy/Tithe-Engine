@@ -7,7 +7,7 @@ import { runTicks } from '../../sim/tick.ts'
 import { newGameState } from '../store.ts'
 import type { Building, Creature, Trap } from '../../sim/types.ts'
 import { createGame } from '../../sim/game.ts'
-import { beltBend, beltPhase, feedSegments, hungerVisual, hungerVisualFor, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
+import { beltBend, beltPhase, feedSegments, ghostPorts, hungerVisual, hungerVisualFor, itemMark, structureSignature, tileDiscs, trapLook } from './visual.ts'
 import type { Disc } from './visual.ts'
 
 describe('feedSegments', () => {
@@ -185,6 +185,28 @@ describe('item marks', () => {
     expect(itemMark(planet, { ...base, kind: 'intake', limit: 40 }, undefined, DEFS)).toEqual({ kind: 'limit', limit: 40 })
     expect(itemMark(planet, { ...base, kind: 'intake', limit: null }, undefined, DEFS)).toBeNull()
     expect(itemMark(planet, { ...base, kind: 'dispenser', item: 'coal', cooldown: 0 }, undefined, DEFS)).toBeNull()
+  })
+
+  it('marks splitter, filter and harness ghost ports, and leaves other kinds unmarked', () => {
+    expect(ghostPorts('splitter', 1)).toEqual([
+      { dir: 3, flow: 'in' },
+      { dir: 0, flow: 'out' },
+      { dir: 2, flow: 'out' },
+    ])
+    expect(ghostPorts('filter', 1)).toEqual([
+      { dir: 3, flow: 'in' },
+      { dir: 1, flow: 'out' },
+      { dir: 0, flow: 'out' },
+    ])
+    expect(ghostPorts('harness', 1)).toEqual([
+      { dir: 1, flow: 'out' },
+      { dir: 3, flow: 'in' },
+      { dir: 0, flow: 'in' },
+      { dir: 2, flow: 'in' },
+    ])
+    expect(ghostPorts('harness', 1, true).find((p) => p.dir === 2)).toEqual({ dir: 2, flow: 'out' })
+    expect(ghostPorts('belt', 1)).toEqual([])
+    expect(ghostPorts('merger', 1)).toEqual([])
   })
 
   it.each([24, 29, 44, 64])('keeps badge, count and mark apart at %i px', (tile) => {
