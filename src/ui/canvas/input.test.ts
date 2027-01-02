@@ -68,6 +68,20 @@ describe('planBeltDrag', () => {
     s.planets.ember.tiles[3 * 12 + 3] = 99
     expect(planBeltDrag(s, DEFS, 'ember', { x: 3, y: 3 }, { x: 3, y: 3 }, 1).reason).toBe('occupied')
   })
+
+  it('leaves a node through an output port and faces the first belt that way', () => {
+    let s = game()
+    s = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind: 'splitter', x: 5, y: 5, dir: 1 }).state
+    const side = planBeltDrag(s, DEFS, 'ember', { x: 5, y: 5 }, { x: 7, y: 6 }, 3)
+    expect(side.reason).toBeNull()
+    expect(side.path.map((q) => `${q.x},${q.y}`)).toEqual(['5,5', '5,6', '6,6', '7,6'])
+    expect(side.place.map((c) => `${c.x},${c.y},${c.dir}`)).toEqual(['5,6,1', '6,6,1', '7,6,1'])
+    const left = planBeltDrag(s, DEFS, 'ember', { x: 5, y: 5 }, { x: 5, y: 3 }, 3)
+    expect(left.place.map((c) => `${c.x},${c.y},${c.dir}`)).toEqual(['5,4,0', '5,3,0'])
+    s = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind: 'harness', x: 8, y: 5, dir: 1 }).state
+    const front = planBeltDrag(s, DEFS, 'ember', { x: 8, y: 5 }, { x: 10, y: 5 }, 3)
+    expect(front.place.map((c) => `${c.x},${c.y},${c.dir}`)).toEqual(['9,5,1', '10,5,1'])
+  })
 })
 
 describe('planBeltDrag offers a Burrow at an obstacle', () => {

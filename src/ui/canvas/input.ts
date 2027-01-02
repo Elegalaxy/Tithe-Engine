@@ -17,6 +17,7 @@ import { dirName } from '../format.ts'
 import { guideGhosts, spotTile } from '../guide.ts'
 import type { GuideGhost } from '../guide.ts'
 import type { UiState } from '../uiState.ts'
+import { outputsToward } from './visual.ts'
 
 /** Tile under a point given in canvas CSS pixels (the canvas is exactly the grid). */
 export function tileAt(px: number, py: number, tile: number, cols: number, rows: number): Point | null {
@@ -45,6 +46,61 @@ function dirBetween(a: Point, b: Point): Dir {
   if (b.x > a.x) return 1
   if (b.x < a.x) return 3
   return b.y > a.y ? 2 : 0
+}
+
+const ALL_DIRS: Dir[] = [0, 1, 2, 3]
+
+function buildingOn(state: GameState, planet: PlanetId, at: Point): Building | undefined {
+  const p = state.planets[planet]
+  const id = buildingAt(p, at.x, at.y)
+  return id === null ? undefined : p.buildings.find((b) => b.id === id)
+}
+
+/** Output directions of `b`, or empty when it does not push items. */
+function outputDirs(b: Building): Dir[] {
+  return ALL_DIRS.filter((d) => outputsToward(b, d))
+}
+
+/**
+ * Port a belt drag should leave through when it starts on `b`. Prefer an output that
+ * points toward `to`; otherwise the output that lands closest to `to`.
+ */
+function portOut(b: Building, from: Point, to: Point, fallback: Dir): Dir | null {
+  const outs = outputDirs(b)
+  if (outs.length === 0) return null
+  const toward: Dir[] = []
+  if (to.x > from.x) toward.push(1)
+  if (to.x < from.x) toward.push(3)
+  if (to.y > from.y) toward.push(2)
+  if (to.y < from.y) toward.push(0)
+  const aligned = toward.filter((d) => outs.includes(d))
+  if (aligned.length === 1) return aligned[0]
+  if (aligned.length > 1) {
+    const horiz = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
+    return aligned.find((d) => (horiz ? d === 1 || d === 3 : d === 0 || d === 2)) ?? aligned[0]
+  }
+  if (outs.includes(fallback)) return fallback
+  let best = outs[0]
+  let bestDist = Infinity
+  for (const d of outs) {
+    const n = neighbor(from.x, from.y, d)
+    const dist = Math.abs(to.x - n.x) + Math.abs(to.y - n.y)
+    if (dist < bestDist) {
+      bestDist = dist
+      best = d
+    }
+  }
+  return best
+}
+
+/** Drag tiles: from a node, leave through an output port, then the usual L-path. */
+function beltDragTiles(state: GameState, planet: PlanetId, from: Point, to: Point, fallbackDir: Dir): Point[] {
+  if (from.x === to.x && from.y === to.y) return [from]
+  const start = buildingOn(state, planet, from)
+  const port = start === undefined ? null : portOut(start, from, to, fallbackDir)
+  if (port === null) return lPath(from, to)
+  const first = neighbor(from.x, from.y, port)
+  return [from, ...lPath(first, to)]
 }
 
 /** Tiles of the L-path from `from` to `to`: horizontal first, then vertical. */
@@ -136,11 +192,13 @@ function findHops(state: GameState, defs: Defs, planet: PlanetId, path: DragPlan
 }
 
 /**
- * Plan a belt drag on `planet`: an L-path (horizontal first, then vertical). Each belt faces
- * the next tile; the last one keeps the previous step's direction (or `fallbackDir` for a
- * single tile). Where `findHops` allows, the drag goes under an obstacle with a Burrow pair; other
- * occupied tiles are skipped. The drag is all-or-nothing: `reason` is the sim's reject reason for the
- * first tile that cannot take its piece (a deposit, ...) or when nothing can be placed at all.
+ * Plan a belt drag on `planet`: an L-path (horizontal first, then vertical). A drag that
+ * starts on a node leaves through an output port first, so the first belt faces out of that
+ * port. Each belt faces the next tile; the last one keeps the previous step's direction (or
+ * `fallbackDir` for a single tile). Where `findHops` allows, the drag goes under an obstacle
+ * with a Burrow pair; other occupied tiles are skipped. The drag is all-or-nothing: `reason`
+ * is the sim's reject reason for the first tile that cannot take its piece (a deposit, ...)
+ * or when nothing can be placed at all.
  */
 export function planBeltDrag(
   state: GameState,
@@ -151,7 +209,7 @@ export function planBeltDrag(
   fallbackDir: Dir,
 ): DragPlan {
   const p = state.planets[planet]
-  const tiles = lPath(from, to).filter((t) => inBounds(p, t.x, t.y))
+  const tiles = beltDragTiles(state, planet, from, to, fallbackDir).filter((t) => inBounds(p, t.x, t.y))
   const path: DragPlan['path'] = []
   for (let i = 0; i < tiles.length; i += 1) {
     const t = tiles[i]
