@@ -20,9 +20,9 @@ describe('prefs', () => {
   })
 
   it('loads old prefs without tipsSeen and drops junk entries', () => {
-    expect(parsePrefs('{"hintsOff":true}')).toEqual({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true })
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":"x"}')).toEqual({ hintsOff: false, tipsSeen: [], largeGrid: false, itemMarks: true })
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'], largeGrid: false, itemMarks: true })
+    expect(parsePrefs('{"hintsOff":true}')).toEqual({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true, mutedAlerts: [] })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":"x"}')).toEqual({ hintsOff: false, tipsSeen: [], largeGrid: false, itemMarks: true, mutedAlerts: [] })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["penFull",3,null]}')).toEqual({ hintsOff: false, tipsSeen: ['penFull'], largeGrid: false, itemMarks: true, mutedAlerts: [] })
   })
 
   it('keeps the Fit grid unless large tiles were stored as true', () => {
@@ -32,14 +32,14 @@ describe('prefs', () => {
   })
 
   it('keeps the legacy trapBait key so a renamed tip stays dismissed', () => {
-    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["trapBait"]}')).toEqual({ hintsOff: false, tipsSeen: ['trapBait'], largeGrid: false, itemMarks: true })
+    expect(parsePrefs('{"hintsOff":false,"tipsSeen":["trapBait"]}')).toEqual({ hintsOff: false, tipsSeen: ['trapBait'], largeGrid: false, itemMarks: true, mutedAlerts: [] })
   })
 
   it('round-trips through storage under its own key', () => {
     const s = memory()
-    expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true, itemMarks: true }, s)).toBe(true)
+    expect(savePrefs({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true, itemMarks: true, mutedAlerts: [] }, s)).toBe(true)
     expect([...s.data.keys()]).toEqual(['tithe-engine.ui.v1'])
-    expect(loadPrefs(s)).toEqual({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true, itemMarks: true })
+    expect(loadPrefs(s)).toEqual({ hintsOff: true, tipsSeen: ['dormant'], largeGrid: true, itemMarks: true, mutedAlerts: [] })
   })
 
   it('survives blocked storage', () => {
@@ -52,9 +52,9 @@ describe('prefs', () => {
       },
     }
     expect(loadPrefs(broken)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true }, broken)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true, mutedAlerts: [] }, broken)).toBe(false)
     expect(loadPrefs(null)).toEqual(DEFAULT_PREFS)
-    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true }, null)).toBe(false)
+    expect(savePrefs({ hintsOff: true, tipsSeen: [], largeGrid: false, itemMarks: true, mutedAlerts: [] }, null)).toBe(false)
   })
 })
 
@@ -62,5 +62,13 @@ describe('item marks pref', () => {
   it('is on for old prefs and off only when stored as false', () => {
     expect(parsePrefs('{"hintsOff":false}').itemMarks).toBe(true)
     expect(parsePrefs('{"hintsOff":false,"itemMarks":false}').itemMarks).toBe(false)
+  })
+})
+
+describe('muted alerts pref', () => {
+  it('is empty for old prefs, keeps only strings and round-trips', () => {
+    expect(parsePrefs('{"hintsOff":false}').mutedAlerts).toEqual([])
+    expect(parsePrefs('{"hintsOff":false,"mutedAlerts":"x"}').mutedAlerts).toEqual([])
+    expect(parsePrefs('{"hintsOff":false,"mutedAlerts":["ember:3:blocked",4]}').mutedAlerts).toEqual(['ember:3:blocked'])
   })
 })

@@ -6,7 +6,8 @@
 import { DEFS } from '../content/index.ts'
 import { CORRUPT_KEY, createSaveStore, SAVE_KEY } from '../persist/save.ts'
 import type { StorageLike } from '../persist/save.ts'
-import { problemsNow, trackAlerts } from './alerts.ts'
+import { persistPrefs } from './actions.ts'
+import { problemsNow, pruneMutes, trackAlerts } from './alerts.ts'
 import { createSession, type Session } from './persistence.ts'
 import { loadPrefs } from './prefs.ts'
 import { decideStartup, isDevSession } from './session.ts'
@@ -67,9 +68,22 @@ export function bootBrowser(): Boot {
   if (planet !== null) ui.setPlanet(planet)
   const prefs = loadPrefs()
   ui.set({ hintsOff: prefs.hintsOff, tipsSeen: prefs.tipsSeen, largeGrid: prefs.largeGrid, itemMarks: prefs.itemMarks })
+  // Mutes name buildings by id, so they only apply to the stored game: a dev address or an unusable save
+  // leaves them alone, and a fresh game (ids repeat) starts without any.
+  ui.set({ mutesPersist: startup.autosave, mutedAlerts: startup.resumed ? prefs.mutedAlerts : [] })
+  const dropGoneMutes = (): void => {
+    const { mutedAlerts } = ui.get()
+    const kept = pruneMutes(mutedAlerts, store.getState())
+    if (kept === mutedAlerts) return
+    ui.set({ mutedAlerts: kept })
+    persistPrefs(ui)
+  }
+  if (startup.autosave && !startup.resumed) persistPrefs(ui)
+  dropGoneMutes()
   store.subscribe(() => {
     const state = store.getState()
     ui.set({ alerts: trackAlerts(ui.get().alerts, state, problemsNow(state, store.defs)) })
+    dropGoneMutes()
   })
   const session = createSession(
     {

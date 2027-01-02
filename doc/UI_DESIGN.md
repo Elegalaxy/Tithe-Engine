@@ -262,6 +262,8 @@ Borrowed ideas only; names and art are Tithe Engine's own. Plan: `doc/plans/2027
 
 **Problems and alerts.** A harness waiting for inputs gets the clock badge with a `--warn` ring. One fixed 44px "Alerts" button with a count sits in the side column and expands to rows grouped by planet (name, tile, reason); a row jumps to the building and opens the Inspector; past 8 rows the list scrolls. Unlocked planet tabs keep a second line for a warning icon and count, so they never change size. Nothing is toasted or announced. A problem shows after 10 s of game time and clears after 3 s.
 
+**Mute.** Each row has its own "Mute" button beside the jump button. It hides that building's current kind of problem from the Alerts count and the planet tabs (another kind on the same building still alerts, and the mute stays if the problem clears and returns); the grid badge stays. Muted ones are listed under "Muted (n)" with "Unmute". Kept in the UI prefs, not the save: dropped when the building goes, cleared on a new game or import, and left untouched by dev addresses.
+
 **Made and used (Stock tab).** A two-way switch, "Stock" and "Made and used". The table has made and used per minute over the last 10 minutes (a dash until there is a minute of history) and "Waiting", the harnesses starved of that item. The caption says what is counted; items belted straight between harnesses are not.
 
 **Burrow (key `0`, one palette entry).**

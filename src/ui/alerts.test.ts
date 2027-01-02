@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import type { Building, Creature, GameState, Trap } from '../sim/types.ts'
-import { ALERT_CLEAR_TICKS, ALERT_SHOW_TICKS, NO_ALERTS, alertDetail, problemsNow, shownAlerts, trackAlerts } from './alerts.ts'
+import { ALERT_CLEAR_TICKS, ALERT_SHOW_TICKS, NO_ALERTS, alertDetail, muteKey, parseMuteKey, problemsNow, pruneMutes, unmuted, shownAlerts, trackAlerts } from './alerts.ts'
 import type { AlertState, Problem } from './alerts.ts'
 
 type Harness = Extract<Building, { kind: 'harness' }>
@@ -115,5 +115,23 @@ describe('alertDetail', () => {
     expect(alertDetail('unpaired', 'Not paired', 'No exit: place one.')).toBe('No exit: place one.')
     expect(alertDetail('unpaired', 'Not paired', null)).toBe('Not paired')
     expect(alertDetail('blocked', 'Blocked', 'The Intake is full.')).toBe('Blocked: The Intake is full.')
+  })
+})
+
+describe('muted alerts', () => {
+  const blocked: Problem = { planet: 'ember', id: 1, kind: 'blocked', missing: [] }
+
+  it('hides only that building and that problem kind, and keeps the mute while it is clear', () => {
+    const muted = [muteKey(blocked)]
+    expect(parseMuteKey(muted[0])).toEqual({ planet: 'ember', id: 1, kind: 'blocked' })
+    expect(unmuted([blocked], muted)).toEqual([])
+    const others: Problem[] = [{ ...blocked, kind: 'starved' }, { ...blocked, id: 2 }, { ...blocked, planet: 'mire' }]
+    expect(unmuted(others, muted)).toEqual(others)
+    // The building is still there with no problem at all: the mute stays.
+    expect(pruneMutes(muted, game(harness()))).toBe(muted)
+  })
+
+  it('drops mutes whose building is gone', () => {
+    expect(pruneMutes(['ember:1:blocked', 'ember:9:blocked', 'mire:1:blocked', 'junk'], game(harness()))).toEqual(['ember:1:blocked'])
   })
 })

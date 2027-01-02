@@ -5,8 +5,9 @@ import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import { depositAt } from '../sim/grid.ts'
 import type { Trap } from '../sim/types.ts'
-import { confirmAction, endDrag, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showBuildingAction, showTrapAction, undoAction } from './actions.ts'
+import { confirmAction, endDrag, handleHotkey, hintAction, loadBaitAction, muteAlertAction, persistPrefs, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showBuildingAction, showTrapAction, undoAction, unmuteAlertAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
+import { loadPrefs } from './prefs.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
 
@@ -31,6 +32,32 @@ describe('belt drag with a Burrow', () => {
     expect(ctx.store.getSnapshot().undo.undoLabel).toBe('Place Belt ×2 + Burrow')
     undoAction(ctx)
     expect(p().buildings).toHaveLength(count)
+  })
+})
+
+describe('alert mutes', () => {
+  const memory = () => {
+    const data = new Map<string, string>()
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) }
+  }
+
+  it('mutes and unmutes one problem kind', () => {
+    const { ctx } = make()
+    muteAlertAction(ctx, { planet: 'ember', id: 1, kind: 'blocked' })
+    muteAlertAction(ctx, { planet: 'ember', id: 1, kind: 'blocked' })
+    expect(ctx.ui.get().mutedAlerts).toEqual(['ember:1:blocked'])
+    unmuteAlertAction(ctx, { planet: 'ember', id: 1, kind: 'blocked' })
+    expect(ctx.ui.get().mutedAlerts).toEqual([])
+  })
+
+  it('leaves the stored mutes alone in a session that does not own them', () => {
+    const { ctx } = make()
+    const storage = memory()
+    ctx.ui.set({ mutedAlerts: ['ember:1:blocked'] })
+    persistPrefs(ctx.ui, storage)
+    ctx.ui.set({ mutedAlerts: [], mutesPersist: false, itemMarks: false })
+    persistPrefs(ctx.ui, storage)
+    expect(loadPrefs(storage)).toMatchObject({ itemMarks: false, mutedAlerts: ['ember:1:blocked'] })
   })
 })
 

@@ -26,6 +26,8 @@ import type { GameState } from '../sim/types.ts'
 import { clockText } from './format.ts'
 import { goodsLabel } from './ledger.ts'
 import { mergeWelcome, welcomeView } from './offlineView.ts'
+import { loadPrefs, savePrefs } from './prefs.ts'
+import type { PrefsStorage } from './prefs.ts'
 import type { Startup } from './session.ts'
 import { hiddenCatchUpTicks, unknownIds } from './session.ts'
 import type { GameStore } from './store.ts'
@@ -57,6 +59,8 @@ export type SessionDeps = {
   timers: Timers
   makeNew: () => GameState
   dev: boolean
+  /** Where the UI prefs live; the browser's storage when left out. */
+  prefsStorage?: PrefsStorage
 }
 
 export type ImportPreview =
@@ -130,6 +134,9 @@ export function createSession(deps: SessionDeps, startup: Startup): Session {
   const resetUi = (): void => {
     ui.setPlanet('ember')
     ui.set({ selectedId: null, tool: null, drag: null, sideTab: 'build', welcome: null, problem: null, alerts: NO_ALERTS })
+    // Building ids repeat between games, so a swapped-in game starts with nothing muted.
+    ui.set({ mutedAlerts: [], mutesPersist: !deps.dev })
+    if (!deps.dev) savePrefs({ ...loadPrefs(deps.prefsStorage), mutedAlerts: [] }, deps.prefsStorage)
   }
 
   const enableAutosave = (): void => {

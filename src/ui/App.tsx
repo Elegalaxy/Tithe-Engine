@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { linesReceived } from '../content/assessors.ts'
 import { handleHotkey, confirmAction } from './actions.ts'
 import AlertsPanel from './AlertsPanel.tsx'
-import { shownAlerts } from './alerts.ts'
+import { shownAlerts, unmuted } from './alerts.ts'
 import type { Ctx } from './actions.ts'
 import GridCanvas from './canvas/GridCanvas.tsx'
 import { bootBrowser } from './boot.ts'
@@ -145,7 +145,7 @@ export default function App() {
         onSettings={() => uiStore.set({ settingsOpen: true })}
         saveFailure={ui.save.failure}
       >
-        <PlanetTabs snap={snap} active={active} ui={uiStore} alerts={shownAlerts(ui.alerts)} />
+        <PlanetTabs snap={snap} active={active} ui={uiStore} alerts={unmuted(shownAlerts(ui.alerts), ui.mutedAlerts)} />
       </TopBar>
       <HintBar ctx={ctx} snap={snap} hintsOff={ui.hintsOff} planet={active} />
       <TipStrip ctx={ctx} snap={snap} hintsOff={ui.hintsOff} tipsSeen={ui.tipsSeen} />

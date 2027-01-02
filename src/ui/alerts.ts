@@ -157,6 +157,32 @@ export function trackAlerts(prev: AlertState, state: GameState, now: Problem[]):
   return { tick, entries }
 }
 
+/** A muted alert: one problem kind on one building, as stored in the UI prefs. */
+export type Mute = { planet: PlanetId; id: number; kind: ProblemKind }
+
+export function muteKey(p: Mute): string {
+  return `${p.planet}:${p.id}:${p.kind}`
+}
+
+export function parseMuteKey(key: string): Mute {
+  const [planet, id, kind] = key.split(':')
+  return { planet: planet as PlanetId, id: Number(id), kind: kind as ProblemKind }
+}
+
+/** The problems that are not muted. A different kind of problem on a muted building still passes. */
+export function unmuted<T extends Problem>(problems: T[], muted: readonly string[]): T[] {
+  return problems.filter((p) => !muted.includes(muteKey(p)))
+}
+
+/** Mutes whose building still exists; the same array when nothing is dropped. */
+export function pruneMutes(muted: string[], state: GameState): string[] {
+  const kept = muted.filter((key) => {
+    const m = parseMuteKey(key)
+    return state.planets[m.planet]?.buildings.some((b) => b.id === m.id) === true
+  })
+  return kept.length === muted.length ? muted : kept
+}
+
 /** The problems old enough to show. */
 export function shownAlerts(alerts: AlertState): TrackedProblem[] {
   return alerts.entries.filter((e) => e.shown)

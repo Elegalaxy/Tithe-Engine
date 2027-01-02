@@ -7,13 +7,16 @@ import { burrowKindFor } from '../sim/burrow.ts'
 import { buildingAt, depositAt, inBounds } from '../sim/grid.ts'
 import type { Point } from '../sim/grid.ts'
 import type { Building, BuildingKind, Command, CommandResult, Dir, ItemId, PlanetId, RecipeId } from '../sim/types.ts'
+import { muteKey } from './alerts.ts'
+import type { Mute } from './alerts.ts'
 import { paletteReason, reasonText } from './blockReason.ts'
 import { planBeltDrag, planBurrowDrag, stepTile } from './canvas/input.ts'
 import { debugLog } from './debug.ts'
 import type { HotkeyAction } from './hotkeys.ts'
 import { paletteKinds } from './palette.ts'
 import { lostBatch } from './penView.ts'
-import { savePrefs } from './prefs.ts'
+import { loadPrefs, savePrefs } from './prefs.ts'
+import type { PrefsStorage } from './prefs.ts'
 import type { GameStore } from './store.ts'
 import { emptyOreHarness, oreMoleTrap } from './tutorial.ts'
 import type { TutorialAction } from './tutorial.ts'
@@ -443,15 +446,32 @@ export function dismissEndAction(ctx: Ctx): boolean {
 // ---------------------------------------------------------------- help and hints (Step 22)
 
 /** Write every UI preference from the ui store, so no action drops another's. */
-function persistPrefs(ctx: Ctx): void {
-  const { hintsOff, tipsSeen, largeGrid, itemMarks } = ctx.ui.get()
-  savePrefs({ hintsOff, tipsSeen, largeGrid, itemMarks })
+export function persistPrefs(ui: UiStore, storage?: PrefsStorage): void {
+  const { hintsOff, tipsSeen, largeGrid, itemMarks, mutedAlerts, mutesPersist } = ui.get()
+  // A session whose game is not the stored one must not overwrite the stored mutes.
+  const kept = mutesPersist ? mutedAlerts : loadPrefs(storage).mutedAlerts
+  savePrefs({ hintsOff, tipsSeen, largeGrid, itemMarks, mutedAlerts: kept }, storage)
+}
+
+/** Hide one problem kind on one building from the Alerts list and counts (the grid badge stays). */
+export function muteAlertAction(ctx: Ctx, mute: Mute): void {
+  const { mutedAlerts } = ctx.ui.get()
+  const key = muteKey(mute)
+  if (mutedAlerts.includes(key)) return
+  ctx.ui.set({ mutedAlerts: [...mutedAlerts, key] })
+  persistPrefs(ctx.ui)
+}
+
+export function unmuteAlertAction(ctx: Ctx, mute: Mute): void {
+  const key = muteKey(mute)
+  ctx.ui.set({ mutedAlerts: ctx.ui.get().mutedAlerts.filter((k) => k !== key) })
+  persistPrefs(ctx.ui)
 }
 
 /** Switch the first-run hints off or on; remembered in the UI-local prefs (not the save). */
 export function setHintsOffAction(ctx: Ctx, off: boolean): void {
   ctx.ui.set({ hintsOff: off })
-  persistPrefs(ctx)
+  persistPrefs(ctx.ui)
 }
 
 /** Mark a situational tip as seen (dismissed, or its condition cleared); remembered in the prefs. */
@@ -459,19 +479,19 @@ export function markTipSeenAction(ctx: Ctx, id: string): void {
   const { tipsSeen } = ctx.ui.get()
   if (tipsSeen.includes(id)) return
   ctx.ui.set({ tipsSeen: [...tipsSeen, id] })
-  persistPrefs(ctx)
+  persistPrefs(ctx.ui)
 }
 
 /** Switch the grid between fitted and large tiles; remembered in the prefs. */
 export function toggleLargeGridAction(ctx: Ctx): void {
   ctx.ui.set({ largeGrid: !ctx.ui.get().largeGrid })
-  persistPrefs(ctx)
+  persistPrefs(ctx.ui)
 }
 
 /** Show or hide the item marks on the grid; remembered in the prefs. */
 export function toggleItemMarksAction(ctx: Ctx): void {
   ctx.ui.set({ itemMarks: !ctx.ui.get().itemMarks })
-  persistPrefs(ctx)
+  persistPrefs(ctx.ui)
 }
 
 /** Run a hint's button: show the planet and tab it points at, or pick the harness tool. */

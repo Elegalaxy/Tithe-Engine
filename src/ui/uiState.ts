@@ -66,6 +66,10 @@ export type UiState = {
   alerts: AlertState
   /** Settings and save dialog open (Step 21). */
   settingsOpen: boolean
+  /** Muted alert keys, `planet:building:kind` (loaded from `prefs`, never saved with the game). */
+  mutedAlerts: string[]
+  /** False when this session's game is not the stored one (dev address, unusable save): mutes stay in memory. */
+  mutesPersist: boolean
   /** A welcome-back report waiting to be shown (deferred while another dialog is open). */
   welcome: WelcomeView | null
   /** The stored save could not be used; the notice stays until the player picks a way forward. */
@@ -113,6 +117,8 @@ export function createUiStore(deps?: Partial<UiDeps>): UiStore {
     zoomOffered: false,
     itemMarks: true,
     alerts: NO_ALERTS,
+    mutedAlerts: [],
+    mutesPersist: true,
     settingsOpen: false,
     welcome: null,
     problem: null,

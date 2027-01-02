@@ -6,6 +6,7 @@ import { createGame } from '../sim/game.ts'
 import type { GameState } from '../sim/types.ts'
 import { AUTOSAVE_DEBOUNCE_MS, AUTOSAVE_INTERVAL_MS, createSession, stateSummary } from './persistence.ts'
 import type { Timers } from './persistence.ts'
+import { DEFAULT_PREFS, loadPrefs, PREFS_KEY, savePrefs } from './prefs.ts'
 import { decideStartup } from './session.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -86,7 +87,7 @@ function setup(opts: { stored?: string; dev?: boolean; failWrites?: boolean } = 
   const store = createStore(DEFS, startup.state)
   const ui = createUiStore({ setTimer: () => 0 })
   const session = createSession(
-    { store, ui, saveStore, storage: opts.dev === true ? null : fs.storage, now, timers: clock.timers, makeNew: fresh, dev: opts.dev === true },
+    { store, ui, saveStore, storage: opts.dev === true ? null : fs.storage, now, timers: clock.timers, makeNew: fresh, dev: opts.dev === true, prefsStorage: fs.storage },
     startup,
   )
   return { fs, clock, store, ui, session, startup }
@@ -283,11 +284,23 @@ describe('export, import and reset', () => {
     expect(s.fs.data[SAVE_KEY]).toBeDefined()
   })
 
+  it('reset and import clear muted alerts, since building ids repeat', () => {
+    const s = setup()
+    for (const swap of [() => s.session.resetGame(), () => s.session.applyImport(fresh())]) {
+      s.ui.set({ mutedAlerts: ['ember:1:blocked'], mutesPersist: false })
+      savePrefs({ ...DEFAULT_PREFS, largeGrid: true, mutedAlerts: ['ember:1:blocked'] }, s.fs.storage)
+      swap()
+      expect(s.ui.get()).toMatchObject({ mutedAlerts: [], mutesPersist: true })
+      expect(loadPrefs(s.fs.storage)).toMatchObject({ largeGrid: true, mutedAlerts: [] })
+    }
+  })
+
   it('in a dev session import and reset change the game but write nothing', () => {
     const s = setup({ dev: true })
     s.store.advance(10)
     s.session.resetGame()
     expect(s.store.getState().tick).toBe(0)
     expect(s.fs.data[SAVE_KEY]).toBeUndefined()
+    expect(s.fs.data[PREFS_KEY]).toBeUndefined()
   })
 })
