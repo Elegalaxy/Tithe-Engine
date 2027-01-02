@@ -5,7 +5,7 @@ import { DEFS } from '../content/index.ts'
 import { createGame } from '../sim/game.ts'
 import { depositAt } from '../sim/grid.ts'
 import type { Trap } from '../sim/types.ts'
-import { confirmAction, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showBuildingAction, showTrapAction } from './actions.ts'
+import { confirmAction, endDrag, handleHotkey, hintAction, loadBaitAction, pickAction, pickBuilding, placeAt, removeAt, selectAt, selectTool, setBaitAction, showBuildingAction, showTrapAction, undoAction } from './actions.ts'
 import type { Ctx } from './actions.ts'
 import { createStore } from './store.ts'
 import { createUiStore } from './uiState.ts'
@@ -18,6 +18,21 @@ function make(): { ctx: Ctx; trap: () => Trap; at: { x: number; y: number } } {
   const trap = (): Trap => store.getState().planets.ember.buildings.find((b) => b.kind === 'trap' && b.x === at.x && b.y === at.y) as Trap
   return { ctx: { store, ui }, trap, at }
 }
+
+describe('belt drag with a Burrow', () => {
+  it('builds the pair and belts as one action that one Undo removes', () => {
+    const { ctx } = make()
+    const p = () => ctx.store.getState().planets.ember
+    ctx.store.dispatch({ type: 'place', planet: 'ember', kind: 'intake', x: 5, y: 3, dir: 1 })
+    const count = p().buildings.length
+    ctx.ui.set({ tool: 'belt', drag: { from: { x: 3, y: 3 } }, cursor: { x: 7, y: 3 } })
+    expect(endDrag(ctx)).toBe(true)
+    expect(p().buildings.slice(count).map((b) => b.kind)).toEqual(['belt', 'burrow', 'burrowExit', 'belt'])
+    expect(ctx.store.getSnapshot().undo.undoLabel).toBe('Place Belt ×2 + Burrow')
+    undoAction(ctx)
+    expect(p().buildings).toHaveLength(count)
+  })
+})
 
 describe('trap actions', () => {
   it('rejects Load bait with no bait, then sets bait and loads to the cap', () => {

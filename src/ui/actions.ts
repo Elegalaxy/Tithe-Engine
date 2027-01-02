@@ -169,8 +169,11 @@ export function endDrag(ctx: Ctx): boolean {
     ui.showToast(reasonText(plan.reason, store.defs))
     return false
   }
-  const n = plan.place.length
-  const label = n === 1 ? 'Place Belt' : `Place Belt ×${n}`
+  const n = plan.place.filter((c) => c.kind === 'belt').length
+  const belts = n === 0 ? null : n === 1 ? 'Belt' : `Belt ×${n}`
+  const h = plan.hops.length
+  const burrows = h === 0 ? null : h === 1 ? 'Burrow' : `Burrow ×${h}`
+  const label = `Place ${[belts, burrows].filter((part) => part !== null).join(' + ')}`
   // No success toast for belts laid by drag: the belts appearing is the feedback.
   return report(ctx, store.dispatchGroup(plan.place, label))
 }

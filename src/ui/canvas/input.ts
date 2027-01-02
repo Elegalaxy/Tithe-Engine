@@ -6,6 +6,7 @@
 // recipe, facing and why it is waiting, so a line can be read without opening the Inspector.
 
 import { burrowKindFor, burrowPartner, isBurrowEnd } from '../../sim/burrow.ts'
+import type { BurrowEnd } from '../../sim/burrow.ts'
 import { buildingAt, canPlace, depositAt, inBounds, neighbor, placeCost, tileIndex } from '../../sim/grid.ts'
 import type { PlaceCommand, Point } from '../../sim/grid.ts'
 import { TICKS_PER_SECOND } from '../../sim/constants.ts'
@@ -28,9 +29,12 @@ export function tileAt(px: number, py: number, tile: number, cols: number, rows:
 export type DragPlan = {
   /** The full L-path, including occupied tiles, each with the facing it would get. */
   path: { x: number; y: number; dir: Dir; skipped: boolean }[]
-  /** Place commands for the free tiles, in path order. */
+  /** Place commands for the free tiles, in path order: belts, and the two ends of each hop. */
   place: PlaceCommand[]
+  /** Occupied tiles left alone (not those a hop passes under). */
   skipped: Point[]
+  /** Burrows the drag adds to get under obstacles. `hidden` is the number of tiles between the ends. */
+  hops: { from: Point; to: Point; hidden: number }[]
   /** Total cost of `place` as item counts. */
   cost: Record<ItemId, number>
   /** Why the drag cannot be committed as a whole (sim reason text), or null. */
@@ -53,12 +57,90 @@ export function lPath(from: Point, to: Point): Point[] {
   return out
 }
 
+/** Tiles that pass items on: one already facing the drag's way is left as it is, never tunnelled under. */
+const CARRIERS: readonly BuildingKind[] = ['belt', 'splitter', 'merger', 'filter']
+
+/** `planet` with extra Burrow ends on it, for asking `burrowPartner` about a grid that does not exist yet. */
+function withEnds(planet: GameState['planets'][PlanetId], ends: BurrowEnd[]): GameState['planets'][PlanetId] {
+  const tiles = planet.tiles.slice()
+  for (const b of ends) tiles[tileIndex(planet, b.x, b.y)] = b.id
+  return { ...planet, tiles, buildings: [...planet.buildings, ...ends] }
+}
+
+/**
+ * Where a belt drag can offer a Burrow: a run of 1 to `burrowMaxHidden` blocked tiles on one straight segment,
+ * with a free path tile directly before (the mouth) and after (the exit). Two runs with one free tile between
+ * them cannot each have a pair (that tile cannot be both an exit and a mouth), so one tunnel passes under both
+ * when it is short enough. A pair is offered only when the resulting grid pairs the two new ends with each
+ * other and leaves every other end's partner as it was. Returns path indices.
+ */
+function findHops(state: GameState, defs: Defs, planet: PlanetId, path: DragPlan['path']): { mouth: number; exit: number }[] {
+  const p = state.planets[planet]
+  const max = defs.tuning.logistics.burrowMaxHidden
+  const ground = path.map((q) => {
+    const id = buildingAt(p, q.x, q.y)
+    if (id === null) return depositAt(p, q.x, q.y) === null ? 'free' : 'blocked'
+    const b = p.buildings.find((o) => o.id === id)
+    return b !== undefined && CARRIERS.includes(b.kind) && b.dir === q.dir ? 'carry' : 'blocked'
+  })
+  const runs: { first: number; last: number }[] = []
+  for (let i = 0; i < ground.length; i += 1) {
+    if (ground[i] !== 'blocked') continue
+    const run = runs[runs.length - 1]
+    if (run !== undefined && run.last === i - 1) run.last = i
+    else runs.push({ first: i, last: i })
+  }
+  const hops: { mouth: number; exit: number }[] = []
+  let ends: BurrowEnd[] = []
+  const pairUp = (mouth: number, exit: number): BurrowEnd[] | null => {
+    const hidden = exit - mouth - 1
+    if (hidden < 1 || hidden > max || ground[exit] !== 'free') return null
+    // Straight from the tile feeding the mouth to the exit, so neither end sits on the corner.
+    const dir = path[mouth].dir
+    for (let i = Math.max(0, mouth - 1); i <= exit; i += 1) if (path[i].dir !== dir) return null
+    const end = (kind: BurrowEnd['kind'], i: number, id: number): BurrowEnd => ({
+      kind, id, x: path[i].x, y: path[i].y, dir, status: 'idle', slots: [null, null], stalled: false,
+    })
+    const a = end('burrow', mouth, -1 - ends.length)
+    const b = end('burrowExit', exit, -2 - ends.length)
+    const before = withEnds(p, ends)
+    const after = withEnds(p, [...ends, a, b])
+    if (burrowPartner(after, a, max)?.id !== b.id || burrowPartner(after, b, max)?.id !== a.id) return null
+    const stolen = before.buildings.some(
+      (o) => isBurrowEnd(o) && burrowPartner(before, o, max)?.id !== burrowPartner(after, o, max)?.id,
+    )
+    return stolen ? null : [a, b]
+  }
+  for (let r = 0; r < runs.length; r += 1) {
+    const mouth = runs[r].first - 1
+    if (mouth < 0 || ground[mouth] !== 'free' || hops[hops.length - 1]?.exit === mouth) continue
+    // Widest first: take in the following runs that are only one free tile away.
+    let last = r
+    while (
+      last + 1 < runs.length &&
+      runs[last + 1].first === runs[last].last + 2 &&
+      ground[runs[last].last + 1] === 'free' &&
+      runs[last + 1].last - mouth <= max
+    ) last += 1
+    for (let j = last; j >= r; j -= 1) {
+      const exit = runs[j].last + 1
+      const pair = exit < path.length ? pairUp(mouth, exit) : null
+      if (pair === null) continue
+      hops.push({ mouth, exit })
+      ends = [...ends, ...pair]
+      r = j
+      break
+    }
+  }
+  return hops
+}
+
 /**
  * Plan a belt drag on `planet`: an L-path (horizontal first, then vertical). Each belt faces
  * the next tile; the last one keeps the previous step's direction (or `fallbackDir` for a
- * single tile). Occupied tiles are skipped. The drag is all-or-nothing: `reason` is the sim's
- * reject reason for the first tile that cannot take a belt (a deposit, ...) or when nothing
- * can be placed at all.
+ * single tile). Where `findHops` allows, the drag goes under an obstacle with a Burrow pair; other
+ * occupied tiles are skipped. The drag is all-or-nothing: `reason` is the sim's reject reason for the
+ * first tile that cannot take its piece (a deposit, ...) or when nothing can be placed at all.
  */
 export function planBeltDrag(
   state: GameState,
@@ -77,13 +159,28 @@ export function planBeltDrag(
       i + 1 < tiles.length ? dirBetween(t, tiles[i + 1]) : i > 0 ? dirBetween(tiles[i - 1], t) : fallbackDir
     path.push({ x: t.x, y: t.y, dir, skipped: p.tiles[tileIndex(p, t.x, t.y)] !== null })
   }
-  const place: PlaceCommand[] = path
-    .filter((q) => !q.skipped)
-    .map((q) => ({ type: 'place', planet, kind: 'belt', x: q.x, y: q.y, dir: q.dir }))
-  const skipped = path.filter((q) => q.skipped).map((q) => ({ x: q.x, y: q.y }))
+  const found = findHops(state, defs, planet, path)
+  const place: PlaceCommand[] = []
+  const skipped: Point[] = []
+  for (let i = 0; i < path.length; i += 1) {
+    const q = path[i]
+    if (found.some((h) => i > h.mouth && i < h.exit)) continue
+    if (q.skipped) {
+      skipped.push({ x: q.x, y: q.y })
+      continue
+    }
+    const kind: BuildingKind = found.some((h) => h.mouth === i) ? 'burrow' : found.some((h) => h.exit === i) ? 'burrowExit' : 'belt'
+    place.push({ type: 'place', planet, kind, x: q.x, y: q.y, dir: q.dir })
+  }
+  const hops = found.map((h) => ({
+    from: { x: path[h.mouth].x, y: path[h.mouth].y },
+    to: { x: path[h.exit].x, y: path[h.exit].y },
+    hidden: h.exit - h.mouth - 1,
+  }))
   const cost: Record<ItemId, number> = {}
-  const unit = defs.buildings.belt.cost[planet]
-  for (let i = 0; i < place.length; i += 1) for (const [item, qty] of Object.entries(unit)) cost[item] = (cost[item] ?? 0) + qty
+  for (const cmd of place) {
+    for (const [item, qty] of Object.entries(defs.buildings[cmd.kind].cost[planet])) cost[item] = (cost[item] ?? 0) + qty
+  }
   let reason: string | null = null
   if (place.length === 0) reason = skipped.length > 0 ? 'occupied' : 'out of bounds'
   else {
@@ -94,7 +191,7 @@ export function planBeltDrag(
         break
       }
     }
-    // The belts are paid for together, so check the total against stock too.
+    // The pieces are paid for together, so check the total against stock too.
     if (reason === null) {
       for (const [item, qty] of Object.entries(cost)) {
         const have = p.stock[item] ?? 0
@@ -105,7 +202,7 @@ export function planBeltDrag(
       }
     }
   }
-  return { path, place, skipped, cost, reason }
+  return { path, place, skipped, hops, cost, reason }
 }
 
 /** The tools that lay by dragging: the drag starts on press and commits on release. */
@@ -326,20 +423,26 @@ export function computeOverlay(state: GameState, defs: Defs, ui: UiState): Overl
   const kind = ui.tool
   if (kind === 'belt' && ui.drag !== null) {
     const plan = planBeltDrag(state, defs, ui.activePlanet, ui.drag.from, c, ui.dir)
+    const status = plan.reason === null ? 'ok' : 'bad'
     for (const q of plan.path) {
-      o.ghosts.push({
-        kind: 'belt',
-        x: q.x,
-        y: q.y,
-        dir: q.dir,
-        status: q.skipped ? 'skip' : plan.reason === null ? 'ok' : 'bad',
-      })
+      const cmd = plan.place.find((v) => v.x === q.x && v.y === q.y)
+      if (cmd !== undefined) o.ghosts.push({ kind: cmd.kind, x: q.x, y: q.y, dir: q.dir, status })
+      // A tile a hop passes under gets no ghost: the dashed tunnel line crosses it.
+      else if (plan.skipped.some((v) => v.x === q.x && v.y === q.y)) o.ghosts.push({ kind: 'belt', x: q.x, y: q.y, dir: q.dir, status: 'skip' })
     }
-    const n = plan.place.length
+    for (const h of plan.hops) o.tunnels.push({ from: h.from, to: h.to })
+    const n = plan.place.filter((v) => v.kind === 'belt').length
+    const parts: string[] = []
+    if (n > 0 || plan.hops.length === 0) parts.push(`${n} ${n === 1 ? 'belt' : 'belts'}`)
+    if (plan.hops.length > 0) {
+      const under = plan.hops.reduce((sum, h) => sum + h.hidden, 0)
+      const word = plan.hops.length === 1 ? 'Burrow' : `${plan.hops.length} Burrows`
+      parts.push(`${word} (${under} ${under === 1 ? 'tile' : 'tiles'} under)`)
+    }
     const note = plan.skipped.length > 0 ? ` (${plan.skipped.length} occupied skipped)` : ''
     o.label =
       plan.reason === null
-        ? { text: `✓ ${n} ${n === 1 ? 'belt' : 'belts'} · ${costText(defs, plan.cost)}${note}`, ok: true, at: c }
+        ? { text: `✓ ${parts.join(' + ')} · ${costText(defs, plan.cost)}${note}`, ok: true, at: c }
         : { text: `✕ ${reasonText(plan.reason, defs)}`, ok: false, at: c }
     return o
   }

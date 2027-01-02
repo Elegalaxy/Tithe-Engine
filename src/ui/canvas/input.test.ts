@@ -54,8 +54,8 @@ describe('planBeltDrag', () => {
   })
 
   it('skips occupied tiles and rejects the whole drag over a deposit', () => {
-    const s = game()
-    s.planets.ember.tiles[3 * 12 + 4] = 99
+    // A belt already facing the drag's way is left alone, never tunnelled under.
+    const s = applyCommand(game(), DEFS, { type: 'place', planet: 'ember', kind: 'belt', x: 4, y: 3, dir: 1 }).state
     const skipped = planBeltDrag(s, DEFS, 'ember', { x: 3, y: 3 }, { x: 5, y: 3 }, 1)
     expect(skipped.skipped).toEqual([{ x: 4, y: 3 }])
     expect(skipped.place).toHaveLength(2)
@@ -67,6 +67,119 @@ describe('planBeltDrag', () => {
     const s = game()
     s.planets.ember.tiles[3 * 12 + 3] = 99
     expect(planBeltDrag(s, DEFS, 'ember', { x: 3, y: 3 }, { x: 3, y: 3 }, 1).reason).toBe('occupied')
+  })
+})
+
+describe('planBeltDrag offers a Burrow at an obstacle', () => {
+  type Put = [kind: 'belt' | 'splitter' | 'merger' | 'filter' | 'intake' | 'burrow' | 'burrowExit', x: number, y: number, dir: 0 | 1 | 2 | 3]
+  /** An empty Ember grid (no buildings, no deposits) with the given pieces. */
+  const grid = (...puts: Put[]): GameState => {
+    let s = game()
+    const p = s.planets.ember
+    p.tiles.fill(null)
+    p.buildings = []
+    p.deposits = []
+    for (const [kind, x, y, dir] of puts) {
+      const out = applyCommand(s, DEFS, { type: 'place', planet: 'ember', kind, x, y, dir })
+      expect(out.result.ok).toBe(true)
+      s = out.state
+    }
+    return s
+  }
+  const drag = (s: GameState, fromX: number, toX: number, y = 3, toY = y) =>
+    planBeltDrag(s, DEFS, 'ember', { x: fromX, y }, { x: toX, y: toY }, 1)
+  const kinds = (plan: ReturnType<typeof drag>) => plan.place.map((c) => `${c.kind}@${c.x}`)
+  const max = DEFS.tuning.logistics.burrowMaxHidden
+
+  it('goes under a building or a crossing belt, both ends facing along the drag', () => {
+    for (const obstacle of [['intake', 4, 3, 1], ['belt', 4, 3, 2], ['splitter', 4, 3, 0]] as Put[]) {
+      const plan = drag(grid(obstacle), 2, 6)
+      expect(plan.reason).toBeNull()
+      expect(kinds(plan)).toEqual(['belt@2', 'burrow@3', 'burrowExit@5', 'belt@6'])
+      expect(plan.place.every((c) => c.dir === 1)).toBe(true)
+      expect(plan.skipped).toEqual([])
+      expect(plan.hops).toEqual([{ from: { x: 3, y: 3 }, to: { x: 5, y: 3 }, hidden: 1 }])
+    }
+  })
+
+  it('goes under a deposit instead of rejecting the drag', () => {
+    const s = grid()
+    s.planets.ember.deposits = [{ x: 4, y: 3, item: 'coal' }]
+    const plan = drag(s, 2, 6)
+    expect(plan.reason).toBeNull()
+    expect(plan.hops).toHaveLength(1)
+  })
+
+  it('leaves a piece that already faces the drag, as before', () => {
+    for (const kind of ['belt', 'splitter', 'merger', 'filter'] as const) {
+      const plan = drag(grid([kind, 4, 3, 1]), 2, 6)
+      expect(plan.hops).toEqual([])
+      expect(plan.skipped).toEqual([{ x: 4, y: 3 }])
+      expect(plan.place).toHaveLength(4)
+    }
+  })
+
+  it('takes a gap of the longest length but not one longer', () => {
+    const wall = (n: number) => grid(...Array.from({ length: n }, (_, i): Put => ['intake', 3 + i, 3, 1]))
+    expect(drag(wall(max), 2, 3 + max).hops[0]?.hidden).toBe(max)
+    const long = drag(wall(max + 1), 2, 4 + max)
+    expect(long.hops).toEqual([])
+    expect(long.skipped).toHaveLength(max + 1)
+  })
+
+  it('offers nothing for an obstacle at the start, the end or the corner', () => {
+    expect(drag(grid(['intake', 2, 3, 1]), 2, 5).hops).toEqual([])
+    expect(drag(grid(['intake', 5, 3, 1]), 2, 5).hops).toEqual([])
+    expect(drag(grid(['intake', 5, 3, 1]), 2, 5, 3, 6).hops).toEqual([])
+    // Obstacle next to the corner: the exit would have to be the corner tile.
+    expect(drag(grid(['intake', 4, 3, 1]), 2, 5, 3, 6).hops).toEqual([])
+    // Further back there is room on the straight segment.
+    expect(drag(grid(['intake', 3, 3, 1]), 2, 5, 3, 6).hops).toHaveLength(1)
+  })
+
+  it('hops on the vertical segment too', () => {
+    const plan = drag(grid(['intake', 4, 5, 1]), 2, 4, 3, 7)
+    expect(plan.hops).toEqual([{ from: { x: 4, y: 4 }, to: { x: 4, y: 6 }, hidden: 1 }])
+    expect(plan.place.filter((c) => c.kind !== 'belt').map((c) => c.dir)).toEqual([2, 2])
+  })
+
+  it('gives each obstacle its own pair when two free tiles separate them', () => {
+    const plan = drag(grid(['intake', 3, 3, 1], ['intake', 6, 3, 1]), 2, 8)
+    expect(kinds(plan)).toEqual(['burrow@2', 'burrowExit@4', 'burrow@5', 'burrowExit@7', 'belt@8'])
+  })
+
+  it('uses one tunnel under two obstacles with a single free tile between them', () => {
+    const plan = drag(grid(['intake', 3, 3, 1], ['intake', 5, 3, 1]), 2, 7)
+    expect(kinds(plan)).toEqual(['burrow@2', 'burrowExit@6', 'belt@7'])
+    expect(plan.hops[0].hidden).toBe(3)
+    expect(plan.skipped).toEqual([])
+  })
+
+  it('hops only the first when one tunnel would be too long', () => {
+    const s = grid(['intake', 3, 3, 1], ['intake', 4, 3, 1], ['intake', 6, 3, 1], ['intake', 7, 3, 1])
+    const plan = drag(s, 2, 9)
+    expect(plan.hops).toEqual([{ from: { x: 2, y: 3 }, to: { x: 5, y: 3 }, hidden: 2 }])
+    expect(plan.skipped).toEqual([{ x: 6, y: 3 }, { x: 7, y: 3 }])
+  })
+
+  it('offers nothing when an existing end would take or lose a partner', () => {
+    // An exit facing the same way inside the gap would take the new mouth.
+    expect(drag(grid(['burrowExit', 4, 3, 1]), 2, 6).hops).toEqual([])
+    // A mouth beyond the ends is looking back past nothing: its pair must stay whole.
+    const around = grid(['burrow', 1, 3, 1], ['burrowExit', 6, 3, 1], ['intake', 3, 3, 1])
+    expect(drag(around, 2, 4).hops).toEqual([])
+    // A lone exit ahead does not stop the offer: the new exit is nearer to the new mouth.
+    expect(drag(grid(['intake', 3, 3, 1], ['burrowExit', 7, 3, 1]), 2, 4).hops).toHaveLength(1)
+    // Ends facing another way are passed over.
+    expect(drag(grid(['burrowExit', 4, 3, 2]), 2, 6).hops).toHaveLength(1)
+  })
+
+  it('previews the ends, the tunnel line and a label that names the Burrow', () => {
+    const s = grid(['intake', 4, 3, 1])
+    const o = computeOverlay(s, DEFS, uiWith({ tool: 'belt', cursor: { x: 6, y: 3 }, drag: { from: { x: 2, y: 3 } } }))
+    expect(o.ghosts.map((g) => g.kind)).toEqual(['belt', 'burrow', 'burrowExit', 'belt'])
+    expect(o.tunnels).toEqual([{ from: { x: 3, y: 3 }, to: { x: 5, y: 3 } }])
+    expect(o.label?.text).toBe('✓ 2 belts + Burrow (1 tile under) · Free')
   })
 })
 
